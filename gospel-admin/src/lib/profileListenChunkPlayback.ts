@@ -42,12 +42,8 @@ export function computeProfileListenInterChunkGapMs(
   displayChunk: string,
   nextChunkIndex: number,
   totalChunks: number,
-  pauseBeforeChunk: boolean[],
-  options?: { grok?: boolean }
+  pauseBeforeChunk: boolean[]
 ): number {
-  if (options?.grok) {
-    return 0
-  }
   const hasMore = nextChunkIndex < totalChunks
   const trimmedEnd = displayChunk.trimEnd()
   const afterFullStop = hasMore && /[.!?]['"]?$/.test(trimmedEnd)

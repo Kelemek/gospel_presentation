@@ -26,7 +26,7 @@ import {
   loadProfileReadAlongProgress,
   readAlongTextFingerprint,
 } from '@/lib/profileReadAlongProgressStorage'
-import { scrollListenScopeIntoViewCenter } from '@/lib/scrollReadAlongPlain'
+import { prefersReducedMotionReadAlong } from '@/lib/scrollReadAlongPlain'
 import { plainOffsetAtViewportSentenceStart } from '@/lib/profileReadingPosition'
 import { listenPlainAndChunksForScope } from '@/lib/profileListenChunkQueue'
 import { DEVICE_LISTEN_VOICE_ID } from '@/lib/resourceListenVoiceStorage'
@@ -91,8 +91,13 @@ export function useProfileListenSession({
     persistTimerRef,
     listenTextOptionsRef,
     flushReadAlongProgressPersist,
+    scheduleReadAlongUi,
     cancelReadAlongUiScheduling,
     teardownReadAlong,
+    readAlongUnderlineOn,
+    toggleReadAlongUnderline,
+    readAlongUnderlineStyle,
+    setReadAlongUnderlineStyle,
   } = readAlong
 
   const playPause = useListenEnginePlayPause({
@@ -199,7 +204,10 @@ export function useProfileListenSession({
               })
               if (resume) {
                 resolved = { scope: el, text }
-                scrollListenScopeIntoViewCenter(el)
+                el.scrollIntoView({
+                  block: 'center',
+                  behavior: prefersReducedMotionReadAlong() ? 'auto' : 'smooth',
+                })
               }
             }
           }
@@ -215,7 +223,7 @@ export function useProfileListenSession({
 
       claimExclusiveListenOwner('profile-resource-read-aloud')
       cancelReadAlongUiScheduling()
-      cancelReadAlongUiScheduling()
+      scheduleReadAlongUi({ highlight: null })
       bumpCancelGeneration()
 
       const chunkMeta = listenPlainAndChunksForScope(
@@ -256,6 +264,7 @@ export function useProfileListenSession({
       resolveListenScopeAndText,
       playbackPort,
       resourceListenVoiceRef,
+      scheduleReadAlongUi,
     ]
   )
 
@@ -282,7 +291,10 @@ export function useProfileListenSession({
       onNothingToRead?.('There is no readable text in this profile.')
       return
     }
-    scrollListenScopeIntoViewCenter(first.scope)
+    first.scope.scrollIntoView({
+      block: 'center',
+      behavior: prefersReducedMotionReadAlong() ? 'auto' : 'smooth',
+    })
     startReadAloudSession(true, { scope: first.scope, text: first.text })
   }, [
     bumpCancelGeneration,
@@ -365,5 +377,9 @@ export function useProfileListenSession({
     clearGrokFallback,
     restartReadAloudFromBeginning,
     startReadAloudFromHere,
+    readAlongUnderlineOn,
+    toggleReadAlongUnderline,
+    readAlongUnderlineStyle,
+    setReadAlongUnderlineStyle,
   }
 }
