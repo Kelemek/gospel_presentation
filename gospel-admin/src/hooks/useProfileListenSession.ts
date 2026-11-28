@@ -130,6 +130,7 @@ export function useProfileListenSession({
     bumpCancelGeneration,
     clearChunkQueue,
     restartCurrentChunkAtNewSpeed,
+    resumePausedVoiceChange,
     speakChunkInternalRef,
     stopActiveSession,
     ttsActiveRef,
@@ -332,6 +333,8 @@ export function useProfileListenSession({
       return
     }
 
+    if (resumePausedVoiceChange()) return
+
     if (!ttsActiveRef.current) {
       startReadAloudSession(false)
     }
@@ -340,6 +343,7 @@ export function useProfileListenSession({
     flushReadAlongProgressPersist,
     handleSpeakingEngineClick,
     onNothingToRead,
+    resumePausedVoiceChange,
     playbackPort,
     speakChunkInternalRef,
     startReadAloudSession,

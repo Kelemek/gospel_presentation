@@ -38,6 +38,50 @@ export function resolveProfileListenChunkSpeakPayload(
   return { displayChunk, speakChunk, speakMap }
 }
 
+/** Remainder of a chunk from the current word, so a voice change does not rewind the passage. */
+export function sliceProfileListenSpeakFromPlainOffset(input: {
+  chunkStart: number
+  plainOffset: number
+  displayChunk: string
+  speakChunk: string
+  speakMap: number[]
+}): ProfileListenChunkSpeakPayload & { chunkStart: number } {
+  const { chunkStart, plainOffset, displayChunk, speakChunk, speakMap } = input
+  if (plainOffset <= chunkStart || speakChunk.length === 0) {
+    return { displayChunk, speakChunk, speakMap, chunkStart }
+  }
+  const displayOffset = plainOffset - chunkStart
+  let speakIndex = speakChunk.length
+  for (let i = 0; i < speakMap.length; i++) {
+    const displayIndex = speakMap[i]
+    if (displayIndex !== undefined && displayIndex >= displayOffset) {
+      speakIndex = i
+      break
+    }
+  }
+  while (speakIndex > 0 && !/\s/.test(speakChunk[speakIndex - 1] ?? '')) {
+    speakIndex -= 1
+  }
+  if (speakIndex <= 0) {
+    return { displayChunk, speakChunk, speakMap, chunkStart }
+  }
+  if (speakIndex >= speakChunk.length) {
+    return {
+      displayChunk: '',
+      speakChunk: '',
+      speakMap: [],
+      chunkStart: chunkStart + displayChunk.length,
+    }
+  }
+  const displayStart = speakMap[speakIndex] ?? displayOffset
+  return {
+    displayChunk: displayChunk.slice(displayStart),
+    speakChunk: speakChunk.slice(speakIndex),
+    speakMap: speakMap.slice(speakIndex).map((displayIndex) => displayIndex - displayStart),
+    chunkStart: chunkStart + displayStart,
+  }
+}
+
 export function computeProfileListenInterChunkGapMs(
   displayChunk: string,
   nextChunkIndex: number,

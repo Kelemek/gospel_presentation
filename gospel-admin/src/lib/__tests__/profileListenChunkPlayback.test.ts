@@ -2,6 +2,7 @@ import {
   computeProfileListenInterChunkGapMs,
   resolveProfileListenChunkSpeakPayload,
   resolveProfileListenQueueCompletion,
+  sliceProfileListenSpeakFromPlainOffset,
   resolveProfileListenStartChunk,
   shouldMarkProfilePresentationReadComplete,
   shouldResumeProfileListenFromLastSession,
@@ -31,6 +32,21 @@ describe('profileListenChunkPlayback', () => {
 
   it('returns null for missing chunk index', () => {
     expect(resolveProfileListenChunkSpeakPayload(layers, 99)).toBeNull()
+  })
+
+  it('slices a voice-change restart from the current word', () => {
+    const speakChunk = 'Alpha sentence continues here.'
+    const speakMap = Array.from({ length: speakChunk.length }, (_, i) => i)
+    const sliced = sliceProfileListenSpeakFromPlainOffset({
+      chunkStart: 10,
+      plainOffset: 16,
+      displayChunk: speakChunk,
+      speakChunk,
+      speakMap,
+    })
+    expect(sliced.speakChunk.startsWith('sentence')).toBe(true)
+    expect(sliced.chunkStart).toBe(16)
+    expect(sliced.speakMap[0]).toBe(0)
   })
 
   it('computes sentence and segment gaps between chunks', () => {

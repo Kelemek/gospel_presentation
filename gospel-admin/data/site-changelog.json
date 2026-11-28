@@ -1613,5 +1613,10 @@
     "releasedAt": "2026-11-28",
     "committedAt": "2026-11-28T17:24:58.680Z",
     "message": "Bug fix: Pause stops Grok Listen right away and play continues from the same place."
+  },
+  {
+    "releasedAt": "2026-11-28",
+    "committedAt": "2026-11-28T22:12:15.276Z",
+    "message": "Bug fix: Changing the Listen voice while paused stays paused until you press play. If it was already playing, it continues in the new voice."
   }
 ]

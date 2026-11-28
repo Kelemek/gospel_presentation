@@ -30,6 +30,7 @@ import {
   computeProfileListenInterChunkGapMs,
   resolveProfileListenChunkSpeakPayload,
   resolveProfileListenQueueCompletion,
+  sliceProfileListenSpeakFromPlainOffset,
 } from '@/lib/profileListenChunkPlayback'
 import {
   readAlongProgressPlainOnBoundary,
@@ -112,7 +113,9 @@ export function useProfileListenChunkQueue({
     clearReadAlongSession,
   } = readAlong
 
-  const speakChunkInternalRef = useRef<(chunkIndex: number) => void>(() => {})
+  const speakChunkInternalRef = useRef<
+    (chunkIndex: number, resumePlainOffset?: number) => void
+  >(() => {})
 
   const ttsChunksRef = useRef<string[]>([])
   const ttsChunksSpeakRef = useRef<string[]>([])
@@ -122,6 +125,8 @@ export function useProfileListenChunkQueue({
   const ttsChunkIndexRef = useRef(0)
   const ttsActiveRef = useRef(false)
   const ttsCancelGenerationRef = useRef(0)
+  /** Voice or speed changed while paused. Stay silent until Play. */
+  const pausedVoiceChangeRef = useRef(false)
 
   const getChunkQueueLayers = useCallback(
     (): ProfileListenChunkQueueLayers => ({
@@ -180,12 +185,13 @@ export function useProfileListenChunkQueue({
     ttsCancelGenerationRef.current += 1
     ttsActiveRef.current = false
     ttsChunkIndexRef.current = 0
+    pausedVoiceChangeRef.current = false
     resetPlaybackState()
     getGrokResourceListenPlayer().releaseAll()
   }, [resetPlaybackState])
 
   const speakChunkInternal = useCallback(
-    (chunkIndex: number) => {
+    (chunkIndex: number, resumePlainOffset?: number) => {
       const useGrok = profileListenUsesGrok(voiceRef, fallbackRef)
       if (typeof window === 'undefined') return
       if (!useGrok && !isGospelListenSpeechAvailable()) return
@@ -277,7 +283,25 @@ export function useProfileListenChunkQueue({
         speakChunkInternalRef.current(chunkIndex + 1)
         return
       }
-      const { displayChunk, speakChunk, speakMap } = payload
+      let { displayChunk, speakChunk, speakMap } = payload
+      let chunkStart = ttsChunkPlainStartsRef.current[chunkIndex] ?? 0
+      if (resumePlainOffset !== undefined) {
+        const sliced = sliceProfileListenSpeakFromPlainOffset({
+          chunkStart,
+          plainOffset: resumePlainOffset,
+          displayChunk,
+          speakChunk,
+          speakMap,
+        })
+        if (!sliced.speakChunk.trim()) {
+          speakChunkInternalRef.current(chunkIndex + 1)
+          return
+        }
+        displayChunk = sliced.displayChunk
+        speakChunk = sliced.speakChunk
+        speakMap = sliced.speakMap
+        chunkStart = sliced.chunkStart
+      }
 
       ttsChunkIndexRef.current = chunkIndex
       const birthGen = ttsCancelGenerationRef.current
@@ -293,7 +317,6 @@ export function useProfileListenChunkQueue({
           markUtteranceStarted()
           const scope = readAlongScopeRef.current
           const plainLen = readAlongPlainLenRef.current
-          const chunkStart = ttsChunkPlainStartsRef.current[chunkIndex] ?? 0
           recordReadAlongProgress(chunkStart)
           if (!scope || plainLen <= 0) return
 
@@ -324,7 +347,6 @@ export function useProfileListenChunkQueue({
           const scope = readAlongScopeRef.current
           const plainLen = readAlongPlainLenRef.current
           if (!scope || plainLen <= 0) return
-          const chunkStart = ttsChunkPlainStartsRef.current[chunkIndex] ?? 0
           const reducedMotion = prefersReducedMotionReadAlong()
           const lagMs = reducedMotion ? 0 : getReadAlongBoundaryUiLagMs()
 
@@ -469,15 +491,32 @@ export function useProfileListenChunkQueue({
     if (!ttsActiveRef.current) return
     const grokPlayer = getGrokResourceListenPlayer()
     const deviceEngine = getGospelListenSpeechEngine()
+    const wasPaused = grokPlayer.isPaused() || deviceEngine.isPaused()
     const speaking = grokPlayer.isSpeaking() || deviceEngine.isSpeaking()
-    if (!speaking) return
+    if (!speaking && !wasPaused) return
     const i = ttsChunkIndexRef.current
+    const resumeAt = lastPersistedPlainOffsetRef.current
     ttsCancelGenerationRef.current += 1
     grokPlayer.releaseAll()
     deviceEngine.cancel()
+    if (wasPaused) {
+      pausedVoiceChangeRef.current = true
+      return
+    }
+    pausedVoiceChangeRef.current = false
     resetPlaybackState()
-    queueMicrotask(() => speakChunkInternalRef.current(i))
-  }, [resetPlaybackState])
+    queueMicrotask(() => speakChunkInternalRef.current(i, resumeAt))
+  }, [lastPersistedPlainOffsetRef, resetPlaybackState])
+
+  /** Play after a paused voice change. Returns false when Listen was not waiting on that. */
+  const resumePausedVoiceChange = useCallback((): boolean => {
+    if (!pausedVoiceChangeRef.current || !ttsActiveRef.current) return false
+    pausedVoiceChangeRef.current = false
+    const resumeAt = lastPersistedPlainOffsetRef.current
+    resetPlaybackState()
+    speakChunkInternalRef.current(ttsChunkIndexRef.current, resumeAt)
+    return true
+  }, [lastPersistedPlainOffsetRef, resetPlaybackState])
 
   const beginChunkPlayback = useCallback(
     (options: {
@@ -529,6 +568,7 @@ export function useProfileListenChunkQueue({
     bumpCancelGeneration,
     clearChunkQueue,
     restartCurrentChunkAtNewSpeed,
+    resumePausedVoiceChange,
     speakChunkInternal,
     speakChunkInternalRef,
     stopActiveSession,
