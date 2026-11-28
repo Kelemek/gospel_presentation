@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react'
 import type { GospelSection } from '@/lib/types'
 import { claimExclusiveListenOwner } from '@/lib/gospelExclusiveListen'
 import {
@@ -12,8 +12,8 @@ import {
   createProfileListenPlaybackPort,
   profileListenUsesGrok,
 } from '@/lib/profileListenPlaybackPort'
-import { useListenEnginePlayPause } from '@/hooks/useListenEnginePlayPause'
 import { useProfileListenChunkQueue } from '@/hooks/useProfileListenChunkQueue'
+import { ListenPlaybackMachine } from '@/lib/profileListenPlaybackMachine'
 import { useProfileReadAlongSession } from '@/hooks/useProfileReadAlongSession'
 import { type MemorizeListenSpeed } from '@/lib/memorizeListenSpeedStorage'
 import { getCurrentTocAnchorId } from '@/lib/tocAnchorFromScroll'
@@ -95,22 +95,22 @@ export function useProfileListenSession({
     teardownReadAlong,
   } = readAlong
 
-  const playPause = useListenEnginePlayPause({
-    listenPlaybackRateRef,
-    exclusiveOwner: 'profile-resource-read-aloud',
-    idleLabel: 'Play',
-    activeLabel: 'Pause',
-    port: playbackPort,
-  })
-  const {
-    rateAtStartRef,
-    resetPlaybackState,
-    prepareUtteranceStart,
-    markUtteranceStarted,
-    handleSpeakingEngineClick,
-    buttonLabel: listenButtonLabel,
-    ariaPressed: listenAriaPressed,
-  } = playPause
+  const [playback] = useState(() => new ListenPlaybackMachine())
+  const playbackSnapshot = useSyncExternalStore(
+    playback.subscribe,
+    playback.getSnapshot,
+    playback.getServerSnapshot
+  )
+  const listenButtonLabel = playbackSnapshot.label
+  const listenAriaPressed = playbackSnapshot.pressed
+  const rateAtStartRef = useRef<MemorizeListenSpeed | null>(null)
+  const prepareUtteranceStart = useCallback((rate: MemorizeListenSpeed) => {
+    rateAtStartRef.current = rate
+  }, [])
+  const markUtteranceStarted = useCallback(() => {}, [])
+  const resetPlaybackState = useCallback(() => {
+    rateAtStartRef.current = null
+  }, [])
 
   const chunkQueue = useProfileListenChunkQueue({
     sections,
@@ -123,18 +123,19 @@ export function useProfileListenSession({
     resourceListenVoiceRef,
     grokFallbackRef,
     onGrokFallback: handleGrokFallback,
+    playback,
   })
 
   const {
     beginChunkPlayback,
     bumpCancelGeneration,
     clearChunkQueue,
+    continueAfterPause,
+    holdForPause,
     restartCurrentChunkAtNewSpeed,
-    resumePausedVoiceChange,
-    speakChunkInternalRef,
+    resumeAttached,
     stopActiveSession,
     ttsActiveRef,
-    ttsChunkIndexRef,
   } = chunkQueue
 
   const resolveListenScopeAndText = useCallback((): {
@@ -216,7 +217,6 @@ export function useProfileListenSession({
 
       claimExclusiveListenOwner('profile-resource-read-aloud')
       cancelReadAlongUiScheduling()
-      cancelReadAlongUiScheduling()
       bumpCancelGeneration()
 
       const chunkMeta = listenPlainAndChunksForScope(
@@ -261,6 +261,7 @@ export function useProfileListenSession({
   )
 
   const restartReadAloudFromBeginning = useCallback(() => {
+    playback.dispatch({ type: 'seek' })
     if (persistTimerRef.current) {
       clearTimeout(persistTimerRef.current)
       persistTimerRef.current = null
@@ -280,6 +281,7 @@ export function useProfileListenSession({
         ? findNextReadAlongScope(sections, null, null, listenTextOptionsRef.current)
         : null
     if (!first) {
+      playback.dispatch({ type: 'stop' })
       onNothingToRead?.('There is no readable text in this profile.')
       return
     }
@@ -293,20 +295,28 @@ export function useProfileListenSession({
     onNothingToRead,
     persistTimerRef,
     profileSlugRef,
+    playback,
     sections,
     startReadAloudSession,
   ])
 
   const startReadAloudFromHere = useCallback(() => {
+    playback.dispatch({ type: 'seek' })
     const resolved = resolveListenScopeAndText()
-    if (!resolved) return
+    if (!resolved) {
+      playback.dispatch({ type: 'stop' })
+      return
+    }
 
     const chunkMeta = listenPlainAndChunksForScope(
       resolved.scope,
       listenTextOptionsRef.current,
       profileListenUsesGrok(resourceListenVoiceRef, grokFallbackRef) ? 'grok' : 'device'
     ).chunks
-    if (chunkMeta.length === 0) return
+    if (chunkMeta.length === 0) {
+      playback.dispatch({ type: 'stop' })
+      return
+    }
 
     const offset = plainOffsetAtViewportSentenceStart(
       resolved.scope,
@@ -314,7 +324,7 @@ export function useProfileListenSession({
       listenTextOptionsRef.current
     )
     startReadAloudSession(false, resolved, offset)
-  }, [listenTextOptionsRef, resolveListenScopeAndText, resourceListenVoiceRef, startReadAloudSession])
+  }, [listenTextOptionsRef, playback, resolveListenScopeAndText, resourceListenVoiceRef, startReadAloudSession])
 
   const handlePrimaryClick = useCallback(() => {
     const listenReady = playbackPort?.isAvailable() ?? isGospelListenSpeechAvailable()
@@ -323,41 +333,51 @@ export function useProfileListenSession({
       return
     }
 
-    if (
-      handleSpeakingEngineClick({
-        restartCurrentUtterance: () => speakChunkInternalRef.current(ttsChunkIndexRef.current),
-        onPause: flushReadAlongProgressPersist,
-        beforeRestartOnRateChange: bumpCancelGeneration,
-      })
-    ) {
+    const grokPlayer = getGrokResourceListenPlayer()
+    const deviceEngine = getGospelListenSpeechEngine()
+    const before = playback.getSnapshot()
+    const advance = before.advanceOnResume || grokPlayer.hasHeldAdvance()
+    const mediaReady =
+      !advance &&
+      ((grokPlayer.isPaused() && grokPlayer.hasResumableAudio()) || deviceEngine.isPaused())
+    playback.dispatch({ type: 'toggle', mediaReady })
+    const after = playback.getSnapshot()
+
+    if (after.phase === 'paused') {
+      holdForPause()
+      flushReadAlongProgressPersist()
       return
     }
-
-    if (resumePausedVoiceChange()) return
-
-    if (!ttsActiveRef.current) {
-      startReadAloudSession(false)
+    if (after.phase === 'playing') {
+      resumeAttached()
+      return
     }
+    if (before.phase === 'idle' || before.phase === 'ended' || !ttsActiveRef.current) {
+      startReadAloudSession(false)
+      if (!ttsActiveRef.current) playback.dispatch({ type: 'stop' })
+      return
+    }
+    continueAfterPause()
   }, [
-    bumpCancelGeneration,
+    continueAfterPause,
     flushReadAlongProgressPersist,
-    handleSpeakingEngineClick,
+    holdForPause,
     onNothingToRead,
-    resumePausedVoiceChange,
+    playback,
     playbackPort,
-    speakChunkInternalRef,
+    resumeAttached,
     startReadAloudSession,
     ttsActiveRef,
-    ttsChunkIndexRef,
   ])
 
   const stopFromExternalSource = useCallback(() => {
+    playback.dispatch({ type: 'stop' })
     stopActiveSession()
     flushReadAlongProgressPersist()
     clearChunkQueue()
     getGospelListenSpeechEngine().cancel()
     getGrokResourceListenPlayer().releaseAll()
-  }, [clearChunkQueue, flushReadAlongProgressPersist, stopActiveSession])
+  }, [clearChunkQueue, flushReadAlongProgressPersist, playback, stopActiveSession])
 
   return {
     stopFromExternalSource,

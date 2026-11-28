@@ -345,6 +345,35 @@ describe('Grok resource listen player', () => {
     expect(audio.pause).toHaveBeenCalled()
   })
 
+  it('ignores an aborted play() that settles after resume', async () => {
+    const rejects: Array<(error: unknown) => void> = []
+    FakeAudio.playBehavior = () =>
+      new Promise((_resolve, reject) => {
+        rejects.push(reject)
+      })
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ audio: 'YQ==', contentType: 'audio/mpeg' }),
+    }) as typeof fetch
+
+    const onerror = jest.fn()
+    const player = getGrokResourceListenPlayer()
+    player.configure({ voiceId: 'eve', withTimestamps: GROK_LISTEN_WITH_TIMESTAMPS })
+    player.speak('Toggle me.', 1, { onerror })
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+
+    player.pause()
+    player.resume()
+    rejects[0]?.(new DOMException('The play() request was interrupted', 'AbortError'))
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+
+    expect(onerror).not.toHaveBeenCalled()
+    expect(player.isPaused()).toBe(false)
+    expect(player.isSpeaking()).toBe(true)
+    expect(rejects.length).toBeGreaterThanOrEqual(2)
+  })
+
   it('prefetchAhead requests each chunk once', async () => {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: true,

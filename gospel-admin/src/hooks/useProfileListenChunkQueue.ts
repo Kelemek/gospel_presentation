@@ -50,6 +50,7 @@ import {
   GROK_LISTEN_WITH_TIMESTAMPS,
 } from '@/lib/grokResourceListenPlayer'
 import { profileListenUsesGrok } from '@/lib/profileListenPlaybackPort'
+import type { ListenPlaybackMachine } from '@/lib/profileListenPlaybackMachine'
 import type { useProfileReadAlongSession } from '@/hooks/useProfileReadAlongSession'
 
 type ProfileReadAlongChunkQueueBindings = Pick<
@@ -79,6 +80,8 @@ export type UseProfileListenChunkQueueOptions = {
   resourceListenVoiceRef?: MutableRefObject<string>
   grokFallbackRef?: MutableRefObject<boolean>
   onGrokFallback?: (message: string) => void
+  /** When set, clip callbacks follow this machine instead of engine speaking flags. */
+  playback?: ListenPlaybackMachine
 }
 
 export function useProfileListenChunkQueue({
@@ -92,6 +95,7 @@ export function useProfileListenChunkQueue({
   resourceListenVoiceRef,
   grokFallbackRef,
   onGrokFallback,
+  playback,
 }: UseProfileListenChunkQueueOptions) {
   const deviceVoiceRef = useRef('device')
   const voiceRef = resourceListenVoiceRef ?? deviceVoiceRef
@@ -127,6 +131,17 @@ export function useProfileListenChunkQueue({
   const ttsCancelGenerationRef = useRef(0)
   /** Voice or speed changed while paused. Stay silent until Play. */
   const pausedVoiceChangeRef = useRef(false)
+  const pendingAdvanceTimerRef = useRef<number | null>(null)
+  const playbackRef = useRef(playback)
+  useLayoutEffect(() => {
+    playbackRef.current = playback
+  }, [playback])
+
+  const clearPendingAdvanceTimer = useCallback(() => {
+    if (pendingAdvanceTimerRef.current == null || typeof window === 'undefined') return
+    window.clearTimeout(pendingAdvanceTimerRef.current)
+    pendingAdvanceTimerRef.current = null
+  }, [])
 
   const getChunkQueueLayers = useCallback(
     (): ProfileListenChunkQueueLayers => ({
@@ -186,12 +201,17 @@ export function useProfileListenChunkQueue({
     ttsActiveRef.current = false
     ttsChunkIndexRef.current = 0
     pausedVoiceChangeRef.current = false
+    clearPendingAdvanceTimer()
     resetPlaybackState()
     getGrokResourceListenPlayer().releaseAll()
-  }, [resetPlaybackState])
+  }, [clearPendingAdvanceTimer, resetPlaybackState])
 
   const speakChunkInternal = useCallback(
     (chunkIndex: number, resumePlainOffset?: number) => {
+      const machine = playbackRef.current
+      const phase = machine?.getSnapshot().phase
+      if (phase === 'paused' || phase === 'idle' || phase === 'ended') return
+      const epochAtSpeak = machine?.getSnapshot().epoch
       const useGrok = profileListenUsesGrok(voiceRef, fallbackRef)
       if (typeof window === 'undefined') return
       if (!useGrok && !isGospelListenSpeechAvailable()) return
@@ -274,6 +294,7 @@ export function useProfileListenChunkQueue({
 
         ttsActiveRef.current = false
         ttsChunkIndexRef.current = 0
+        machine?.dispatch({ type: 'session-ended' })
         return
       }
 
@@ -314,6 +335,9 @@ export function useProfileListenChunkQueue({
       const speakingEngine = () => (fellBack || !useGrok ? deviceEngine : grokPlayer)
       const handlers: GospelListenSpeechHandlers = {
         onstart: () => {
+          if (machine && machine.getSnapshot().epoch === epochAtSpeak) {
+            machine.dispatch({ type: 'playback-started' })
+          }
           markUtteranceStarted()
           const scope = readAlongScopeRef.current
           const plainLen = readAlongPlainLenRef.current
@@ -343,6 +367,8 @@ export function useProfileListenChunkQueue({
         },
         onboundary: (ev) => {
           if (birthGen !== ttsCancelGenerationRef.current) return
+          if (machine && machine.getSnapshot().epoch !== epochAtSpeak) return
+          if (machine && machine.getSnapshot().phase === 'paused') return
           if (speakingEngine().isPaused()) return
           const scope = readAlongScopeRef.current
           const plainLen = readAlongPlainLenRef.current
@@ -393,11 +419,27 @@ export function useProfileListenChunkQueue({
         },
         onend: () => {
           if (birthGen !== ttsCancelGenerationRef.current) return
-          if (useGrok && !fellBack && grokPlayer.isPaused()) return
+          if (machine && machine.getSnapshot().epoch !== epochAtSpeak) return
+          if (machine) {
+            const now = machine.getSnapshot().phase
+            if (now === 'paused') {
+              machine.dispatch({ type: 'advance-while-paused' })
+              return
+            }
+            if (now !== 'playing' && now !== 'loading') return
+          } else if (useGrok && !fellBack && grokPlayer.isPaused()) {
+            return
+          }
           rateAtStartRef.current = null
           const nextIndex = chunkIndex + 1
           const runNext = () => {
             if (birthGen !== ttsCancelGenerationRef.current) return
+            if (machine && machine.getSnapshot().epoch !== epochAtSpeak) return
+            if (machine && machine.getSnapshot().phase === 'paused') {
+              machine.dispatch({ type: 'advance-while-paused' })
+              return
+            }
+            machine?.dispatch({ type: 'awaiting-next' })
             speakChunkInternalRef.current(nextIndex)
           }
           const gapMs = computeProfileListenInterChunkGapMs(
@@ -408,13 +450,19 @@ export function useProfileListenChunkQueue({
             { grok: useGrok && !fellBack }
           )
           if (gapMs > 0 && typeof window !== 'undefined') {
-            window.setTimeout(runNext, gapMs)
+            clearPendingAdvanceTimer()
+            pendingAdvanceTimerRef.current = window.setTimeout(() => {
+              pendingAdvanceTimerRef.current = null
+              runNext()
+            }, gapMs)
           } else {
             runNext()
           }
         },
         onerror: () => {
           if (birthGen !== ttsCancelGenerationRef.current) return
+          if (machine && machine.getSnapshot().epoch !== epochAtSpeak) return
+          if (machine && machine.getSnapshot().phase === 'paused') return
           if (
             !fellBack &&
             useGrok &&
@@ -438,10 +486,12 @@ export function useProfileListenChunkQueue({
           rateAtStartRef.current = null
           clearChunkQueue()
           grokPlayer.releaseAll()
+          machine?.dispatch({ type: 'session-ended' })
         },
       }
 
       if (useGrok) {
+        if (deviceEngine.isSpeaking() || deviceEngine.isPaused()) deviceEngine.cancel()
         grokPlayer.configure({
           voiceId: voiceRef.current,
           withTimestamps: GROK_LISTEN_WITH_TIMESTAMPS,
@@ -456,6 +506,7 @@ export function useProfileListenChunkQueue({
         return
       }
 
+      if (grokPlayer.isSpeaking()) grokPlayer.cancel()
       deviceEngine.speak(speakChunk, utteranceRate, handlers)
     },
     [
@@ -476,6 +527,7 @@ export function useProfileListenChunkQueue({
       persistTimerRef,
       recordReadAlongProgress,
       scheduleReadAlongUi,
+      clearPendingAdvanceTimer,
       onGrokFallback,
       sections,
       voiceRef,
@@ -488,6 +540,21 @@ export function useProfileListenChunkQueue({
   }, [speakChunkInternal])
 
   const restartCurrentChunkAtNewSpeed = useCallback(() => {
+    const machine = playbackRef.current
+    if (machine) {
+      if (!ttsActiveRef.current && machine.getSnapshot().phase === 'idle') return
+      ttsCancelGenerationRef.current += 1
+      clearPendingAdvanceTimer()
+      machine.dispatch({ type: 'interrupt' })
+      getGrokResourceListenPlayer().releaseAll()
+      getGospelListenSpeechEngine().cancel()
+      const phase = machine.getSnapshot().phase
+      if (phase === 'paused' || phase === 'idle' || phase === 'ended') return
+      const i = ttsChunkIndexRef.current
+      const resumeAt = lastPersistedPlainOffsetRef.current
+      queueMicrotask(() => speakChunkInternalRef.current(i, resumeAt))
+      return
+    }
     if (!ttsActiveRef.current) return
     const grokPlayer = getGrokResourceListenPlayer()
     const deviceEngine = getGospelListenSpeechEngine()
@@ -506,7 +573,59 @@ export function useProfileListenChunkQueue({
     pausedVoiceChangeRef.current = false
     resetPlaybackState()
     queueMicrotask(() => speakChunkInternalRef.current(i, resumeAt))
-  }, [lastPersistedPlainOffsetRef, resetPlaybackState])
+  }, [clearPendingAdvanceTimer, lastPersistedPlainOffsetRef, resetPlaybackState])
+
+  const holdForPause = useCallback(() => {
+    const hadTimer = pendingAdvanceTimerRef.current != null
+    clearPendingAdvanceTimer()
+    if (hadTimer) playbackRef.current?.dispatch({ type: 'advance-while-paused' })
+    const grokPlayer = getGrokResourceListenPlayer()
+    const deviceEngine = getGospelListenSpeechEngine()
+    if (grokPlayer.isSpeaking()) grokPlayer.pause()
+    if (deviceEngine.isSpeaking()) {
+      deviceEngine.pause()
+    } else if (!grokPlayer.isSpeaking()) {
+      deviceEngine.cancel()
+    }
+  }, [clearPendingAdvanceTimer])
+
+  const resumeAttached = useCallback((): boolean => {
+    const grokPlayer = getGrokResourceListenPlayer()
+    const deviceEngine = getGospelListenSpeechEngine()
+    if (grokPlayer.isPaused() && grokPlayer.hasResumableAudio()) {
+      if (deviceEngine.isSpeaking() || deviceEngine.isPaused()) deviceEngine.cancel()
+      grokPlayer.resume()
+      return true
+    }
+    if (deviceEngine.isPaused()) {
+      if (grokPlayer.isSpeaking()) grokPlayer.cancel()
+      deviceEngine.resume()
+      return true
+    }
+    return false
+  }, [])
+
+  const continueAfterPause = useCallback(() => {
+    const machine = playbackRef.current
+    const grokPlayer = getGrokResourceListenPlayer()
+    const held = grokPlayer.discardHeldAdvance()
+    const advance = machine?.getSnapshot().advanceOnResume === true || held
+    if (advance) {
+      machine?.dispatch({ type: 'clear-advance' })
+      speakChunkInternalRef.current(ttsChunkIndexRef.current + 1)
+      return
+    }
+    if (grokPlayer.isPaused()) {
+      const deviceEngine = getGospelListenSpeechEngine()
+      if (deviceEngine.isSpeaking() || deviceEngine.isPaused()) deviceEngine.cancel()
+      grokPlayer.resume()
+      return
+    }
+    speakChunkInternalRef.current(
+      ttsChunkIndexRef.current,
+      lastPersistedPlainOffsetRef.current
+    )
+  }, [lastPersistedPlainOffsetRef])
 
   /** Play after a paused voice change. Returns false when Listen was not waiting on that. */
   const resumePausedVoiceChange = useCallback((): boolean => {
@@ -567,7 +686,10 @@ export function useProfileListenChunkQueue({
     beginChunkPlayback,
     bumpCancelGeneration,
     clearChunkQueue,
+    continueAfterPause,
+    holdForPause,
     restartCurrentChunkAtNewSpeed,
+    resumeAttached,
     resumePausedVoiceChange,
     speakChunkInternal,
     speakChunkInternalRef,

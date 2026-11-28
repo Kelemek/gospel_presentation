@@ -102,6 +102,8 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
   private voiceId = ''
   private withTimestamps = false
   private generation = 0
+  /** Invalidates an in-flight play() promise so a later resume is not torn down by its abort. */
+  private playSerial = 0
   private active = false
   private paused = false
   private audio: HTMLAudioElement | null = null
@@ -274,10 +276,13 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
   }
 
   private playAttached(gen: number, audio: HTMLAudioElement): void {
+    const serial = ++this.playSerial
+    const stale = () =>
+      serial !== this.playSerial || gen !== this.generation || this.paused || this.audio !== audio
     const played = audio.play()
     const started = () => {
-      if (gen !== this.generation || this.paused || this.audio !== audio) {
-        audio.pause()
+      if (stale()) {
+        if (this.paused && this.audio === audio) audio.pause()
         return
       }
       if (this.playbackStarted) return
@@ -286,10 +291,7 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
     }
     if (played && typeof played.then === 'function') {
       void played.then(started).catch(() => {
-        if (gen !== this.generation || this.paused || this.audio !== audio) {
-          audio.pause()
-          return
-        }
+        if (stale()) return
         this.lastFailure = 'network'
         this.active = false
         this.publish()
@@ -372,6 +374,7 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
   speak(text: string, rate: number, handlers: GospelListenSpeechHandlers): void {
     const gen = ++this.generation
     this.stopElement()
+    this.heldAdvance = null
     this.paused = false
     this.active = true
     this.publish()
@@ -429,6 +432,7 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
 
   pause(): void {
     if (!this.active || this.paused) return
+    this.playSerial += 1
     this.paused = true
     this.audio?.pause()
     this.publish()
@@ -455,6 +459,22 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
 
   isPaused(): boolean {
     return this.active && this.paused
+  }
+
+  /** The current clip's element can take play() again. */
+  hasResumableAudio(): boolean {
+    return this.active && this.audio != null && this.heldAdvance == null
+  }
+
+  hasHeldAdvance(): boolean {
+    return this.heldAdvance != null
+  }
+
+  /** Drop a clip-end that was stored while paused, without starting the next clip. */
+  discardHeldAdvance(): boolean {
+    if (!this.heldAdvance) return false
+    this.heldAdvance = null
+    return true
   }
 
   resetForTests(): void {

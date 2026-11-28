@@ -1618,5 +1618,10 @@
     "releasedAt": "2026-11-28",
     "committedAt": "2026-11-28T22:12:15.276Z",
     "message": "Bug fix: Changing the Listen voice while paused stays paused until you press play. If it was already playing, it continues in the new voice."
+  },
+  {
+    "releasedAt": "2026-11-28",
+    "committedAt": "2026-11-28T22:36:58.837Z",
+    "message": "Bug fix: Listen play and pause respond on the first tap, including while a passage is still loading."
   }
 ]

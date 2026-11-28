@@ -1,6 +1,6 @@
 'use client'
 
-import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { MemorizeListenSpeedButton } from '@/components/MemorizeListenSpeedButton'
 import { ResourceListenGrokVoicePicker } from '@/components/ResourceListenGrokVoicePicker'
@@ -118,6 +118,46 @@ function ReadAlongUnderlineGlyph({ on }: { on: boolean }) {
         </g>
       ) : null}
     </svg>
+  )
+}
+
+function ListenPassageButton({
+  className,
+  onPrimaryClick,
+  primaryAriaLabel,
+  primaryAriaPressed,
+  primaryLabel,
+}: {
+  className: string
+  onPrimaryClick: () => void
+  primaryAriaLabel: string
+  primaryAriaPressed: boolean
+  primaryLabel: string
+}) {
+  const swallowClickRef = useRef(false)
+  const runFromPointer = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === 'mouse') return
+    swallowClickRef.current = true
+    onPrimaryClick()
+  }
+  return (
+    <button
+      type="button"
+      data-testid="memorize-listen-passage"
+      onPointerUp={runFromPointer}
+      onClick={() => {
+        if (swallowClickRef.current) {
+          swallowClickRef.current = false
+          return
+        }
+        onPrimaryClick()
+      }}
+      className={className}
+      aria-pressed={primaryAriaPressed}
+      aria-label={primaryAriaLabel}
+    >
+      {primaryLabel}
+    </button>
   )
 }
 
@@ -240,16 +280,13 @@ export function MemorizeListenControlsDialog(props: MemorizeListenControlsDialog
         <div className="flex flex-col gap-3 p-4">
           {showRepeatControls ? (
             <>
-              <button
-                type="button"
-                data-testid="memorize-listen-passage"
-                onClick={onPrimaryClick}
+              <ListenPassageButton
+                onPrimaryClick={onPrimaryClick}
+                primaryLabel={primaryLabel}
+                primaryAriaLabel={primaryAriaLabel}
+                primaryAriaPressed={primaryAriaPressed}
                 className="w-full px-4 py-3 rounded-lg font-medium transition-colors cursor-pointer border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100"
-                aria-pressed={primaryAriaPressed}
-                aria-label={primaryAriaLabel}
-              >
-                {primaryLabel}
-              </button>
+              />
               <div className="flex flex-wrap items-stretch gap-2 sm:gap-3 min-w-0">
                 <button
                   type="button"
@@ -278,16 +315,13 @@ export function MemorizeListenControlsDialog(props: MemorizeListenControlsDialog
             </>
           ) : (
             <div className="flex flex-nowrap items-stretch gap-1.5 sm:gap-2 min-w-0 overflow-x-auto">
-              <button
-                type="button"
-                data-testid="memorize-listen-passage"
-                onClick={onPrimaryClick}
+              <ListenPassageButton
+                onPrimaryClick={onPrimaryClick}
+                primaryLabel={primaryLabel}
+                primaryAriaLabel={primaryAriaLabel}
+                primaryAriaPressed={primaryAriaPressed}
                 className="min-w-0 min-h-12.5 flex-1 px-3 sm:px-4 rounded-lg font-medium text-center transition-colors cursor-pointer border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm sm:text-base shrink"
-                aria-pressed={primaryAriaPressed}
-                aria-label={primaryAriaLabel}
-              >
-                {primaryLabel}
-              </button>
+              />
               {readAlongUnderlineOn !== undefined && onToggleReadAlongUnderline ? (
                 <button
                   type="button"

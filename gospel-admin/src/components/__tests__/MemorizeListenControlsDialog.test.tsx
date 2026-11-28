@@ -49,6 +49,15 @@ describe('MemorizeListenControlsDialog', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('a touch pointerup and the following click toggle once', () => {
+    const onPrimaryClick = jest.fn()
+    render(<MemorizeListenControlsDialog {...baseProps} onPrimaryClick={onPrimaryClick} />)
+    const button = screen.getByTestId('memorize-listen-passage')
+    fireEvent.pointerUp(button, { pointerType: 'touch' })
+    fireEvent.click(button)
+    expect(onPrimaryClick).toHaveBeenCalledTimes(1)
+  })
+
   it('with showRepeat false, omits Repeat and places speed beside Play', () => {
     render(
       <MemorizeListenControlsDialog
