@@ -19,11 +19,6 @@ type PreparedChunk = {
   boundaries: GrokListenBoundary[]
 }
 
-/** How many upcoming chunks to fetch and decode while the current chunk plays. */
-export const GROK_LISTEN_PREFETCH_AHEAD = 2
-
-const GROK_LISTEN_MAX_WARM_AUDIO = GROK_LISTEN_PREFETCH_AHEAD + 1
-
 export class GrokListenRequestError extends Error {
   readonly failure: GrokListenFailure
 
@@ -94,9 +89,6 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
   private audio: HTMLAudioElement | null = null
   private lastFailure: GrokListenFailure = 'network'
   private inflight = new Map<string, Promise<PreparedChunk>>()
-  private readyPrepared = new Map<string, PreparedChunk>()
-  private warmAudio = new Map<string, HTMLAudioElement>()
-  private warmAudioOrder: string[] = []
   private revision = 0
   private snapshot: ListenSnapshot = SERVER_SNAPSHOT
   private listeners = new Set<() => void>()
@@ -114,121 +106,11 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
     if (!text || !this.voiceId) return
     const key = this.cacheKey(text)
     if (this.inflight.has(key)) return
-    const pending = fetchGrokTtsChunk(text, this.voiceId, this.withTimestamps)
-      .then((prepared) => {
-        this.readyPrepared.set(key, prepared)
-        this.warmDecodedChunk(key, prepared.url)
-        return prepared
-      })
-      .catch((error: unknown) => {
-        this.inflight.delete(key)
-        throw error
-      })
-    this.inflight.set(key, pending)
-  }
-
-  prefetchAhead(texts: readonly string[]): void {
-    for (const text of texts) {
-      if (text) this.prefetch(text)
-    }
-  }
-
-  private warmDecodedChunk(key: string, url: string): void {
-    if (this.warmAudio.has(key) || typeof Audio === 'undefined') return
-    while (this.warmAudioOrder.length >= GROK_LISTEN_MAX_WARM_AUDIO) {
-      const evictKey = this.warmAudioOrder.shift()
-      if (!evictKey) break
-      const evict = this.warmAudio.get(evictKey)
-      this.warmAudio.delete(evictKey)
-      if (!evict) continue
-      evict.onended = null
-      evict.ontimeupdate = null
-      evict.pause()
-    }
-    const audio = new Audio(url)
-    audio.preload = 'auto'
-    audio.load()
-    this.warmAudio.set(key, audio)
-    this.warmAudioOrder.push(key)
-  }
-
-  private takeWarmAudio(key: string): HTMLAudioElement | null {
-    const audio = this.warmAudio.get(key) ?? null
-    if (!audio) return null
-    this.warmAudio.delete(key)
-    const idx = this.warmAudioOrder.indexOf(key)
-    if (idx >= 0) this.warmAudioOrder.splice(idx, 1)
-    return audio
-  }
-
-  private clearWarmAudio(): void {
-    for (const audio of this.warmAudio.values()) {
-      audio.onended = null
-      audio.ontimeupdate = null
-      audio.pause()
-    }
-    this.warmAudio.clear()
-    this.warmAudioOrder = []
-    this.readyPrepared.clear()
-  }
-
-  /** True when fetch finished and a warmed `Audio` element is ready for this text. */
-  isChunkReady(text: string): boolean {
-    const key = this.cacheKey(text)
-    return this.readyPrepared.has(key) && this.warmAudio.has(key)
-  }
-
-  private attachPlayback(
-    gen: number,
-    audio: HTMLAudioElement,
-    prepared: PreparedChunk,
-    key: string,
-    rate: number,
-    handlers: GospelListenSpeechHandlers
-  ): void {
-    this.audio = audio
-    applyMemorizeListenPlaybackRateToMediaElement(audio, rate)
-    let nextBoundary = 0
-    const emitDue = () => {
-      if (gen !== this.generation || this.paused) return
-      while (nextBoundary < prepared.boundaries.length) {
-        const boundary = prepared.boundaries[nextBoundary]!
-        if (boundary.startSec > audio.currentTime + 0.03) break
-        nextBoundary += 1
-        handlers.onboundary?.(boundary)
-      }
-    }
-    audio.ontimeupdate = emitDue
-    audio.onended = () => {
-      if (gen !== this.generation) return
-      this.revoke(prepared.url)
+    const pending = fetchGrokTtsChunk(text, this.voiceId, this.withTimestamps).catch((error: unknown) => {
       this.inflight.delete(key)
-      this.readyPrepared.delete(key)
-      this.audio = null
-      this.active = false
-      this.paused = false
-      this.publish()
-      handlers.onend?.()
-    }
-    const played = audio.play()
-    if (played && typeof played.then === 'function') {
-      void played
-        .then(() => {
-          if (gen !== this.generation) return
-          handlers.onstart?.()
-          emitDue()
-        })
-        .catch(() => {
-          if (gen !== this.generation) return
-          this.lastFailure = 'network'
-          this.active = false
-          this.publish()
-          handlers.onerror?.()
-        })
-      return
-    }
-    handlers.onstart?.()
-    emitDue()
+      throw error
+    })
+    this.inflight.set(key, pending)
   }
 
   private revoke(url: string): void {
@@ -251,7 +133,6 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
   releaseAll(): void {
     this.generation += 1
     this.stopElement()
-    this.clearWarmAudio()
     const pending = [...this.inflight.values()]
     this.inflight.clear()
     for (const job of pending) {
@@ -311,14 +192,6 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
     }
     this.prefetch(text)
     const key = this.cacheKey(text)
-    const preparedCached = this.readyPrepared.get(key)
-    const warmCached = this.warmAudio.get(key)
-    if (preparedCached && warmCached) {
-      const audio = this.takeWarmAudio(key)!
-      this.attachPlayback(gen, audio, preparedCached, key, rate, handlers)
-      return
-    }
-
     const pending = this.inflight.get(key)
     if (!pending) {
       this.active = false
@@ -330,8 +203,49 @@ class GrokResourceListenPlayer implements GospelListenSpeechEngine {
     void pending
       .then((prepared) => {
         if (gen !== this.generation) return
-        const audio = this.takeWarmAudio(key) ?? new Audio(prepared.url)
-        this.attachPlayback(gen, audio, prepared, key, rate, handlers)
+        const audio = new Audio(prepared.url)
+        this.audio = audio
+        applyMemorizeListenPlaybackRateToMediaElement(audio, rate)
+        let nextBoundary = 0
+        const emitDue = () => {
+          if (gen !== this.generation || this.paused) return
+          while (nextBoundary < prepared.boundaries.length) {
+            const boundary = prepared.boundaries[nextBoundary]!
+            if (boundary.startSec > audio.currentTime + 0.03) break
+            nextBoundary += 1
+            handlers.onboundary?.(boundary)
+          }
+        }
+        audio.ontimeupdate = emitDue
+        audio.onended = () => {
+          if (gen !== this.generation) return
+          this.revoke(prepared.url)
+          this.inflight.delete(key)
+          this.audio = null
+          this.active = false
+          this.paused = false
+          this.publish()
+          handlers.onend?.()
+        }
+        const played = audio.play()
+        if (played && typeof played.then === 'function') {
+          void played
+            .then(() => {
+              if (gen !== this.generation) return
+              handlers.onstart?.()
+              emitDue()
+            })
+            .catch(() => {
+              if (gen !== this.generation) return
+              this.lastFailure = 'network'
+              this.active = false
+              this.publish()
+              handlers.onerror?.()
+            })
+          return
+        }
+        handlers.onstart?.()
+        emitDue()
       })
       .catch((error: unknown) => {
         if (gen !== this.generation) return

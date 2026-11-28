@@ -1,17 +1,24 @@
 'use client'
 
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ProfileListenTextOptions } from '@/lib/profileHighlightVisibleText'
 import { isListenOmitHeadingProfileSlug } from '@/lib/profileResourceListenText'
+import {
+  clearReadAlongDomHighlight,
+  updateReadAlongDomHighlight,
+  updateReadAlongDomHighlightVisualLine,
+  type ReadAlongHighlightPaint,
+} from '@/lib/profileReadAlongDomHighlight'
 import {
   saveProfileReadAlongLastSession,
   saveProfileReadAlongProgress,
 } from '@/lib/profileReadAlongProgressStorage'
 import {
-  readAlongListenScrollBehavior,
-  scrollReadAlongPlainOffsetIntoViewIfNeeded,
-} from '@/lib/scrollReadAlongPlain'
-import type { ProfileListenReadAlongUiPatch } from '@/lib/profileListenReadAlongUi'
+  readProfileReadAlongUnderlineStyleFromStorage,
+  writeProfileReadAlongUnderlineStyleToStorage,
+  type ProfileReadAlongUnderlineStyle,
+} from '@/lib/profileReadAlongUnderlineStyleStorage'
+import { prefersReducedMotionReadAlong, scrollReadAlongPlainOffsetIntoViewIfNeeded } from '@/lib/scrollReadAlongPlain'
 
 export type UseProfileReadAlongSessionOptions = {
   profileSlug?: string
@@ -20,7 +27,12 @@ export type UseProfileReadAlongSessionOptions = {
 export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongSessionOptions) {
   const readAlongScopeRef = useRef<HTMLElement | null>(null)
   const readAlongPlainLenRef = useRef(0)
-  const readAlongPendingScrollRef = useRef<number | undefined>(undefined)
+  const readAlongHighlightPaintRef = useRef<ReadAlongHighlightPaint | null>(null)
+  const readAlongPendingUiRef = useRef<{
+    scroll?: number
+    highlight?: ReadAlongHighlightPaint | null
+    scrollBehavior?: ScrollBehavior
+  }>({})
   const readAlongUiRafRef = useRef(0)
 
   const profileSlugRef = useRef(profileSlug)
@@ -29,6 +41,13 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
   const readAlongFingerprintRef = useRef<string | null>(null)
   const lastPersistedPlainOffsetRef = useRef(0)
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const readAlongUnderlineEnabledRef = useRef(true)
+  const [readAlongUnderlineOn, setReadAlongUnderlineOn] = useState(true)
+  const [readAlongUnderlineStyle, setReadAlongUnderlineStyleState] = useState<ProfileReadAlongUnderlineStyle>(() =>
+    typeof window === 'undefined' ? 'word' : readProfileReadAlongUnderlineStyleFromStorage()
+  )
+  const readAlongUnderlineStyleRef = useRef(readAlongUnderlineStyle)
   const readAlongBoundaryLagSeqRef = useRef(0)
 
   useLayoutEffect(() => {
@@ -37,6 +56,10 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
       omitHeadingText: isListenOmitHeadingProfileSlug(profileSlug ?? ''),
     }
   }, [profileSlug])
+
+  useLayoutEffect(() => {
+    readAlongUnderlineStyleRef.current = readAlongUnderlineStyle
+  }, [readAlongUnderlineStyle])
 
   const flushReadAlongProgressPersist = useCallback(() => {
     if (persistTimerRef.current) {
@@ -81,33 +104,71 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
       cancelAnimationFrame(readAlongUiRafRef.current)
       readAlongUiRafRef.current = 0
     }
-    readAlongPendingScrollRef.current = undefined
+    readAlongPendingUiRef.current = {}
   }, [])
 
-  const scheduleReadAlongUi = useCallback((patch: ProfileListenReadAlongUiPatch | { scroll?: number }) => {
-    if (patch.scroll !== undefined) {
-      readAlongPendingScrollRef.current = patch.scroll
-    }
+  const scheduleReadAlongUi = useCallback(
+    (patch: {
+      scroll?: number
+      highlight?: ReadAlongHighlightPaint | null
+      scrollBehavior?: ScrollBehavior
+    }) => {
+      const acc = readAlongPendingUiRef.current
+      if (patch.scroll !== undefined) acc.scroll = patch.scroll
+      if (patch.highlight !== undefined) acc.highlight = patch.highlight
+      if (patch.scrollBehavior !== undefined) acc.scrollBehavior = patch.scrollBehavior
 
-    if (readAlongUiRafRef.current !== 0) return
-    readAlongUiRafRef.current = requestAnimationFrame(() => {
-      readAlongUiRafRef.current = 0
-      const scrollTarget = readAlongPendingScrollRef.current
-      readAlongPendingScrollRef.current = undefined
+      if (readAlongUiRafRef.current !== 0) return
+      readAlongUiRafRef.current = requestAnimationFrame(() => {
+        readAlongUiRafRef.current = 0
+        const pending = readAlongPendingUiRef.current
+        readAlongPendingUiRef.current = {}
 
-      const scope = readAlongScopeRef.current
-      const plainLen = readAlongPlainLenRef.current
-      if (scrollTarget === undefined || !scope || plainLen <= 0) return
+        const scope = readAlongScopeRef.current
+        const plainLen = readAlongPlainLenRef.current
 
-      scrollReadAlongPlainOffsetIntoViewIfNeeded(
-        scope,
-        plainLen,
-        scrollTarget,
-        readAlongListenScrollBehavior(),
-        listenTextOptionsRef.current
-      )
-    })
-  }, [])
+        if (pending.scroll !== undefined && scope && plainLen > 0) {
+          const behavior: ScrollBehavior = prefersReducedMotionReadAlong()
+            ? 'auto'
+            : (pending.scrollBehavior ?? 'smooth')
+          scrollReadAlongPlainOffsetIntoViewIfNeeded(
+            scope,
+            plainLen,
+            pending.scroll,
+            behavior,
+            listenTextOptionsRef.current
+          )
+        }
+
+        if (pending.highlight !== undefined) {
+          if (pending.highlight === null) {
+            readAlongHighlightPaintRef.current = null
+            if (typeof document !== 'undefined') clearReadAlongDomHighlight(document)
+          } else if (scope && plainLen > 0) {
+            const h = pending.highlight
+            readAlongHighlightPaintRef.current = h
+            if (h.kind === 'word' && h.endExclusive > h.start) {
+              updateReadAlongDomHighlight({
+                scope,
+                plainCollapsedLen: plainLen,
+                plainStart: h.start,
+                plainEndExclusive: h.endExclusive,
+                listenTextOptions: listenTextOptionsRef.current,
+              })
+            } else if (h.kind === 'line') {
+              updateReadAlongDomHighlightVisualLine({
+                scope,
+                plainCollapsedLen: plainLen,
+                plainCaret: h.plainCaret,
+                listenTextOptions: listenTextOptionsRef.current,
+              })
+            }
+          }
+        }
+      })
+    },
+    []
+  )
 
   const clearReadAlongSession = useCallback(() => {
     if (persistTimerRef.current) {
@@ -115,6 +176,8 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
       persistTimerRef.current = null
     }
     cancelReadAlongUiScheduling()
+    readAlongHighlightPaintRef.current = null
+    if (typeof document !== 'undefined') clearReadAlongDomHighlight(document)
     readAlongScopeRef.current = null
     readAlongPlainLenRef.current = 0
     readAlongAnchorIdRef.current = null
@@ -127,16 +190,81 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
     readAlongBoundaryLagSeqRef.current += 1
     flushReadAlongProgressPersist()
     cancelReadAlongUiScheduling()
+    if (typeof document !== 'undefined') clearReadAlongDomHighlight(document)
   }, [cancelReadAlongUiScheduling, flushReadAlongProgressPersist])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    let raf = 0
+    const onViewportChange = () => {
+      if (raf !== 0) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        const hl = readAlongHighlightPaintRef.current
+        const scope = readAlongScopeRef.current
+        const plainLen = readAlongPlainLenRef.current
+        if (!hl || !scope || plainLen <= 0) return
+        if (hl.kind === 'word' && hl.endExclusive <= hl.start) return
+        if (hl.kind === 'word') {
+          updateReadAlongDomHighlight({
+            scope,
+            plainCollapsedLen: plainLen,
+            plainStart: hl.start,
+            plainEndExclusive: hl.endExclusive,
+            listenTextOptions: listenTextOptionsRef.current,
+          })
+        } else {
+          updateReadAlongDomHighlightVisualLine({
+            scope,
+            plainCollapsedLen: plainLen,
+            plainCaret: hl.plainCaret,
+            listenTextOptions: listenTextOptionsRef.current,
+          })
+        }
+      })
+    }
+    window.addEventListener('scroll', onViewportChange, { passive: true })
+    window.addEventListener('resize', onViewportChange)
+    return () => {
+      window.removeEventListener('scroll', onViewportChange)
+      window.removeEventListener('resize', onViewportChange)
+      if (raf !== 0) cancelAnimationFrame(raf)
+    }
+  }, [])
+
+  const toggleReadAlongUnderline = useCallback(() => {
+    setReadAlongUnderlineOn((prev) => {
+      const next = !prev
+      readAlongUnderlineEnabledRef.current = next
+      if (!next) {
+        readAlongHighlightPaintRef.current = null
+        if (typeof document !== 'undefined') clearReadAlongDomHighlight(document)
+        scheduleReadAlongUi({ highlight: null })
+      }
+      return next
+    })
+  }, [scheduleReadAlongUi])
+
+  const setReadAlongUnderlineStyle = useCallback(
+    (style: ProfileReadAlongUnderlineStyle) => {
+      readAlongUnderlineStyleRef.current = style
+      setReadAlongUnderlineStyleState(style)
+      writeProfileReadAlongUnderlineStyleToStorage(style)
+    },
+    []
+  )
 
   return {
     profileSlugRef,
     readAlongScopeRef,
     readAlongPlainLenRef,
+    readAlongHighlightPaintRef,
     readAlongAnchorIdRef,
     readAlongFingerprintRef,
     lastPersistedPlainOffsetRef,
     persistTimerRef,
+    readAlongUnderlineEnabledRef,
+    readAlongUnderlineStyleRef,
     readAlongBoundaryLagSeqRef,
     listenTextOptionsRef,
     flushReadAlongProgressPersist,
@@ -145,5 +273,9 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
     cancelReadAlongUiScheduling,
     clearReadAlongSession,
     teardownReadAlong,
+    readAlongUnderlineOn,
+    toggleReadAlongUnderline,
+    readAlongUnderlineStyle,
+    setReadAlongUnderlineStyle,
   }
 }
