@@ -166,14 +166,10 @@ export default function ProfileResourceReadAloud({ sections, profileSlug }: Prof
         primaryAriaPressed={listenAriaPressed}
         listenPlaybackRate={listenPlaybackRate}
         onSelectSpeed={onSelectSpeed}
-        readAlongUnderlineOn={voiceId === DEVICE_LISTEN_VOICE_ID ? readAlongUnderlineOn : undefined}
-        onToggleReadAlongUnderline={
-          voiceId === DEVICE_LISTEN_VOICE_ID ? toggleReadAlongUnderline : undefined
-        }
-        readAlongUnderlineStyle={voiceId === DEVICE_LISTEN_VOICE_ID ? readAlongUnderlineStyle : undefined}
-        onReadAlongUnderlineStyle={
-          voiceId === DEVICE_LISTEN_VOICE_ID ? setReadAlongUnderlineStyle : undefined
-        }
+        readAlongUnderlineOn={readAlongUnderlineOn}
+        onToggleReadAlongUnderline={toggleReadAlongUnderline}
+        readAlongUnderlineStyle={readAlongUnderlineStyle}
+        onReadAlongUnderlineStyle={setReadAlongUnderlineStyle}
         onStartFromHere={startReadAloudFromHere}
         onStartFromBeginning={confirmRestartReadAloudFromBeginning}
         grokVoiceAccess={<GrokVoiceCodeAccess onChanged={onGrokVoiceChanged} />}

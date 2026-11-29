@@ -34,6 +34,13 @@ export function speechPacksForRaw(raw: string, plainOffset: number): GrokSpeechP
   return speechPacksFromPassages(packPassages(passagesFromListenRaw(raw), plainOffset))
 }
 
+export type GrokListenHighlightFrame = {
+  plainOffset: number
+  lineKey: string | null
+  hasTimestamps: boolean
+  force: boolean
+}
+
 export type GrokListenRunnerDeps = {
   media: GrokListenMedia
   fetchPack?: (text: string, voiceId: string, signal: AbortSignal) => Promise<GrokWavFetch>
@@ -47,6 +54,8 @@ export type GrokListenRunnerDeps = {
   getListenTextOptions: () => ProfileListenTextOptions | undefined
   getSectionTitle: () => string
   onCursor: (plainOffset: number, passageIndex: number) => void
+  /** Audio-clock read-along. Scroll-follow stays in `paintLine` and is not part of this frame. */
+  onHighlight?: (frame: GrokListenHighlightFrame) => void
 }
 
 function speechCacheKey(voiceId: string, speakText: string): string {
@@ -356,6 +365,12 @@ export class GrokListenRunner {
       mapped.plainOffset,
       this.deps.getListenTextOptions()
     )
+    this.deps.onHighlight?.({
+      plainOffset: mapped.plainOffset,
+      lineKey: line?.key ?? null,
+      hasTimestamps: mapped.hasTimestamps,
+      force,
+    })
     if (!line) return
     if (!force && line.key === this.lastLineKey) return
     this.lastLineKey = line.key

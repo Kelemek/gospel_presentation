@@ -51,6 +51,24 @@ describe('grokWavTimeline', () => {
     expect(plainOffsetAtPlaybackTime(timeline, 0.6)).toEqual({
       plainOffset: 12,
       passagePlainStart: 10,
+      hasTimestamps: true,
+    })
+  })
+
+  it('reports a pack with no graph times so read-along can stay hidden', () => {
+    const timeline = timelineFromPacks([
+      {
+        wav: encodeWavPcm16(Int16Array.from([1, 1, 1, 1]), 4),
+        graphChars: [],
+        graphTimes: [],
+        speakCharToDisplayCharIndex: [0],
+        plainStart: 4,
+      },
+    ])!
+    expect(plainOffsetAtPlaybackTime(timeline, 0.2)).toEqual({
+      plainOffset: 4,
+      passagePlainStart: 4,
+      hasTimestamps: false,
     })
   })
 })

@@ -386,6 +386,39 @@ describe('ProfileResourceReadAloud', () => {
     expect(screen.queryByTestId('resource-listen-voice')).not.toBeInTheDocument()
   })
 
+  it('shows the read-along underline controls for a Grok voice', async () => {
+    localStorage.setItem(GROK_VOICE_TOKEN_STORAGE_KEY, token)
+    localStorage.setItem(RESOURCE_LISTEN_VOICE_STORAGE_KEY, 'eve')
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/api/read-aloud/access')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ enabled: true }),
+          clone() {
+            return this
+          },
+        }
+      }
+      if (url.endsWith('/api/read-aloud/voices')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ voices: [{ voiceId: 'eve', name: 'Eve', gender: 'female' }] }),
+        }
+      }
+      return { ok: false, status: 500, json: async () => ({}) }
+    }) as typeof fetch
+
+    render(<ProfileResourceReadAloud sections={sections} profileSlug="p1" />)
+    fireEvent.click(screen.getByRole('button', { name: /^listen$/i }))
+    expect(await screen.findByTestId('resource-listen-voice')).toHaveTextContent('Eve')
+    expect(screen.getByTestId('memorize-listen-read-along-underline')).toHaveAttribute('data-on', 'true')
+    expect(screen.getByTestId('memorize-listen-read-along-style-word')).toBeInTheDocument()
+    expect(screen.getByTestId('memorize-listen-read-along-style-line')).toBeInTheDocument()
+  })
+
   it('clears a rejected Grok voice token and keeps the code entry', async () => {
     localStorage.setItem(GROK_VOICE_TOKEN_STORAGE_KEY, token)
     global.fetch = jest.fn().mockResolvedValue({

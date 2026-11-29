@@ -1,4 +1,9 @@
-import { GROK_LISTEN_PREFETCH_AHEAD, GrokListenRunner, type GrokSpeechPack } from '@/lib/grokListenRunner'
+import {
+  GROK_LISTEN_PREFETCH_AHEAD,
+  GrokListenRunner,
+  type GrokListenHighlightFrame,
+  type GrokSpeechPack,
+} from '@/lib/grokListenRunner'
 import type { GrokListenMedia } from '@/lib/grokListenMedia'
 import type { GrokWavFetch } from '@/lib/grokListenFetch'
 
@@ -471,6 +476,149 @@ describe('GrokListenRunner', () => {
     resolveFetch(wavFetch(1))
     await flush()
     expect(calls).toBe(2)
+  })
+
+  it('reports the audio-clock character for read-along without scrolling on that callback', async () => {
+    const frames: FrameRequestCallback[] = []
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const cancel = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const highlights: GrokListenHighlightFrame[] = []
+    let time = 6.2
+    let phase: 'playing' | 'paused' = 'playing'
+    let onVisible: (visible: boolean) => void = () => {}
+    const text = 'alpha beta'
+    const scope = document.createElement('div')
+    const runner = new GrokListenRunner({
+      media: {
+        ...mediaMock(),
+        currentTime: () => time,
+        onVisibility: (listener) => {
+          onVisible = listener
+          return () => {}
+        },
+      },
+      fetchPack: () =>
+        Promise.resolve({
+          samples: new Int16Array(8000 * text.length),
+          sampleRate: 8000,
+          graphChars: [...text],
+          graphTimes: [...text].map((_, index) => [index, index + 1]),
+        }),
+      getPhase: () => phase,
+      getGeneration: () => 1,
+      applyAsync: jest.fn(),
+      onFailure: jest.fn(),
+      onSectionEnded: jest.fn(),
+      getScope: () => scope,
+      getPlainLength: () => text.length,
+      getListenTextOptions: () => undefined,
+      getSectionTitle: () => 'Listen',
+      onCursor: jest.fn(),
+      onHighlight: (frame) => {
+        highlights.push(frame)
+      },
+    })
+    try {
+      runner.begin({
+        generation: 1,
+        voiceId: 'eve',
+        anchorId: 'section-1',
+        packs: [
+          {
+            ...speechPack(text),
+            speakCharToDisplayCharIndex: [...text].map((_, index) => index),
+          },
+        ],
+        rate: 1,
+        title: 'Listen',
+      })
+      await flush()
+      frames.splice(0).forEach((frame) => frame(0))
+      expect(highlights.length).toBeGreaterThan(0)
+      const spoken = highlights[highlights.length - 1]!
+      expect(spoken.plainOffset).toBe(text.indexOf('beta'))
+      expect(spoken.hasTimestamps).toBe(true)
+      expect(spoken).not.toHaveProperty('scroll')
+      expect(scrollTo).not.toHaveBeenCalled()
+
+      const before = highlights.length
+      time = 6.8
+      const again = frames.splice(0)
+      expect(again.length).toBeGreaterThan(0)
+      again.forEach((frame) => frame(0))
+      expect(highlights.length).toBeGreaterThan(before)
+      expect(highlights[highlights.length - 1]?.plainOffset).toBe(text.indexOf('beta'))
+
+      phase = 'paused'
+      onVisible(false)
+      onVisible(true)
+      expect(highlights[highlights.length - 1]).toEqual(
+        expect.objectContaining({ force: true, plainOffset: text.indexOf('beta') })
+      )
+    } finally {
+      raf.mockRestore()
+      cancel.mockRestore()
+      scrollTo.mockRestore()
+    }
+  })
+
+  it('tells read-along when a pack has no timestamps', async () => {
+    const frames: FrameRequestCallback[] = []
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const cancel = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    const highlights: GrokListenHighlightFrame[] = []
+    const text = 'alpha'
+    const runner = new GrokListenRunner({
+      media: {
+        ...mediaMock(),
+        currentTime: () => 0.2,
+      },
+      fetchPack: () =>
+        Promise.resolve({
+          samples: new Int16Array(8000),
+          sampleRate: 8000,
+          graphChars: [],
+          graphTimes: [],
+        }),
+      getPhase: () => 'playing',
+      getGeneration: () => 1,
+      applyAsync: jest.fn(),
+      onFailure: jest.fn(),
+      onSectionEnded: jest.fn(),
+      getScope: () => document.createElement('div'),
+      getPlainLength: () => text.length,
+      getListenTextOptions: () => undefined,
+      getSectionTitle: () => 'Listen',
+      onCursor: jest.fn(),
+      onHighlight: (frame) => {
+        highlights.push(frame)
+      },
+    })
+    try {
+      runner.begin({
+        generation: 1,
+        voiceId: 'eve',
+        anchorId: 'section-1',
+        packs: [speechPack(text)],
+        rate: 1,
+        title: 'Listen',
+      })
+      await flush()
+      frames.splice(0).forEach((frame) => frame(0))
+      expect(highlights[highlights.length - 1]).toEqual(
+        expect.objectContaining({ hasTimestamps: false, plainOffset: 0 })
+      )
+    } finally {
+      raf.mockRestore()
+      cancel.mockRestore()
+    }
   })
 })
 

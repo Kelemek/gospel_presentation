@@ -5,7 +5,7 @@ import type { GospelSection } from '@/lib/types'
 import { claimExclusiveListenOwner } from '@/lib/gospelExclusiveListen'
 import { getGospelListenSpeechEngine, isGospelListenSpeechAvailable } from '@/lib/gospelListenSpeechEngine'
 import { createGrokListenMedia, type GrokListenMedia } from '@/lib/grokListenMedia'
-import { GrokListenRunner, speechPacksForRaw } from '@/lib/grokListenRunner'
+import { GrokListenRunner, speechPacksForRaw, type GrokListenHighlightFrame } from '@/lib/grokListenRunner'
 import { scrollSpokenLineToVerticalCenter } from '@/lib/listenLineScroll'
 import {
   applyListenAsync,
@@ -32,6 +32,7 @@ import {
   loadProfileReadAlongProgress,
   readAlongTextFingerprint,
 } from '@/lib/profileReadAlongProgressStorage'
+import { grokReadAlongHighlight } from '@/lib/profileListenReadAlongUi'
 import { prefersReducedMotionReadAlong } from '@/lib/scrollReadAlongPlain'
 import { plainOffsetAtViewportSentenceStart } from '@/lib/profileReadingPosition'
 import { listenPlainAndChunksForScope } from '@/lib/profileListenChunkQueue'
@@ -68,6 +69,10 @@ export function useProfileListenSession({
   const runnerRef = useRef<GrokListenRunner | null>(null)
   const grokScopeRef = useRef<HTMLElement | null>(null)
   const grokPlainLenRef = useRef(0)
+  const grokPlainTextRef = useRef('')
+  const grokHighlightKeyRef = useRef<string | null>(null)
+  const lastGrokHighlightFrameRef = useRef<GrokListenHighlightFrame | null>(null)
+  const paintGrokHighlightRef = useRef<(frame: GrokListenHighlightFrame) => void>(() => {})
   const grokAnchorRef = useRef<string | null>(null)
   const cursorRef = useRef<ListenTransportState['cursor']>({
     anchorId: null,
@@ -101,11 +106,47 @@ export function useProfileListenSession({
     scheduleReadAlongUi,
     cancelReadAlongUiScheduling,
     teardownReadAlong,
+    readAlongScopeRef,
+    readAlongPlainLenRef,
+    readAlongUnderlineEnabledRef,
+    readAlongUnderlineStyleRef,
     readAlongUnderlineOn,
     toggleReadAlongUnderline,
     readAlongUnderlineStyle,
     setReadAlongUnderlineStyle,
   } = readAlong
+
+  const clearListenUnderline = useCallback(() => {
+    grokHighlightKeyRef.current = null
+    lastGrokHighlightFrameRef.current = null
+    scheduleReadAlongUi({ highlight: null })
+  }, [scheduleReadAlongUi])
+
+  useLayoutEffect(() => {
+    paintGrokHighlightRef.current = (frame) => {
+      lastGrokHighlightFrameRef.current = frame
+      const decision = grokReadAlongHighlight({
+        plainText: grokPlainTextRef.current,
+        plainOffset: frame.plainOffset,
+        lineKey: frame.lineKey,
+        hasTimestamps: frame.hasTimestamps,
+        underlineEnabled: readAlongUnderlineEnabledRef.current,
+        underlineStyle: readAlongUnderlineStyleRef.current,
+        reducedMotion: prefersReducedMotionReadAlong(),
+      })
+      if (!decision) return
+      if (!frame.force && decision.paintKey === grokHighlightKeyRef.current) return
+      grokHighlightKeyRef.current = decision.paintKey
+      scheduleReadAlongUi({ highlight: decision.highlight })
+    }
+  }, [readAlongUnderlineEnabledRef, readAlongUnderlineStyleRef, scheduleReadAlongUi])
+
+  useLayoutEffect(() => {
+    const frame = lastGrokHighlightFrameRef.current
+    grokHighlightKeyRef.current = null
+    if (!frame || transportRef.current.engine !== 'grok') return
+    paintGrokHighlightRef.current({ ...frame, force: true })
+  }, [readAlongUnderlineOn, readAlongUnderlineStyle])
 
   const playPause = useListenEnginePlayPause({
     listenPlaybackRateRef,
@@ -120,8 +161,9 @@ export function useProfileListenSession({
     const prev = transportRef.current
     if (prev.engine !== 'device') return
     if (prev.phase !== 'playing' && prev.phase !== 'loading') return
+    clearListenUnderline()
     commit(reduceListenTransport(prev, { type: 'end' }))
-  }, [commit])
+  }, [clearListenUnderline, commit])
 
   const chunkQueue = useProfileListenChunkQueue({
     sections,
@@ -182,10 +224,18 @@ export function useProfileListenSession({
         transportRef.current = next
         cursorRef.current = next.cursor
       },
+      onHighlight: (frame) => {
+        paintGrokHighlightRef.current(frame)
+      },
       onFailure: (message) => {
         onGrokFallbackRef.current?.(message)
       },
       onSectionEnded: () => {
+        readAlongScopeRef.current = null
+        readAlongPlainLenRef.current = 0
+        grokHighlightKeyRef.current = null
+        lastGrokHighlightFrameRef.current = null
+        scheduleReadAlongUi({ highlight: null })
         const phaseNow = transportRef.current.phase
         if (phaseNow !== 'playing' && phaseNow !== 'loading') return
         const scope = grokScopeRef.current
@@ -225,7 +275,16 @@ export function useProfileListenSession({
       runnerRef.current = null
       mediaRef.current = null
     }
-  }, [commit, listenTextOptionsRef, profileSlugRef])
+  }, [
+    commit,
+    listenTextOptionsRef,
+    profileSlugRef,
+    readAlongPlainLenRef,
+    readAlongScopeRef,
+    readAlongUnderlineEnabledRef,
+    readAlongUnderlineStyleRef,
+    scheduleReadAlongUi,
+  ])
 
   const resolveListenScopeAndText = useCallback((): {
     scope: HTMLElement
@@ -367,6 +426,10 @@ export function useProfileListenSession({
         }
         grokScopeRef.current = resolved.scope
         grokPlainLenRef.current = resolved.text.length
+        grokPlainTextRef.current = resolved.text
+        readAlongScopeRef.current = resolved.scope
+        readAlongPlainLenRef.current = resolved.text.length
+        grokHighlightKeyRef.current = null
         grokAnchorRef.current = anchorId
         const cursor = {
           anchorId,
@@ -406,6 +469,8 @@ export function useProfileListenSession({
       listenTextOptionsRef,
       onNothingToRead,
       profileSlugRef,
+      readAlongPlainLenRef,
+      readAlongScopeRef,
       resolveListenScopeAndText,
       scheduleReadAlongUi,
     ]
@@ -436,6 +501,7 @@ export function useProfileListenSession({
         return
       case 'silence-grok':
         runner?.silence()
+        clearListenUnderline()
         return
       case 'pause-device':
         getGospelListenSpeechEngine().pause()
@@ -447,6 +513,7 @@ export function useProfileListenSession({
       case 'silence-device':
         bumpCancelGeneration()
         getGospelListenSpeechEngine().cancel()
+        clearListenUnderline()
         return
       case 'restart-device':
         restartCurrentChunkAtNewSpeed()

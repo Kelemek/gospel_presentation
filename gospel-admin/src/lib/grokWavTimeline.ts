@@ -158,11 +158,14 @@ export function timelineFromPacks(packs: IncomingWavPack[]): WavTimeline | null 
 export function plainOffsetAtPlaybackTime(timeline: WavTimeline, timeSec: number): {
   plainOffset: number
   passagePlainStart: number
+  /** False when this pack has no `graph_times`, so read-along must not stick at the pack start. */
+  hasTimestamps: boolean
 } | null {
   if (timeline.slices.length === 0) return null
   const time = Math.max(0, timeSec)
   let slice = timeline.slices.find((item) => time < item.startSec + item.durationSec)
   if (!slice) slice = timeline.slices[timeline.slices.length - 1]!
+  const hasTimestamps = slice.graphTimes.length > 0
   let spokenIndex = 0
   for (let i = 0; i < slice.graphTimes.length; i++) {
     const end = slice.graphTimes[i]![1]!
@@ -176,5 +179,6 @@ export function plainOffsetAtPlaybackTime(timeline: WavTimeline, timeSec: number
   return {
     plainOffset: slice.plainStart + displayIndex,
     passagePlainStart: slice.plainStart,
+    hasTimestamps,
   }
 }

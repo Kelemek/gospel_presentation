@@ -1608,5 +1608,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T17:19:03.384Z",
     "message": "Removing Grok voice from this device now asks you to confirm, and that option sits under the voice list."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T18:16:58.827Z",
+    "message": "Grok voices in Listen can underline the word or line being read, using the same underline setting as This device."
   }
 ]
