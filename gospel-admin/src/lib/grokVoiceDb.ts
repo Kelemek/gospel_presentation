@@ -254,6 +254,52 @@ export type GrokVoiceDeviceView = {
   includesEstimate: boolean
 }
 
+export type GrokVoiceCodeUsage = {
+  minutesAllTime: number
+  dollarsAllTime: number
+  includesEstimate: boolean
+}
+
+/** All-time totals for one code, every device, same rollup as admin Settings. */
+export async function getGrokVoiceCodeUsage(
+  codeId: string,
+  now = new Date()
+): Promise<{ ok: true; usage: GrokVoiceCodeUsage } | GrokVoiceUnavailable> {
+  try {
+    const usageResult = await admin()
+      .from('grok_voice_usage')
+      .select('device_id, code_id, month_key, chars, audio_seconds, cost_usd, includes_estimate')
+      .eq('code_id', codeId)
+    if (usageResult.error) return { ok: false, unavailable: true }
+    const usageRows = asRows(usageResult.data)
+    if (!usageRows) return { ok: false, unavailable: true }
+    const usage = usageRows
+      .filter((entry) => entry.code_id === codeId)
+      .map(
+        (entry): GrokVoiceUsageRow => ({
+          deviceId: typeof entry.device_id === 'string' ? entry.device_id : '',
+          monthKey: typeof entry.month_key === 'string' ? entry.month_key : '',
+          chars: num(entry.chars),
+          audioSeconds: num(entry.audio_seconds),
+          costUsd: num(entry.cost_usd),
+          includesEstimate: entry.includes_estimate === true,
+        })
+      )
+    const totals = summarizeGrokVoiceUsage(usage, chicagoMonthKey(now))
+    return {
+      ok: true,
+      usage: {
+        minutesAllTime: audioMinutes(totals.audioSeconds),
+        dollarsAllTime: totals.costUsd,
+        includesEstimate: totals.includesEstimate,
+      },
+    }
+  } catch {
+    logger.error('grok voice code usage failed', { status: 'error' })
+    return { ok: false, unavailable: true }
+  }
+}
+
 export type GrokVoiceCodeView = {
   id: string
   name: string

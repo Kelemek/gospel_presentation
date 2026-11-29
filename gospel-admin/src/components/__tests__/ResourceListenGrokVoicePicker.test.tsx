@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
   GROK_VOICE_PREVIEW_TEXT,
   ResourceListenGrokVoicePicker,
@@ -258,5 +258,164 @@ describe('ResourceListenGrokVoicePicker', () => {
     expect(await screen.findByTestId('resource-listen-voice-preview-error')).toHaveTextContent(
       'Could not play that preview.'
     )
+  })
+
+  function usageResponse(minutesAllTime: number, dollarsAllTime: number, includesEstimate = false) {
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ minutesAllTime, dollarsAllTime, includesEstimate }),
+    }
+  }
+
+  function usageCalls(): unknown[][] {
+    return (global.fetch as jest.Mock).mock.calls.filter((call) => String(call[0]).includes('/api/grok-voice/usage'))
+  }
+
+  it('shows Free for This device and does not fetch usage', () => {
+    const { rerender } = render(
+      <ResourceListenGrokVoicePicker voices={voices} value="device" onChange={jest.fn()} listenPhase="playing" />
+    )
+    const usage = screen.getByTestId('resource-listen-voice-usage')
+    expect(usage).toHaveTextContent('Free')
+    expect(usage).toHaveClass('text-xs', 'text-slate-500', 'dark:text-slate-400', 'tabular-nums')
+    expect(usage.parentElement).toHaveClass('flex', 'items-center', 'justify-between')
+    expect(global.fetch).not.toHaveBeenCalled()
+
+    rerender(
+      <ResourceListenGrokVoicePicker voices={voices} value="device" onChange={jest.fn()} listenPhase="paused" />
+    )
+    expect(screen.getByTestId('resource-listen-voice-usage')).toHaveTextContent('Free')
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('shows the code all-time total for a Grok voice without an estimate suffix', async () => {
+    const token = `gvt_${'e'.repeat(43)}`
+    localStorage.setItem(GROK_VOICE_TOKEN_STORAGE_KEY, token)
+    global.fetch = jest.fn().mockResolvedValue(usageResponse(12.3, 0.45, true)) as typeof fetch
+    render(<ResourceListenGrokVoicePicker voices={voices} value="eve" onChange={jest.fn()} />)
+    const usage = await screen.findByTestId('resource-listen-voice-usage')
+    expect(usage).toHaveTextContent('12.3 min · $0.45')
+    expect(usage.textContent).not.toMatch(/est/i)
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/grok-voice/usage',
+      expect.objectContaining({
+        cache: 'no-store',
+        headers: expect.objectContaining({ 'X-Grok-Voice-Token': token }),
+      })
+    )
+  })
+
+  it('shows 0 min · $0.00 when the code has not been used', async () => {
+    global.fetch = jest.fn().mockResolvedValue(usageResponse(0, 0)) as typeof fetch
+    render(<ResourceListenGrokVoicePicker voices={voices} value="leo" onChange={jest.fn()} />)
+    expect(await screen.findByTestId('resource-listen-voice-usage')).toHaveTextContent('0 min · $0.00')
+  })
+
+  it('refreshes when playback pauses or stops, not between speech chunks', async () => {
+    global.fetch = jest.fn().mockResolvedValue(usageResponse(12.3, 0.45)) as typeof fetch
+    const props = { voices, value: 'eve', onChange: jest.fn() }
+    const { rerender } = render(<ResourceListenGrokVoicePicker {...props} listenPhase="playing" />)
+    await screen.findByText('12.3 min · $0.45')
+    expect(usageCalls()).toHaveLength(1)
+
+    rerender(<ResourceListenGrokVoicePicker {...props} listenPhase="loading" />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(usageCalls()).toHaveLength(1)
+
+    rerender(<ResourceListenGrokVoicePicker {...props} listenPhase="paused" />)
+    await waitFor(() => expect(usageCalls()).toHaveLength(2))
+
+    rerender(<ResourceListenGrokVoicePicker {...props} listenPhase="playing" />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(usageCalls()).toHaveLength(2)
+
+    rerender(<ResourceListenGrokVoicePicker {...props} listenPhase="idle" />)
+    await waitFor(() => expect(usageCalls()).toHaveLength(3))
+  })
+
+  it('refreshes after a Grok voice preview finishes', async () => {
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/grok-voice/usage')) return usageResponse(12.3, 0.45)
+      return { ok: true, status: 200, json: async () => ({ audio: 'YQ==', contentType: 'audio/mpeg' }) }
+    }) as typeof fetch
+    render(<ResourceListenGrokVoicePicker voices={voices} value="eve" onChange={jest.fn()} />)
+    await screen.findByText('12.3 min · $0.45')
+    expect(usageCalls()).toHaveLength(1)
+    fireEvent.click(screen.getByTestId('resource-listen-voice'))
+    fireEvent.click(screen.getByTestId('resource-listen-voice-preview-eve'))
+    await waitFor(() => expect(FakeAudio.all).toHaveLength(1))
+    expect(usageCalls()).toHaveLength(1)
+    await act(async () => {
+      FakeAudio.all[0]!.onended?.()
+    })
+    await waitFor(() => expect(usageCalls()).toHaveLength(2))
+  })
+
+  it('keeps the last total when a later read fails or the device is offline', async () => {
+    let online = true
+    let fail = false
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online })
+    global.fetch = jest.fn(async () => {
+      if (fail) return { ok: false, status: 503, json: async () => ({ error: 'down' }) }
+      return usageResponse(12.3, 0.45)
+    }) as typeof fetch
+    const props = { voices, value: 'eve', onChange: jest.fn() }
+    const { rerender } = render(<ResourceListenGrokVoicePicker {...props} listenPhase="playing" />)
+    await screen.findByText('12.3 min · $0.45')
+
+    fail = true
+    rerender(<ResourceListenGrokVoicePicker {...props} listenPhase="paused" />)
+    await waitFor(() => expect(usageCalls()).toHaveLength(2))
+    expect(screen.getByTestId('resource-listen-voice-usage')).toHaveTextContent('12.3 min · $0.45')
+
+    online = false
+    rerender(<ResourceListenGrokVoicePicker {...props} listenPhase="playing" />)
+    rerender(<ResourceListenGrokVoicePicker {...props} listenPhase="idle" />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(usageCalls()).toHaveLength(2)
+    expect(screen.getByTestId('resource-listen-voice-usage')).toHaveTextContent('12.3 min · $0.45')
+    online = true
+  })
+
+  it('clears a revoked token and keeps the last total', async () => {
+    const token = `gvt_${'f'.repeat(43)}`
+    localStorage.setItem(GROK_VOICE_TOKEN_STORAGE_KEY, token)
+    let reject = false
+    global.fetch = jest.fn(async () => {
+      if (!reject) return usageResponse(1, 0.02)
+      return {
+        ok: false,
+        status: 401,
+        clone() {
+          return this
+        },
+        json: async () => ({ error: 'Unauthorized', code: 'grok_token_invalid' }),
+      }
+    }) as typeof fetch
+    const props = { voices, value: 'eve', onChange: jest.fn() }
+    const { rerender } = render(<ResourceListenGrokVoicePicker {...props} listenPhase="playing" />)
+    await screen.findByText('1 min · $0.02')
+    reject = true
+    rerender(<ResourceListenGrokVoicePicker {...props} listenPhase="paused" />)
+    await waitFor(() => expect(localStorage.getItem(GROK_VOICE_TOKEN_STORAGE_KEY)).toBeNull())
+    expect(screen.getByTestId('resource-listen-voice-usage')).toHaveTextContent('1 min · $0.02')
+  })
+
+  it('hides the total when the first read fails', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ error: 'down' }),
+    }) as typeof fetch
+    render(<ResourceListenGrokVoicePicker voices={voices} value="eve" onChange={jest.fn()} />)
+    await waitFor(() => expect(usageCalls()).toHaveLength(1))
+    expect(screen.queryByTestId('resource-listen-voice-usage')).not.toBeInTheDocument()
   })
 })

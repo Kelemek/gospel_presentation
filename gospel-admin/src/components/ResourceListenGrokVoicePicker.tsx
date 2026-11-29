@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { getGospelListenSpeechEngine } from '@/lib/gospelListenSpeechEngine'
 import { groupGrokVoices, type GrokVoice } from '@/lib/grokTtsVoices'
+import { formatGrokVoiceUsageCompact } from '@/lib/grokVoiceUsageFormat'
+import type { ListenPhase } from '@/lib/listenTransport'
 import { toMemorizeWebSpeechUtteranceRate } from '@/lib/memorizeListenSpeedStorage'
 import { grokVoiceRequestHeaders, noteGrokVoiceRejection } from '@/lib/grokVoiceTokenStorage'
 import { DEVICE_LISTEN_VOICE_ID } from '@/lib/resourceListenVoiceStorage'
@@ -33,6 +35,8 @@ export interface ResourceListenGrokVoicePickerProps {
   onBeforePreview?: () => void
   /** When Listen is loading or playing, drop any in-flight preview. */
   listenActive?: boolean
+  /** Profile Listen phase. Usage refreshes when playback pauses or stops. */
+  listenPhase?: ListenPhase
 }
 
 const DEVICE_PREVIEW_UNAVAILABLE = 'This device cannot play a preview right now.'
@@ -41,6 +45,34 @@ function previewErrorMessage(status: number): string {
   if (status === 429) return 'Preview is busy. Try again in a moment.'
   if (status === 503) return 'Grok voice is not available right now.'
   return 'Could not play that preview.'
+}
+
+type ShownUsage = { minutesAllTime: number; dollarsAllTime: number }
+
+function isShownUsage(value: unknown): value is ShownUsage {
+  if (!value || typeof value !== 'object') return false
+  const row = value as { minutesAllTime?: unknown; dollarsAllTime?: unknown }
+  return (
+    typeof row.minutesAllTime === 'number' &&
+    Number.isFinite(row.minutesAllTime) &&
+    typeof row.dollarsAllTime === 'number' &&
+    Number.isFinite(row.dollarsAllTime)
+  )
+}
+
+function fetchCodeUsage(): Promise<ShownUsage | null> {
+  return fetch('/api/grok-voice/usage', {
+    headers: grokVoiceRequestHeaders(),
+    cache: 'no-store',
+  })
+    .then(async (response) => {
+      await noteGrokVoiceRejection(response)
+      if (!response.ok) return null
+      const body: unknown = await response.json()
+      if (!isShownUsage(body)) return null
+      return { minutesAllTime: body.minutesAllTime, dollarsAllTime: body.dollarsAllTime }
+    })
+    .catch(() => null)
 }
 
 function revokeUrl(url: string): void {
@@ -62,6 +94,7 @@ export function ResourceListenGrokVoicePicker({
   onChange,
   onBeforePreview,
   listenActive = false,
+  listenPhase,
 }: ResourceListenGrokVoicePickerProps) {
   const listId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -72,6 +105,10 @@ export function ResourceListenGrokVoicePicker({
   const [open, setOpen] = useState(false)
   const [playingId, setPlayingId] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
+  const [usage, setUsage] = useState<ShownUsage | null>(null)
+  const usageRequestRef = useRef(0)
+  const phaseRef = useRef(listenPhase)
+  const playingRef = useRef<string | null>(null)
   const groups = groupGrokVoices(voices)
   const selected = voices.find((voice) => voice.voiceId === value)
   const triggerLabel = value === DEVICE_LISTEN_VOICE_ID ? 'This device' : (selected?.name ?? value)
@@ -94,6 +131,38 @@ export function ResourceListenGrokVoicePicker({
     devicePreviewRef.current = false
     getGospelListenSpeechEngine().cancel()
   }, [])
+
+  const refreshUsage = useCallback(() => {
+    if (value === DEVICE_LISTEN_VOICE_ID) return
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+    const requestId = usageRequestRef.current + 1
+    usageRequestRef.current = requestId
+    void fetchCodeUsage().then((next) => {
+      if (requestId !== usageRequestRef.current || !next) return
+      setUsage(next)
+    })
+  }, [value])
+
+  useEffect(() => {
+    refreshUsage()
+  }, [refreshUsage])
+
+  useEffect(() => {
+    const previous = phaseRef.current
+    phaseRef.current = listenPhase
+    if (previous == null || listenPhase == null || previous === listenPhase) return
+    const wasActive = previous === 'playing' || previous === 'loading'
+    const settled = listenPhase === 'paused' || listenPhase === 'idle'
+    if (wasActive && settled) void refreshUsage()
+  }, [listenPhase, refreshUsage])
+
+  useEffect(() => {
+    const previous = playingRef.current
+    playingRef.current = playingId
+    if (previous && previous !== DEVICE_LISTEN_VOICE_ID && playingId === null) {
+      void refreshUsage()
+    }
+  }, [playingId, refreshUsage])
 
   const stopPreview = useCallback(() => {
     generationRef.current += 1
@@ -283,9 +352,26 @@ export function ResourceListenGrokVoicePicker({
     )
   }
 
+  const usageText =
+    value === DEVICE_LISTEN_VOICE_ID
+      ? 'Free'
+      : usage
+        ? formatGrokVoiceUsageCompact(usage.minutesAllTime, usage.dollarsAllTime)
+        : null
+
   return (
     <div ref={rootRef} className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Voice</span>
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Voice</span>
+        {usageText ? (
+          <span
+            data-testid="resource-listen-voice-usage"
+            className="text-xs text-slate-500 dark:text-slate-400 tabular-nums"
+          >
+            {usageText}
+          </span>
+        ) : null}
+      </div>
       <button
         type="button"
         data-testid="resource-listen-voice"
