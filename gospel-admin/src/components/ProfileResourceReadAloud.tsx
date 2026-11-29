@@ -181,6 +181,7 @@ export default function ProfileResourceReadAloud({ sections, profileSlug }: Prof
                 onChange: onSelectResourceListenVoice,
                 onBeforePreview: prepareVoicePreview,
                 listenActive: listenPhase === 'playing' || listenPhase === 'loading',
+                listenPhase,
               }
             : undefined
         }

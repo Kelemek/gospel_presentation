@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { MemorizeListenSpeedButton } from '@/components/MemorizeListenSpeedButton'
 import { ResourceListenGrokVoicePicker } from '@/components/ResourceListenGrokVoicePicker'
 import type { GrokVoice } from '@/lib/grokTtsVoices'
+import type { ListenPhase } from '@/lib/listenTransport'
 import type { MemorizeListenSpeed } from '@/lib/memorizeListenSpeedStorage'
 import type { ProfileReadAlongUnderlineStyle } from '@/lib/profileReadAlongUnderlineStyleStorage'
 import { usePostHogModalOpen } from '@/hooks/usePostHogModalOpen'
@@ -41,6 +42,7 @@ interface MemorizeListenControlsDialogPropsBase {
     onChange: (voiceId: string) => void
     onBeforePreview?: () => void
     listenActive?: boolean
+    listenPhase?: ListenPhase
   }
   /**
    * `modal` — centered card + dimmed backdrop (memorize practice).
@@ -360,6 +362,7 @@ export function MemorizeListenControlsDialog(props: MemorizeListenControlsDialog
               onChange={grokVoicePicker.onChange}
               onBeforePreview={grokVoicePicker.onBeforePreview}
               listenActive={grokVoicePicker.listenActive}
+              listenPhase={grokVoicePicker.listenPhase}
             />
           ) : null}
           {!showRepeatControls && grokVoiceAccess ? grokVoiceAccess : null}

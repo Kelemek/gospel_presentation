@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react'
 import SettingsSectionChevron from '@/components/admin/SettingsSectionChevron'
 import { logger } from '@/lib/logger'
 import type { GrokVoiceCodeView } from '@/lib/grokVoiceDb'
+import { formatGrokVoiceUsageCompact } from '@/lib/grokVoiceUsageFormat'
 
 const fieldClass =
   'h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-base sm:text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100'
@@ -21,15 +22,6 @@ function statusLabel(status: GrokVoiceCodeView['status']): string {
       return unreachable
     }
   }
-}
-
-function formatMinutes(value: number): string {
-  const rounded = Math.round(value * 10) / 10
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
-}
-
-function formatDollars(value: number): string {
-  return `$${value.toFixed(2)}`
 }
 
 function formatWhen(iso: string | null): string {
@@ -309,11 +301,11 @@ function CodeRows({
           {code.devicesUsed}/{code.maxDevices}
         </td>
         <td className="py-2 pr-3">
-          {formatMinutes(code.minutesThisMonth)} min · {formatDollars(code.dollarsThisMonth)}
+          {formatGrokVoiceUsageCompact(code.minutesThisMonth, code.dollarsThisMonth)}
           {estimate}
         </td>
         <td className="py-2 pr-3">
-          {formatMinutes(code.minutesAllTime)} min · {formatDollars(code.dollarsAllTime)}
+          {formatGrokVoiceUsageCompact(code.minutesAllTime, code.dollarsAllTime)}
           {estimate}
         </td>
         <td className="py-2 pr-3">{formatWhen(code.lastUsedAt)}</td>
@@ -338,10 +330,10 @@ function CodeRows({
                 {device.revoked ? ' · revoked' : ''}
               </td>
               <td className="py-2 pr-3">
-                {formatMinutes(device.minutesThisMonth)} min · {formatDollars(device.dollarsThisMonth)}
+                {formatGrokVoiceUsageCompact(device.minutesThisMonth, device.dollarsThisMonth)}
               </td>
               <td className="py-2 pr-3">
-                {formatMinutes(device.minutesAllTime)} min · {formatDollars(device.dollarsAllTime)}
+                {formatGrokVoiceUsageCompact(device.minutesAllTime, device.dollarsAllTime)}
               </td>
               <td className="py-2 pr-3">{formatWhen(device.lastUsedAt)}</td>
               <td className="py-2">

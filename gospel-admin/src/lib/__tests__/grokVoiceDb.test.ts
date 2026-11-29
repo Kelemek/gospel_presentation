@@ -1,6 +1,11 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import { sha256Hex } from '@/lib/grokVoiceCode'
-import { issueGrokVoiceCode, listGrokVoiceCodes, revokeGrokVoiceCode } from '@/lib/grokVoiceDb'
+import {
+  getGrokVoiceCodeUsage,
+  issueGrokVoiceCode,
+  listGrokVoiceCodes,
+  revokeGrokVoiceCode,
+} from '@/lib/grokVoiceDb'
 
 jest.mock('@/lib/supabase/server', () => ({
   createAdminClient: jest.fn(),
@@ -152,6 +157,96 @@ describe('Grok voice code records', () => {
     expect(encoded).not.toContain('b'.repeat(64))
     expect(encoded).not.toContain('code_hash')
     expect(encoded).not.toContain('token_hash')
+  })
+
+  it('sums all-time usage for every device on the code', async () => {
+    const filters: Array<[string, string]> = []
+    const OTHER = '33333333-3333-4333-8333-333333333333'
+    const rows = [
+      {
+        device_id: DEVICE_ID,
+        code_id: CODE_ID,
+        month_key: '2026-11',
+        chars: 1_000_000,
+        audio_seconds: 120,
+        cost_usd: 15,
+        includes_estimate: false,
+      },
+      {
+        device_id: '44444444-4444-4444-8444-444444444444',
+        code_id: CODE_ID,
+        month_key: '2026-10',
+        chars: 2_000_000,
+        audio_seconds: '60',
+        cost_usd: '30',
+        includes_estimate: true,
+      },
+      {
+        device_id: '55555555-5555-4555-8555-555555555555',
+        code_id: OTHER,
+        month_key: '2026-11',
+        chars: 9_000_000,
+        audio_seconds: 600,
+        cost_usd: 99,
+        includes_estimate: false,
+      },
+    ]
+    jest.mocked(createAdminClient).mockReturnValue({
+      from: (table: string) => {
+        const result = Promise.resolve({
+          data: table === 'grok_voice_usage' ? rows : null,
+          error: null,
+        })
+        const chain = {
+          select: () => chain,
+          eq: (column: string, value: string) => {
+            filters.push([column, value])
+            return chain
+          },
+          then: result.then.bind(result),
+        }
+        return chain
+      },
+    } as never)
+
+    await expect(getGrokVoiceCodeUsage(CODE_ID, new Date('2026-11-15T18:00:00.000Z'))).resolves.toEqual({
+      ok: true,
+      usage: { minutesAllTime: 3, dollarsAllTime: 45, includesEstimate: true },
+    })
+    expect(filters).toEqual([['code_id', CODE_ID]])
+  })
+
+  it('returns zero when the code has no usage', async () => {
+    jest.mocked(createAdminClient).mockReturnValue({
+      from: () => {
+        const result = Promise.resolve({ data: [], error: null })
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          then: result.then.bind(result),
+        }
+        return chain
+      },
+    } as never)
+    await expect(getGrokVoiceCodeUsage(CODE_ID)).resolves.toEqual({
+      ok: true,
+      usage: { minutesAllTime: 0, dollarsAllTime: 0, includesEstimate: false },
+    })
+  })
+
+  it('reports usage unavailable when the query fails', async () => {
+    jest.mocked(createAdminClient).mockReturnValue({
+      from: () => {
+        const result = Promise.resolve({ data: null, error: { message: 'down' } })
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          then: result.then.bind(result),
+        }
+        return chain
+      },
+    } as never)
+    await expect(getGrokVoiceCodeUsage(CODE_ID)).resolves.toEqual({ ok: false, unavailable: true })
   })
 
   it('keeps a code revoked when revoke runs twice', async () => {

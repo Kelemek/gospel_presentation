@@ -1613,5 +1613,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T21:52:56.768Z",
     "message": "Grok voices can underline the word or line being read. Listen no longer stutters on a long section and keeps your speed when a passage or section changes. This device keeps the line centered, and faster speeds are closer to a Grok voice."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T22:36:59.633Z",
+    "message": "Listen shows this code's total voice time and cost next to Voice. This device stays Free."
   }
 ]
