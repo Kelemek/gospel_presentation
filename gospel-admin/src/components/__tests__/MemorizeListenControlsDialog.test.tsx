@@ -287,4 +287,32 @@ describe('MemorizeListenControlsDialog', () => {
     fireEvent.click(screen.getByTestId('resource-listen-voice-option-eve'))
     expect(onChange).toHaveBeenCalledWith('eve')
   })
+
+  it('places Remove Grok voice under the voice picker', () => {
+    render(
+      <MemorizeListenControlsDialog
+        open
+        onClose={jest.fn()}
+        dialogId="profile-resource-listen-controls-dialog"
+        titleId="profile-resource-listen-controls-title"
+        showRepeat={false}
+        presentation="floating"
+        onPrimaryClick={jest.fn()}
+        primaryLabel="Play"
+        primaryAriaLabel="Play"
+        primaryAriaPressed={false}
+        listenPlaybackRate={1}
+        onSelectSpeed={jest.fn()}
+        grokVoiceAccess={<button type="button">Remove Grok voice from this device</button>}
+        grokVoicePicker={{
+          voices: [{ voiceId: 'eve', name: 'Eve', gender: 'female' }],
+          value: 'device',
+          onChange: jest.fn(),
+        }}
+      />
+    )
+    const voice = screen.getByTestId('resource-listen-voice')
+    const remove = screen.getByRole('button', { name: 'Remove Grok voice from this device' })
+    expect(voice.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

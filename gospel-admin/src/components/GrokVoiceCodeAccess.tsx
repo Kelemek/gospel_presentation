@@ -2,6 +2,7 @@
 
 import { Capacitor } from '@capacitor/core'
 import { useState } from 'react'
+import { useAlertModal } from '@/contexts/AlertModalContext'
 import {
   clearGrokVoiceToken,
   readGrokVoiceToken,
@@ -23,6 +24,7 @@ interface GrokVoiceCodeAccessProps {
 }
 
 export function GrokVoiceCodeAccess({ onChanged }: GrokVoiceCodeAccessProps) {
+  const { showConfirm } = useAlertModal()
   const hasToken = readGrokVoiceToken() != null
   const [open, setOpen] = useState(false)
   const [code, setCode] = useState('')
@@ -77,12 +79,18 @@ export function GrokVoiceCodeAccess({ onChanged }: GrokVoiceCodeAccessProps) {
   }
 
   const remove = () => {
-    clearGrokVoiceToken()
-    writeResourceListenVoice(DEVICE_LISTEN_VOICE_ID)
-    setOpen(false)
-    setCode('')
-    setError(null)
-    onChanged()
+    void (async () => {
+      const ok = await showConfirm(
+        'Remove Grok voice from this device?\n\nGrok voices stay hidden on this device until you enter a code again.'
+      )
+      if (!ok) return
+      clearGrokVoiceToken()
+      writeResourceListenVoice(DEVICE_LISTEN_VOICE_ID)
+      setOpen(false)
+      setCode('')
+      setError(null)
+      onChanged()
+    })()
   }
 
   if (hasToken) {

@@ -353,7 +353,6 @@ export function MemorizeListenControlsDialog(props: MemorizeListenControlsDialog
               />
             </div>
           )}
-          {!showRepeatControls && grokVoiceAccess ? grokVoiceAccess : null}
           {!showRepeatControls && grokVoicePicker ? (
             <ResourceListenGrokVoicePicker
               voices={grokVoicePicker.voices}
@@ -363,6 +362,7 @@ export function MemorizeListenControlsDialog(props: MemorizeListenControlsDialog
               listenActive={grokVoicePicker.listenActive}
             />
           ) : null}
+          {!showRepeatControls && grokVoiceAccess ? grokVoiceAccess : null}
         </div>
       </div>
   )
