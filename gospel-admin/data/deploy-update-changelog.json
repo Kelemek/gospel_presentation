@@ -63,5 +63,6 @@
   "Bug fix: Resource Listen with Grok voice follows the text without the short pauses between lines that smooth scrolling and chunk gaps could cause.",
   "Bug fix: Resource Listen no longer shows a read-along underline on the page; playback still auto-scrolls to follow the spoken line.",
   "Bug fix: Resource Listen again underlines the line being read and uses the earlier playback. Removing a Grok voice no longer asks you to confirm.",
-  "Grok voices now read a passage straight through, and Listen keeps playing when the phone screen locks. Play and Pause stay in step with the sound. A Grok voice no longer underlines the words."
+  "Grok voices now read a passage straight through, and Listen keeps playing when the phone screen locks. Play and Pause stay in step with the sound. A Grok voice no longer underlines the words.",
+  "Bug fix: Listen no longer jumps up and down the page while a Grok voice is reading."
 ]

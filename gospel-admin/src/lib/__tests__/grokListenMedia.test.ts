@@ -120,4 +120,117 @@ describe('grokListenMedia', () => {
     expect(saw).toBe(true)
     expect(element.paused).toBe(true)
   })
+
+  it('holds the playhead and the page position across a pack src swap', () => {
+    let scrollX = 4
+    let scrollY = 1600
+    const frames: FrameRequestCallback[] = []
+    const scrollTo = jest.fn((options?: ScrollToOptions) => {
+      if (!options) return
+      if (typeof options.left === 'number') scrollX = options.left
+      if (typeof options.top === 'number') scrollY = options.top
+    })
+    const element = fakeAudio()
+    let src = ''
+    Object.defineProperty(element, 'src', {
+      configurable: true,
+      get() {
+        return src
+      },
+      set(value: string) {
+        src = value
+        element.currentTime = 0
+        scrollY = 0
+      },
+    })
+    const docListeners = new Map<string, Set<() => void>>()
+    const doc = {
+      visibilityState: 'visible',
+      addEventListener(type: string, listener: () => void) {
+        const set = docListeners.get(type) ?? new Set()
+        set.add(listener)
+        docListeners.set(type, set)
+      },
+      removeEventListener(type: string, listener: () => void) {
+        docListeners.get(type)?.delete(listener)
+      },
+    }
+    const media = createGrokListenMedia({
+      element: element as unknown as HTMLAudioElement,
+      win: {
+        document: doc,
+        navigator: {},
+        get scrollX() {
+          return scrollX
+        },
+        get scrollY() {
+          return scrollY
+        },
+        scrollTo,
+        requestAnimationFrame(cb: FrameRequestCallback) {
+          frames.push(cb)
+          return frames.length
+        },
+      } as unknown as Window,
+      createObjectUrl: () => 'blob:swap',
+      revokeObjectUrl: jest.fn(),
+    })
+    const wav = encodeWavPcm16(Int16Array.from([1, 2, 3, 4]), 8000)
+    media.loadWave(wav, 2.5, true, 4)
+    expect(media.currentTime()).toBe(2.5)
+    expect(scrollY).toBe(1600)
+    element.emit('loadedmetadata')
+    expect(element.currentTime).toBe(2.5)
+    expect(media.currentTime()).toBe(2.5)
+    for (const frame of frames) frame(0)
+    expect(scrollY).toBe(1600)
+    expect(scrollTo.mock.calls.every((call) => call[0]?.top !== 0)).toBe(true)
+  })
+
+  it('does not let an element pause change Listen or stop playback', async () => {
+    const onPause = jest.fn()
+    const onPlay = jest.fn()
+    let pauseAction: (() => void) | null = null
+    const element = fakeAudio()
+    const owned = createGrokListenMedia({
+      element: element as unknown as HTMLAudioElement,
+      win: {
+        document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+        navigator: {
+          mediaSession: {
+            setActionHandler(type: string, handler: (() => void) | null) {
+              if (type === 'pause') pauseAction = handler
+            },
+          },
+        },
+      } as unknown as Window,
+      createObjectUrl: () => 'blob:pause',
+      revokeObjectUrl: jest.fn(),
+    })
+    owned.setLockHandlers({ play: onPlay, pause: onPause })
+    owned.play()
+    await Promise.resolve()
+    element.paused = true
+    element.emit('pause')
+    expect(onPause).not.toHaveBeenCalled()
+    expect(element.paused).toBe(false)
+    pauseAction?.()
+    expect(onPause).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not end the clip when a src swap resets the playhead', () => {
+    const { element, media } = setup()
+    const ended = jest.fn()
+    media.onEnded(ended)
+    element.duration = 8
+    element.currentTime = 2
+    media.loadWave(encodeWavPcm16(Int16Array.from([1, 2]), 8000), 2, true, 2)
+    element.emit('ended')
+    expect(ended).not.toHaveBeenCalled()
+    element.duration = 8
+    element.currentTime = 2
+    element.emit('loadedmetadata')
+    element.emit('ended')
+    expect(ended).not.toHaveBeenCalled()
+  })
 })

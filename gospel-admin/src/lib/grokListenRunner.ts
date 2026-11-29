@@ -2,6 +2,9 @@ import { buildBibleReferenceSpeakChunk } from '@/lib/bibleReferenceSpeechTransfo
 import { fetchGrokWavPack, GROK_LISTEN_UNAVAILABLE, type GrokWavFetch } from '@/lib/grokListenFetch'
 import type { GrokListenMedia } from '@/lib/grokListenMedia'
 import { scrollSpokenLineToVerticalCenter, spokenLineAtPlainOffset } from '@/lib/listenLineScroll'
+
+/** Swap in the longer WAV only this close to the end of the audio already playing. */
+const GROK_LISTEN_HANDOFF_LEAD_SEC = 1
 import type { ListenPhase, ListenTransportEvent } from '@/lib/listenTransport'
 import type { ProfileListenTextOptions } from '@/lib/profileHighlightVisibleText'
 import { packPassages, passagesFromListenRaw, type PackedPassage } from '@/lib/grokPackedPassages'
@@ -51,6 +54,7 @@ export class GrokListenRunner {
   private anchorId = ''
   private generation = 0
   private attached = 0
+  private attachedDuration = 0
   private lastLineKey: string | null = null
   private lastOffset = 0
   private raf = 0
@@ -70,12 +74,7 @@ export class GrokListenRunner {
       if (this.deps.getPhase() === 'playing') this.startFollow()
     })
     deps.media.onEnded((generation) => {
-      if (generation !== this.generation || this.deps.getGeneration() !== generation) return
-      if (this.incoming.length < this.packs.length) {
-        this.deps.applyAsync(generation, { type: 'await-clip' })
-        return
-      }
-      this.deps.onSectionEnded()
+      this.handleEnded(generation)
     })
   }
 
@@ -103,6 +102,7 @@ export class GrokListenRunner {
     this.incoming = []
     this.timeline = null
     this.attached = 0
+    this.attachedDuration = 0
     this.lastLineKey = null
     this.lastOffset = args.packs[0]?.plainStart ?? 0
     this.deps.media.setRate(args.rate)
@@ -125,8 +125,7 @@ export class GrokListenRunner {
 
   resume(): void {
     if (this.timeline && this.attached < this.incoming.length) {
-      this.deps.media.loadWave(this.timeline.wav, this.deps.media.currentTime(), true, this.generation)
-      this.attached = this.incoming.length
+      this.attach(true)
     } else {
       this.deps.media.play()
     }
@@ -140,6 +139,7 @@ export class GrokListenRunner {
     this.timeline = null
     this.incoming = []
     this.attached = 0
+    this.attachedDuration = 0
     this.packs = []
     this.deps.media.silence()
   }
@@ -183,13 +183,47 @@ export class GrokListenRunner {
       await this.loadFrom(index + 1, generation, signal)
       return
     }
-    const time = index === 0 ? 0 : this.deps.media.currentTime()
-    this.deps.media.loadWave(timeline.wav, time, true, generation)
-    this.attached = this.incoming.length
-    if (phase === 'loading') this.deps.applyAsync(generation, { type: 'clip-started' })
-    this.deps.media.updateSession(this.deps.getPhase(), this.deps.getSectionTitle())
-    this.startFollow()
+    if (this.attached === 0) {
+      this.attach(true)
+      if (phase === 'loading') this.deps.applyAsync(generation, { type: 'clip-started' })
+      this.deps.media.updateSession(this.deps.getPhase(), this.deps.getSectionTitle())
+      this.startFollow()
+    } else {
+      this.maybeHandoff()
+    }
     await this.loadFrom(index + 1, generation, signal)
+  }
+
+  private attach(shouldPlay: boolean): void {
+    const timeline = this.timeline
+    if (!timeline) return
+    const raw = this.attachedDuration > 0 ? this.deps.media.currentTime() : 0
+    const time = Math.min(Math.max(0, raw), Math.max(0, timeline.durationSec - 0.05))
+    this.deps.media.loadWave(timeline.wav, time, shouldPlay, this.generation)
+    this.attached = this.incoming.length
+    this.attachedDuration = timeline.durationSec
+  }
+
+  private maybeHandoff(): void {
+    if (!this.timeline || this.attached >= this.incoming.length || this.attachedDuration <= 0) return
+    const phase = this.deps.getPhase()
+    if (phase !== 'playing' && phase !== 'loading') return
+    const remain = this.attachedDuration - this.deps.media.currentTime()
+    if (remain > GROK_LISTEN_HANDOFF_LEAD_SEC) return
+    this.attach(true)
+  }
+
+  private handleEnded(generation: number): void {
+    if (generation !== this.generation || this.deps.getGeneration() !== generation) return
+    if (this.attached < this.incoming.length && this.timeline) {
+      this.attach(true)
+      return
+    }
+    if (this.incoming.length < this.packs.length) {
+      this.deps.applyAsync(generation, { type: 'await-clip' })
+      return
+    }
+    this.deps.onSectionEnded()
   }
 
   private fail(generation: number): void {
@@ -204,6 +238,7 @@ export class GrokListenRunner {
     if (!timeline) return
     const mapped = plainOffsetAtPlaybackTime(timeline, this.deps.media.currentTime())
     if (!mapped) return
+    if (mapped.plainOffset < this.lastOffset) return
     this.lastOffset = mapped.plainOffset
     this.deps.onCursor(mapped.plainOffset, 0)
   }
@@ -216,6 +251,7 @@ export class GrokListenRunner {
     if (!timeline || !scope) return
     const mapped = plainOffsetAtPlaybackTime(timeline, this.deps.media.currentTime())
     if (!mapped) return
+    if (mapped.plainOffset < this.lastOffset) return
     this.lastOffset = mapped.plainOffset
     this.deps.onCursor(mapped.plainOffset, 0)
     const line = spokenLineAtPlainOffset(
@@ -237,6 +273,7 @@ export class GrokListenRunner {
       this.raf = 0
       if (!this.following || !this.visible) return
       if (this.deps.getPhase() !== 'playing') return
+      this.maybeHandoff()
       this.paintLine(false)
       this.startFollow()
     })
