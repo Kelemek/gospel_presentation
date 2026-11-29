@@ -1588,5 +1588,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T03:38:15.966Z",
     "message": "Bug fix: Listen no longer jumps up and down the page while a Grok voice is reading."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T04:12:56.736Z",
+    "message": "Bug fix: Listen with a Grok voice no longer reads the rest of a section before you get there."
   }
 ]

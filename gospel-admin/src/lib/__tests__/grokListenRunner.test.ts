@@ -1,4 +1,4 @@
-import { GrokListenRunner, type GrokSpeechPack } from '@/lib/grokListenRunner'
+import { GROK_LISTEN_PREFETCH_AHEAD, GrokListenRunner, type GrokSpeechPack } from '@/lib/grokListenRunner'
 import type { GrokListenMedia } from '@/lib/grokListenMedia'
 import type { GrokWavFetch } from '@/lib/grokListenFetch'
 
@@ -134,7 +134,16 @@ describe('GrokListenRunner', () => {
         generation: 1,
         voiceId: 'eve',
         anchorId: 'section-1',
-        packs: [speech, { ...speech, plainStart: text.length }],
+        packs: [
+          speech,
+          {
+            ...speech,
+            text: 'The next passage is different.',
+            speakText: 'The next passage is different.',
+            plainStart: text.length,
+            plainEnd: text.length + 30,
+          },
+        ],
         rate: 1,
         title: 'Listen',
       })
@@ -294,4 +303,197 @@ describe('GrokListenRunner', () => {
       scope.remove()
     }
   })
+
+  it('synthesizes the current pack and one ahead, then reuses that audio', async () => {
+    const frames: FrameRequestCallback[] = []
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const cancel = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    const packs = Array.from({ length: 5 }, (_, index) => speechPack(`Passage ${index} of the section.`))
+    const requested: string[] = []
+    let time = 0
+    let generation = 1
+    let phase: 'loading' | 'playing' | 'paused' = 'playing'
+    const runner = new GrokListenRunner({
+      media: {
+        ...mediaMock(),
+        currentTime: () => time,
+        loadWave: () => {},
+      },
+      fetchPack: (text) => {
+        requested.push(text)
+        return Promise.resolve(wavFetch(2))
+      },
+      getPhase: () => phase,
+      getGeneration: () => generation,
+      applyAsync: jest.fn(),
+      onFailure: jest.fn(),
+      onSectionEnded: jest.fn(),
+      getScope: () => null,
+      getPlainLength: () => 100,
+      getListenTextOptions: () => undefined,
+      getSectionTitle: () => 'Listen',
+      onCursor: jest.fn(),
+    })
+    try {
+      runner.begin({
+        generation: 1,
+        voiceId: 'eve',
+        anchorId: 'section-1',
+        packs,
+        rate: 1,
+        title: 'Listen',
+      })
+      await flush()
+      expect(requested).toEqual([packs[0]!.speakText, packs[1]!.speakText])
+
+      phase = 'paused'
+      runner.pause()
+      runner.setRate(1.25)
+      for (const frame of frames.splice(0)) frame(0)
+      await flush()
+      expect(requested).toHaveLength(1 + GROK_LISTEN_PREFETCH_AHEAD)
+
+      phase = 'playing'
+      runner.resume()
+      await flush()
+      expect(requested).toHaveLength(1 + GROK_LISTEN_PREFETCH_AHEAD)
+
+      time = 2.1
+      frames.splice(0).forEach((frame) => frame(0))
+      await flush()
+      expect(requested).toEqual([packs[0]!.speakText, packs[1]!.speakText, packs[2]!.speakText])
+
+      time = 0
+      const beforeReplay = requested.length
+      runner.begin({
+        generation: 1,
+        voiceId: 'eve',
+        anchorId: 'section-1',
+        packs,
+        rate: 1.25,
+        title: 'Listen',
+      })
+      await flush()
+      expect(requested).toHaveLength(beforeReplay)
+
+      generation = 2
+      runner.begin({
+        generation: 2,
+        voiceId: 'leo',
+        anchorId: 'section-1',
+        packs,
+        rate: 1,
+        title: 'Listen',
+      })
+      await flush()
+      expect(requested.slice(beforeReplay)).toEqual([packs[0]!.speakText, packs[1]!.speakText])
+    } finally {
+      raf.mockRestore()
+      cancel.mockRestore()
+    }
+  })
+
+  it('does not fetch the next pack while paused', async () => {
+    const packs = Array.from({ length: 4 }, (_, index) => speechPack(`Paused passage ${index}.`))
+    const requested: string[] = []
+    let phase: 'playing' | 'paused' = 'playing'
+    const runner = new GrokListenRunner({
+      media: mediaMock(),
+      fetchPack: (text) => {
+        requested.push(text)
+        phase = 'paused'
+        return Promise.resolve(wavFetch(2))
+      },
+      getPhase: () => phase,
+      getGeneration: () => 1,
+      applyAsync: jest.fn(),
+      onFailure: jest.fn(),
+      onSectionEnded: jest.fn(),
+      getScope: () => null,
+      getPlainLength: () => 40,
+      getListenTextOptions: () => undefined,
+      getSectionTitle: () => 'Listen',
+      onCursor: jest.fn(),
+    })
+    runner.begin({
+      generation: 1,
+      voiceId: 'eve',
+      anchorId: 'section-1',
+      packs,
+      rate: 1,
+      title: 'Listen',
+    })
+    await flush()
+    expect(requested).toEqual([packs[0]!.speakText])
+    phase = 'playing'
+    runner.resume()
+    await flush()
+    expect(requested).toEqual([packs[0]!.speakText, packs[1]!.speakText])
+  })
+
+  it('does not request the same pack twice when playback starts again before the first response', async () => {
+    const packs = [speechPack('Only once.'), speechPack('And the next one.')]
+    let resolveFetch: (value: GrokWavFetch) => void = () => {}
+    let calls = 0
+    const runner = new GrokListenRunner({
+      media: mediaMock(),
+      fetchPack: () => {
+        calls += 1
+        return new Promise((resolve) => {
+          resolveFetch = resolve
+        })
+      },
+      getPhase: () => 'playing',
+      getGeneration: () => 1,
+      applyAsync: jest.fn(),
+      onFailure: jest.fn(),
+      onSectionEnded: jest.fn(),
+      getScope: () => null,
+      getPlainLength: () => 20,
+      getListenTextOptions: () => undefined,
+      getSectionTitle: () => 'Listen',
+      onCursor: jest.fn(),
+    })
+    const args = {
+      generation: 1,
+      voiceId: 'eve',
+      anchorId: 'section-1',
+      packs,
+      rate: 1,
+      title: 'Listen',
+    }
+    runner.begin(args)
+    runner.begin(args)
+    expect(calls).toBe(1)
+    resolveFetch(wavFetch(1))
+    await flush()
+    expect(calls).toBe(2)
+  })
 })
+
+function speechPack(text: string): GrokSpeechPack {
+  return {
+    text,
+    plainStart: 0,
+    plainEnd: text.length,
+    passages: [{ text, plainStart: 0, plainEnd: text.length }],
+    speakText: text,
+    speakCharToDisplayCharIndex: [...text].map((_, index) => index),
+  }
+}
+
+function wavFetch(seconds: number): GrokWavFetch {
+  return {
+    samples: new Int16Array(8000 * seconds),
+    sampleRate: 8000,
+    graphChars: ['A'],
+    graphTimes: [[0, seconds]],
+  }
+}
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 30; i++) await Promise.resolve()
+}

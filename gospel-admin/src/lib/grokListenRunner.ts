@@ -2,13 +2,17 @@ import { buildBibleReferenceSpeakChunk } from '@/lib/bibleReferenceSpeechTransfo
 import { fetchGrokWavPack, GROK_LISTEN_UNAVAILABLE, type GrokWavFetch } from '@/lib/grokListenFetch'
 import type { GrokListenMedia } from '@/lib/grokListenMedia'
 import { scrollSpokenLineToVerticalCenter, spokenLineAtPlainOffset } from '@/lib/listenLineScroll'
-
-/** Swap in the longer WAV only this close to the end of the audio already playing. */
-const GROK_LISTEN_HANDOFF_LEAD_SEC = 1
 import type { ListenPhase, ListenTransportEvent } from '@/lib/listenTransport'
 import type { ProfileListenTextOptions } from '@/lib/profileHighlightVisibleText'
 import { packPassages, passagesFromListenRaw, type PackedPassage } from '@/lib/grokPackedPassages'
 import { encodeWavPcm16, plainOffsetAtPlaybackTime, timelineFromPacks, type IncomingWavPack, type WavTimeline } from '@/lib/grokWavTimeline'
+
+/** Swap in the longer WAV only this close to the end of the audio already playing. */
+const GROK_LISTEN_HANDOFF_LEAD_SEC = 1
+/** Synthesize the pack at the playhead and one pack after it. Nothing further. */
+export const GROK_LISTEN_PREFETCH_AHEAD = 1
+
+const openFetchSignal = new AbortController().signal
 
 export type GrokSpeechPack = PackedPassage & {
   speakText: string
@@ -45,14 +49,18 @@ export type GrokListenRunnerDeps = {
   onCursor: (plainOffset: number, passageIndex: number) => void
 }
 
+function speechCacheKey(voiceId: string, speakText: string): string {
+  return `${voiceId}\0${speakText}`
+}
+
 export class GrokListenRunner {
-  private abort: AbortController | null = null
   private packs: GrokSpeechPack[] = []
   private incoming: IncomingWavPack[] = []
   private timeline: WavTimeline | null = null
   private voiceId = ''
   private anchorId = ''
   private generation = 0
+  private session = 0
   private attached = 0
   private attachedDuration = 0
   private lastLineKey: string | null = null
@@ -60,6 +68,11 @@ export class GrokListenRunner {
   private raf = 0
   private following = false
   private visible = true
+  private pumping = false
+  private pumpQueued = false
+  private blockedAtPack = -1
+  private readonly cache = new Map<string, GrokWavFetch>()
+  private readonly pending = new Map<string, Promise<GrokWavFetch>>()
   private readonly fetchPack: (text: string, voiceId: string, signal: AbortSignal) => Promise<GrokWavFetch>
 
   constructor(private readonly deps: GrokListenRunnerDeps) {
@@ -94,6 +107,8 @@ export class GrokListenRunner {
     rate: number
     title: string
   }): void {
+    this.session += 1
+    this.blockedAtPack = -1
     this.abortInFlight()
     this.generation = args.generation
     this.voiceId = args.voiceId
@@ -107,13 +122,10 @@ export class GrokListenRunner {
     this.lastOffset = args.packs[0]?.plainStart ?? 0
     this.deps.media.setRate(args.rate)
     this.deps.media.updateSession(this.deps.getPhase(), args.title)
-    const signal = this.abort!.signal
-    void this.loadFrom(0, args.generation, signal)
+    this.schedulePump()
   }
 
   abortInFlight(): void {
-    this.abort?.abort()
-    this.abort = new AbortController()
     this.deps.media.invalidate()
   }
 
@@ -124,16 +136,19 @@ export class GrokListenRunner {
   }
 
   resume(): void {
+    this.blockedAtPack = -1
     if (this.timeline && this.attached < this.incoming.length) {
       this.attach(true)
     } else {
       this.deps.media.play()
     }
     this.deps.media.updateSession('playing', this.deps.getSectionTitle())
+    this.schedulePump()
     this.startFollow()
   }
 
   silence(): void {
+    this.session += 1
     this.abortInFlight()
     this.stopFollow()
     this.timeline = null
@@ -148,18 +163,110 @@ export class GrokListenRunner {
     this.deps.media.setRate(rate)
   }
 
-  private async loadFrom(index: number, generation: number, signal: AbortSignal): Promise<void> {
-    if (index >= this.packs.length) return
-    const pack = this.packs[index]!
-    let fetched: GrokWavFetch
+  private fetchCached(speakText: string, voiceId: string): Promise<GrokWavFetch> {
+    const key = speechCacheKey(voiceId, speakText)
+    const hit = this.cache.get(key)
+    if (hit) return Promise.resolve(hit)
+    const existing = this.pending.get(key)
+    if (existing) return existing
+    let request: Promise<GrokWavFetch>
     try {
-      fetched = await this.fetchPack(pack.speakText, this.voiceId, signal)
-    } catch {
-      if (signal.aborted || this.deps.getGeneration() !== generation) return
-      this.fail(generation)
+      request = this.fetchPack(speakText, voiceId, openFetchSignal)
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    const stored = request.then(
+      (value) => {
+        this.cache.set(key, value)
+        this.pending.delete(key)
+        return value
+      },
+      (error: unknown) => {
+        this.pending.delete(key)
+        throw error
+      }
+    )
+    this.pending.set(key, stored)
+    return stored
+  }
+
+  private schedulePump(): void {
+    if (this.pumping) {
+      this.pumpQueued = true
       return
     }
-    if (signal.aborted || this.deps.getGeneration() !== generation) return
+    this.pumping = true
+    const session = this.session
+    void this.fillWindow(session)
+      .catch(() => undefined)
+      .finally(() => {
+        this.pumping = false
+        if (!this.pumpQueued || this.blockedAtPack >= 0) {
+          this.pumpQueued = false
+          return
+        }
+        this.pumpQueued = false
+        this.schedulePump()
+      })
+  }
+
+  private prefetchLimit(): number {
+    return Math.min(this.packs.length, this.packIndexAtPlayhead() + 1 + GROK_LISTEN_PREFETCH_AHEAD)
+  }
+
+  private maybePrefetch(): void {
+    if (this.blockedAtPack === this.incoming.length) return
+    const phase = this.deps.getPhase()
+    if (phase !== 'playing' && phase !== 'loading') return
+    if (this.incoming.length >= this.prefetchLimit()) return
+    this.schedulePump()
+  }
+
+  private packIndexAtPlayhead(): number {
+    const timeline = this.timeline
+    if (!timeline || timeline.slices.length === 0) return 0
+    const time = Math.max(0, this.deps.media.currentTime())
+    const index = timeline.slices.findIndex((slice) => time < slice.startSec + slice.durationSec)
+    if (index >= 0) return index
+    return timeline.slices.length - 1
+  }
+
+  private canFetch(): boolean {
+    const phase = this.deps.getPhase()
+    return phase === 'playing' || phase === 'loading'
+  }
+
+  private async fillWindow(session: number): Promise<void> {
+    while (this.session === session && this.deps.getGeneration() === this.generation) {
+      if (!this.canFetch()) return
+      if (this.incoming.length >= this.prefetchLimit()) return
+      const index = this.incoming.length
+      const pack = this.packs[index]
+      if (!pack) return
+      let fetched: GrokWavFetch
+      try {
+        fetched = await this.fetchCached(pack.speakText, this.voiceId)
+      } catch {
+        if (this.session !== session || this.deps.getGeneration() !== this.generation) return
+        this.blockedAtPack = index
+        if (this.incoming.length === 0) this.fail(this.generation)
+        return
+      }
+      if (this.session !== session || this.deps.getGeneration() !== this.generation) return
+      if (!this.appendPack(pack, fetched)) return
+      if (!this.canFetch()) return
+      if (this.attached === 0) {
+        this.attach(true)
+        if (this.deps.getPhase() === 'loading') this.deps.applyAsync(this.generation, { type: 'clip-started' })
+        this.deps.media.updateSession(this.deps.getPhase(), this.deps.getSectionTitle())
+        this.startFollow()
+      } else {
+        this.maybeHandoff()
+      }
+    }
+  }
+
+  private appendPack(pack: GrokSpeechPack, fetched: GrokWavFetch): boolean {
     const wav = encodeWavPcm16(fetched.samples, fetched.sampleRate)
     this.incoming = [
       ...this.incoming,
@@ -173,25 +280,12 @@ export class GrokListenRunner {
     ]
     const timeline = timelineFromPacks(this.incoming)
     if (!timeline) {
-      this.fail(generation)
-      return
+      this.fail(this.generation)
+      return false
     }
     this.timeline = timeline
-    const phase = this.deps.getPhase()
-    if (phase === 'idle') return
-    if (phase === 'paused') {
-      await this.loadFrom(index + 1, generation, signal)
-      return
-    }
-    if (this.attached === 0) {
-      this.attach(true)
-      if (phase === 'loading') this.deps.applyAsync(generation, { type: 'clip-started' })
-      this.deps.media.updateSession(this.deps.getPhase(), this.deps.getSectionTitle())
-      this.startFollow()
-    } else {
-      this.maybeHandoff()
-    }
-    await this.loadFrom(index + 1, generation, signal)
+    this.blockedAtPack = -1
+    return true
   }
 
   private attach(shouldPlay: boolean): void {
@@ -220,7 +314,9 @@ export class GrokListenRunner {
       return
     }
     if (this.incoming.length < this.packs.length) {
+      this.blockedAtPack = -1
       this.deps.applyAsync(generation, { type: 'await-clip' })
+      this.schedulePump()
       return
     }
     this.deps.onSectionEnded()
@@ -275,6 +371,7 @@ export class GrokListenRunner {
       if (this.deps.getPhase() !== 'playing') return
       this.maybeHandoff()
       this.paintLine(false)
+      this.maybePrefetch()
       this.startFollow()
     })
   }
