@@ -78,6 +78,7 @@ export class GrokListenRunner {
   private lastPaintedOffset = -1
   /** Last playback time above a glitch. A late frame can report 0. */
   private lastMediaTime = 0
+  private rate = 1
   private raf = 0
   private following = false
   private visible = true
@@ -135,7 +136,8 @@ export class GrokListenRunner {
     this.lastOffset = args.packs[0]?.plainStart ?? 0
     this.lastPaintedOffset = -1
     this.lastMediaTime = 0
-    this.deps.media.setRate(args.rate)
+    this.rate = args.rate
+    this.deps.media.setRate(this.rate)
     this.deps.media.updateSession(this.deps.getPhase(), args.title)
     this.schedulePump()
   }
@@ -177,6 +179,7 @@ export class GrokListenRunner {
   }
 
   setRate(rate: number): void {
+    this.rate = rate
     this.deps.media.setRate(rate)
   }
 
@@ -318,7 +321,9 @@ export class GrokListenRunner {
     if (!timeline) return
     const raw = this.attachedDuration > 0 ? this.mediaTimeForHandoff() : 0
     const time = Math.min(Math.max(0, raw), Math.max(0, timeline.durationSec - 0.05))
+    this.deps.media.setRate(this.rate)
     this.deps.media.loadWave(timeline.wav, time, shouldPlay, this.generation)
+    this.deps.media.setRate(this.rate)
     this.attached = this.received
     this.attachedDuration = timeline.durationSec
   }

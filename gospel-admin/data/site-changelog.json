@@ -1618,5 +1618,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T19:26:07.676Z",
     "message": "Bug fix: Listen no longer pauses and stutters after a few minutes on a long section."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T19:52:29.002Z",
+    "message": "Bug fix: Listen stays at the speed you chose when a Grok voice moves to the next passage or section."
   }
 ]

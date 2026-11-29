@@ -80,6 +80,14 @@ export function createGrokListenMedia(deps: MediaDeps = {}): GrokListenMedia {
   element.addEventListener('ended', onEnded)
   win.document.addEventListener('visibilitychange', onVisibility)
 
+  let playbackRate = 1
+
+  const applyPlaybackRate = () => {
+    const rate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1
+    element.defaultPlaybackRate = rate
+    element.playbackRate = rate
+  }
+
   const pause = () => {
     wantPlaying = false
     applying = true
@@ -89,10 +97,12 @@ export function createGrokListenMedia(deps: MediaDeps = {}): GrokListenMedia {
   const play = () => {
     wantPlaying = true
     applying = true
+    applyPlaybackRate()
     const pending = element.play()
     if (pending && typeof pending.then === 'function') {
       void pending.then(
         () => {
+          applyPlaybackRate()
           applying = false
         },
         () => {
@@ -100,6 +110,7 @@ export function createGrokListenMedia(deps: MediaDeps = {}): GrokListenMedia {
         }
       )
     } else {
+      applyPlaybackRate()
       applying = false
     }
   }
@@ -179,15 +190,19 @@ export function createGrokListenMedia(deps: MediaDeps = {}): GrokListenMedia {
           if (Number.isFinite(live)) heldTime = live
         }
         restoreIfSnappedToTop(win, pin)
+        applyPlaybackRate()
         if (shouldPlay) play()
         else pause()
+        applyPlaybackRate()
         swapping = false
         if (typeof win.requestAnimationFrame === 'function') {
           win.requestAnimationFrame(() => restoreIfSnappedToTop(win, pin))
         }
         revokePrevious(previous, objectUrl, revokeObjectUrl)
       }
+      applyPlaybackRate()
       element.src = url
+      applyPlaybackRate()
       restoreIfSnappedToTop(win, pin)
       if (element.readyState >= 1) finishSwap()
       else element.addEventListener('loadedmetadata', finishSwap, { once: true })
@@ -209,7 +224,8 @@ export function createGrokListenMedia(deps: MediaDeps = {}): GrokListenMedia {
       return Number.isFinite(element.duration) ? element.duration : 0
     },
     setRate(rate) {
-      element.playbackRate = rate
+      playbackRate = Number.isFinite(rate) && rate > 0 ? rate : 1
+      applyPlaybackRate()
     },
     hasSrc() {
       return Boolean(element.src)

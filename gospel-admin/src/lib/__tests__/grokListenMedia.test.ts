@@ -10,6 +10,7 @@ function fakeAudio() {
     currentTime: 0,
     duration: 0,
     playbackRate: 1,
+    defaultPlaybackRate: 1,
     src: '',
     readyState: 0,
     preload: '',
@@ -76,6 +77,55 @@ describe('grokListenMedia', () => {
     })
     return { element, media, doc, setVisible: (next: boolean) => { visible = next } }
   }
+
+  it('keeps 1.5x across a src swap, loadedmetadata, and play', async () => {
+    const element = fakeAudio()
+    element.defaultPlaybackRate = 1
+    let src = ''
+    Object.defineProperty(element, 'src', {
+      configurable: true,
+      get() {
+        return src
+      },
+      set(value: string) {
+        src = value
+        element.playbackRate = element.defaultPlaybackRate
+      },
+    })
+    const play = element.play.bind(element)
+    element.play = () => {
+      element.playbackRate = 1
+      return play()
+    }
+    const docListeners = new Map<string, Set<() => void>>()
+    const media = createGrokListenMedia({
+      element: element as unknown as HTMLAudioElement,
+      win: {
+        document: {
+          visibilityState: 'visible',
+          addEventListener(type: string, listener: () => void) {
+            const set = docListeners.get(type) ?? new Set()
+            set.add(listener)
+            docListeners.set(type, set)
+          },
+          removeEventListener() {},
+        },
+        navigator: {},
+      } as unknown as Window,
+      createObjectUrl: () => 'blob:rate',
+      revokeObjectUrl: jest.fn(),
+    })
+    media.setRate(1.5)
+    expect(element.defaultPlaybackRate).toBe(1.5)
+    expect(element.playbackRate).toBe(1.5)
+    media.loadWave(encodeWavPcm16(Int16Array.from([1, 2]), 8000), 0, true, 1)
+    expect(element.playbackRate).toBe(1.5)
+    element.readyState = 0
+    element.emit('loadedmetadata')
+    await Promise.resolve()
+    expect(element.defaultPlaybackRate).toBe(1.5)
+    expect(element.playbackRate).toBe(1.5)
+  })
 
   it('keeps one element and restores currentTime when a longer wav is attached', () => {
     const { element, media } = setup()

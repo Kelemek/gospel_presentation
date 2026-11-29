@@ -234,6 +234,90 @@ describe('GrokListenRunner', () => {
     }
   })
 
+  it('keeps 1.5x across a pack handoff and the next section', async () => {
+    const frames: FrameRequestCallback[] = []
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const cancel = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    let time = 0
+    let rate = 1
+    let generation = 1
+    const loadWave = jest.fn(() => {
+      rate = 1
+    })
+    const setRate = jest.fn((next: number) => {
+      rate = next
+    })
+    const resolvers: Array<(value: GrokWavFetch) => void> = []
+    const seconds = 4
+    const runner = new GrokListenRunner({
+      media: {
+        ...mediaMock(),
+        loadWave,
+        setRate,
+        currentTime: () => time,
+        onEnded: () => () => {},
+      },
+      fetchPack: () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve)
+        }),
+      getPhase: () => 'playing',
+      getGeneration: () => generation,
+      applyAsync: jest.fn(),
+      onFailure: jest.fn(),
+      onSectionEnded: jest.fn(),
+      getScope: () => document.createElement('div'),
+      getPlainLength: () => 40,
+      getListenTextOptions: () => undefined,
+      getSectionTitle: () => 'Listen',
+      onCursor: jest.fn(),
+    })
+    const firstSection = [speechPack('First passage here.'), speechPack('Second passage here.')]
+    const nextSection = [speechPack('The following section starts.')]
+    try {
+      runner.begin({
+        generation: 1,
+        voiceId: 'eve',
+        anchorId: 'section-1',
+        packs: firstSection,
+        rate: 1.5,
+        title: 'Listen',
+      })
+      resolvers[0]!(wavFetch(seconds))
+      await flush()
+      expect(rate).toBe(1.5)
+      time = 3.5
+      frames.shift()?.(0)
+      resolvers[1]!(wavFetch(seconds))
+      await flush()
+      expect(loadWave).toHaveBeenCalledTimes(2)
+      expect(rate).toBe(1.5)
+      expect(setRate).toHaveBeenLastCalledWith(1.5)
+
+      time = 0
+      generation = 2
+      runner.begin({
+        generation: 2,
+        voiceId: 'eve',
+        anchorId: 'section-2',
+        packs: nextSection,
+        rate: 1.5,
+        title: 'Listen',
+      })
+      resolvers[2]!(wavFetch(seconds))
+      await flush()
+      expect(loadWave).toHaveBeenCalledTimes(3)
+      expect(rate).toBe(1.5)
+      expect(setRate).toHaveBeenLastCalledWith(1.5)
+    } finally {
+      raf.mockRestore()
+      cancel.mockRestore()
+    }
+  })
+
   it('scrolls only when the spoken line changes and never jumps to the top', async () => {
     const frames: FrameRequestCallback[] = []
     const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
