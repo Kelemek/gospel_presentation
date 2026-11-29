@@ -1,3 +1,5 @@
+import { listenIndexBridge, type ListenTextBoundary } from '@/lib/listenIndexBridge'
+
 /**
  * Canonical “visible plain text stream” used for storing and resolving profile text highlights.
  *
@@ -301,7 +303,7 @@ export function locateListenVisibleTextOffset(
   return null
 }
 
-export function visibleListenTextLengthBeforeBoundary(
+function visibleListenTextLengthBeforeBoundaryWalk(
   scope: HTMLElement,
   boundaryNode: Node,
   boundaryOffset: number,
@@ -309,68 +311,42 @@ export function visibleListenTextLengthBeforeBoundary(
 ): number {
   const doc = scope.ownerDocument
   if (!doc) return 0
-
-  const boundary = doc.createRange()
-  boundary.setStart(boundaryNode, boundaryOffset)
-  boundary.collapse(true)
-
   let count = 0
   const walker = doc.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
   let step: Node | null
   while ((step = walker.nextNode())) {
-    if (!(step instanceof Text)) continue
-    if (listenIneligibleText(step, scope, opts)) continue
-    const t = step
-    const len = t.length
-    for (let i = 0; i < len; i++) {
-      const startOfChar = doc.createRange()
-      startOfChar.setStart(t, i)
-      startOfChar.collapse(true)
-      const cmp = boundary.compareBoundaryPoints(Range.START_TO_START, startOfChar)
-      if (cmp > 0) count++
-      else return count
+    if (!(step instanceof Text) || listenIneligibleText(step, scope, opts)) continue
+    if (step === boundaryNode) {
+      return count + Math.max(0, Math.min(boundaryOffset, step.length))
+    }
+    const position = step.compareDocumentPosition(boundaryNode)
+    if (position & Node.DOCUMENT_POSITION_PRECEDING) return count
+    if (position & Node.DOCUMENT_POSITION_FOLLOWING || position & Node.DOCUMENT_POSITION_CONTAINS) {
+      count += step.length
     }
   }
   return count
 }
 
-function nextEligibleListenTextNodeAfter(
+export function visibleListenTextLengthBeforeBoundary(
   scope: HTMLElement,
-  prev: Text,
+  boundaryNode: Node,
+  boundaryOffset: number,
   opts?: ProfileListenTextOptions
-): Text | null {
-  const doc = scope.ownerDocument
-  if (!doc) return null
-
-  let seenPrev = false
-  const walker = doc.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
-  let step: Node | null
-  while ((step = walker.nextNode())) {
-    if (!(step instanceof Text) || listenIneligibleText(step, scope, opts)) continue
-    if (seenPrev) return step
-    if (step === prev) seenPrev = true
-  }
-  return null
+): number {
+  const indexed = listenIndexBridge.current
+  if (indexed) return indexed.visibleListenTextLengthBeforeBoundary(scope, boundaryNode, boundaryOffset, opts)
+  return visibleListenTextLengthBeforeBoundaryWalk(scope, boundaryNode, boundaryOffset, opts)
 }
 
 export function preferLaterEquivalentListenTextBoundary(
   scope: HTMLElement,
-  point: { node: Text; offset: number },
+  point: ListenTextBoundary,
   opts?: ProfileListenTextOptions
-): { node: Text; offset: number } {
-  let cur = point
-  const vbGoal = visibleListenTextLengthBeforeBoundary(scope, cur.node, cur.offset, opts)
-
-  let guard = 0
-  while (guard++ < 512) {
-    if (cur.offset !== cur.node.length) break
-    const nx = nextEligibleListenTextNodeAfter(scope, cur.node, opts)
-    if (!nx) break
-    if (visibleListenTextLengthBeforeBoundary(scope, nx, 0, opts) !== vbGoal) break
-    cur = { node: nx, offset: 0 }
-  }
-
-  return cur
+): ListenTextBoundary {
+  const indexed = listenIndexBridge.current
+  if (indexed) return indexed.preferLaterEquivalentListenTextBoundary(scope, point, opts)
+  return point
 }
 
 function previousEligibleTextNodeBefore(scope: HTMLElement, next: Text): Text | null {

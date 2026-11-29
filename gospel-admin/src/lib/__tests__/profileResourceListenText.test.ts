@@ -141,6 +141,27 @@ describe('locateListenRawTextOffset', () => {
   })
 })
 
+describe('listen text index', () => {
+  it('does not clone ranges while indexing line breaks', () => {
+    const clone = jest.spyOn(Range.prototype, 'cloneContents')
+    document.body.innerHTML = '<div id="root"><p>Hello<br>there</p><p>world</p></div>'
+    const el = document.getElementById('root')!
+    expect(plainTextForProfileResourceListen(el)).toBe('Hello there world')
+    expect(visibleListenRawText(el)).toBe('Hello\nthere\nworld')
+    expect(clone).not.toHaveBeenCalled()
+    clone.mockRestore()
+  })
+
+  it('rebuilds after the section text changes', () => {
+    document.body.innerHTML = '<div id="root"><p>Alpha</p></div>'
+    const el = document.getElementById('root')!
+    expect(plainTextForProfileResourceListen(el)).toBe('Alpha')
+    el.querySelector('p')!.textContent = 'Beta'
+    expect(plainTextForProfileResourceListen(el)).toBe('Beta')
+    expect(visibleListenRawText(el)).toBe('Beta')
+  })
+})
+
 describe('isListenOmitHeadingProfileSlug', () => {
   it('matches Spurgeon, Edwards, Matthew Henry, and Luther Galatians slugs', () => {
     expect(isListenOmitHeadingProfileSlug('sg00001')).toBe(true)

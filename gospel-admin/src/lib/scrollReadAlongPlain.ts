@@ -2,7 +2,8 @@ import {
   preferLaterEquivalentListenTextBoundary,
   type ProfileListenTextOptions,
 } from '@/lib/profileHighlightVisibleText'
-import { listenCollapsedPlainFromRaw, locateListenRawTextOffset, visibleListenRawText } from '@/lib/profileResourceListenText'
+import { getListenTextIndex, rawIndexForCollapsedOffset } from '@/lib/listenTextIndex'
+import { locateListenRawTextOffset } from '@/lib/profileResourceListenText'
 import {
   getProfileHeaderScrollOffset,
   getProfileSiteHeaderHeight,
@@ -22,38 +23,7 @@ export function walkerOffsetForReadAlongPlainOffset(
   plainOffset: number,
   listenTextOptions?: ProfileListenTextOptions
 ): number {
-  const raw = visibleListenRawText(scope, listenTextOptions)
-  const full = listenCollapsedPlainFromRaw(raw)
-  const L = full.length
-  if (L === 0 || plainCollapsedLen <= 0) return 0
-
-  const target = Math.max(0, Math.min(plainOffset, L))
-  if (target >= L) return raw.length
-
-  let wi = 0
-  while (wi < raw.length && /\s/.test(raw[wi]!)) wi += 1
-
-  let pi = 0
-  const maxSteps = raw.length + L + 8
-  let steps = 0
-  while (pi < target && wi < raw.length && steps++ < maxSteps) {
-    const fc = full[pi]!
-    if (fc === ' ') {
-      while (wi < raw.length && /\s/.test(raw[wi]!)) wi += 1
-      pi += 1
-    } else {
-      while (wi < raw.length && /\s/.test(raw[wi]!)) wi += 1
-      if (wi >= raw.length) break
-      if (raw[wi] !== fc) {
-        wi += 1
-        continue
-      }
-      wi += 1
-      pi += 1
-    }
-  }
-
-  return Math.min(wi, raw.length)
+  return rawIndexForCollapsedOffset(getListenTextIndex(scope, listenTextOptions), plainCollapsedLen, plainOffset)
 }
 
 export function prefersReducedMotionReadAlong(): boolean {

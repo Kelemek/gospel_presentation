@@ -5,6 +5,7 @@ import type { ProfileListenTextOptions } from '@/lib/profileHighlightVisibleText
 import { isListenOmitHeadingProfileSlug } from '@/lib/profileResourceListenText'
 import {
   clearReadAlongDomHighlight,
+  repositionReadAlongDomHighlight,
   updateReadAlongDomHighlight,
   updateReadAlongDomHighlightVisualLine,
   type ReadAlongHighlightPaint,
@@ -204,23 +205,12 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
         const scope = readAlongScopeRef.current
         const plainLen = readAlongPlainLenRef.current
         if (!hl || !scope || plainLen <= 0) return
-        if (hl.kind === 'word' && hl.endExclusive <= hl.start) return
-        if (hl.kind === 'word') {
-          updateReadAlongDomHighlight({
-            scope,
-            plainCollapsedLen: plainLen,
-            plainStart: hl.start,
-            plainEndExclusive: hl.endExclusive,
-            listenTextOptions: listenTextOptionsRef.current,
-          })
-        } else {
-          updateReadAlongDomHighlightVisualLine({
-            scope,
-            plainCollapsedLen: plainLen,
-            plainCaret: hl.plainCaret,
-            listenTextOptions: listenTextOptionsRef.current,
-          })
-        }
+        repositionReadAlongDomHighlight({
+          scope,
+          plainCollapsedLen: plainLen,
+          paint: hl,
+          listenTextOptions: listenTextOptionsRef.current,
+        })
       })
     }
     window.addEventListener('scroll', onViewportChange, { passive: true })

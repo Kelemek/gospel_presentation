@@ -177,6 +177,63 @@ describe('GrokListenRunner', () => {
     }
   })
 
+  it('hands off at the last heard time when a late frame reports time zero', async () => {
+    const frames: FrameRequestCallback[] = []
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const cancel = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    let time = 0
+    const loadWave = jest.fn()
+    const resolvers: Array<(value: GrokWavFetch) => void> = []
+    const seconds = 4
+    const runner = new GrokListenRunner({
+      media: {
+        ...mediaMock(),
+        loadWave,
+        currentTime: () => time,
+        onEnded: () => () => {},
+      },
+      fetchPack: () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve)
+        }),
+      getPhase: () => 'playing',
+      getGeneration: () => 1,
+      applyAsync: jest.fn(),
+      onFailure: jest.fn(),
+      onSectionEnded: jest.fn(),
+      getScope: () => document.createElement('div'),
+      getPlainLength: () => 20,
+      getListenTextOptions: () => undefined,
+      getSectionTitle: () => 'Listen',
+      onCursor: jest.fn(),
+    })
+    try {
+      runner.begin({
+        generation: 1,
+        voiceId: 'eve',
+        anchorId: 'section-1',
+        packs: [speechPack('First passage here.'), speechPack('Second passage here.')],
+        rate: 1,
+        title: 'Listen',
+      })
+      resolvers[0]!(wavFetch(seconds))
+      await flush()
+      time = 3.5
+      frames.shift()?.(0)
+      time = 0
+      resolvers[1]!(wavFetch(seconds))
+      await flush()
+      expect(loadWave).toHaveBeenCalledTimes(2)
+      expect(loadWave.mock.calls[1]?.[1]).toBeCloseTo(3.5)
+    } finally {
+      raf.mockRestore()
+      cancel.mockRestore()
+    }
+  })
+
   it('scrolls only when the spoken line changes and never jumps to the top', async () => {
     const frames: FrameRequestCallback[] = []
     const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
@@ -198,6 +255,7 @@ describe('GrokListenRunner', () => {
     scope.append(paragraph)
     document.body.append(scope)
 
+    let time = 0.4
     let caretTop = 700
     let blockTop = 660
     const rectFor = (top: number, height: number) =>
@@ -237,7 +295,7 @@ describe('GrokListenRunner', () => {
     const runner = new GrokListenRunner({
       media: {
         ...mediaMock(),
-        currentTime: () => 0.4,
+        currentTime: () => time,
         onEnded: () => () => {},
       },
       fetchPack: () =>
@@ -291,6 +349,7 @@ describe('GrokListenRunner', () => {
       frames.shift()?.(0)
       expect(scrollTo).toHaveBeenCalledTimes(1)
 
+      time = 3.2
       caretTop = 732
       blockTop = 660
       frames.shift()?.(0)
@@ -550,15 +609,21 @@ describe('GrokListenRunner', () => {
       const again = frames.splice(0)
       expect(again.length).toBeGreaterThan(0)
       again.forEach((frame) => frame(0))
-      expect(highlights.length).toBeGreaterThan(before)
+      expect(highlights.length).toBe(before)
       expect(highlights[highlights.length - 1]?.plainOffset).toBe(text.indexOf('beta'))
 
       phase = 'paused'
       onVisible(false)
+      phase = 'playing'
       onVisible(true)
       expect(highlights[highlights.length - 1]).toEqual(
         expect.objectContaining({ force: true, plainOffset: text.indexOf('beta') })
       )
+
+      time = 7.2
+      frames.splice(0).forEach((frame) => frame(0))
+      expect(highlights.length).toBeGreaterThan(before)
+      expect(highlights[highlights.length - 1]?.plainOffset).toBe(text.indexOf('beta') + 1)
     } finally {
       raf.mockRestore()
       cancel.mockRestore()

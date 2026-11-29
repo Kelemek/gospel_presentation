@@ -1,3 +1,4 @@
+import { getListenTextIndex } from '@/lib/listenTextIndex'
 import {
   preferLaterEquivalentListenTextBoundary,
   type ProfileListenTextOptions,
@@ -18,7 +19,26 @@ export type ReadAlongHighlightPaint =
 /**
  * Clears read-along underline segments (does not remove the root node).
  */
+type CachedReadAlongAnchor = {
+  scope: HTMLElement
+  generation: number
+  token: string
+  kind: 'word' | 'line'
+  startNode: Text
+  startOffset: number
+  endNode: Text
+  endOffset: number
+  block: HTMLElement | null
+}
+
+let cachedAnchor: CachedReadAlongAnchor | null = null
+
+function paintToken(paint: ReadAlongHighlightPaint): string {
+  return paint.kind === 'word' ? `w:${paint.start}:${paint.endExclusive}` : `l:${paint.plainCaret}`
+}
+
 export function clearReadAlongDomHighlight(doc: Document): void {
+  cachedAnchor = null
   const root = doc.getElementById(READ_ALONG_HIGHLIGHT_ROOT_ID)
   if (root) root.replaceChildren()
 }
@@ -72,21 +92,41 @@ export function updateReadAlongDomHighlight(opts: {
   if (!startRaw || !endRaw) return
 
   const startP = preferLaterEquivalentListenTextBoundary(scope, startRaw, listenTextOptions)
+  cachedAnchor = {
+    scope,
+    generation: getListenTextIndex(scope, listenTextOptions).generation,
+    token: `w:${plainStart}:${plainEndExclusive}`,
+    kind: 'word',
+    startNode: startP.node,
+    startOffset: startP.offset,
+    endNode: endRaw.node,
+    endOffset: endRaw.offset,
+    block: null,
+  }
+  paintWordUnderline(doc, startP.node, startP.offset, endRaw.node, endRaw.offset)
+}
 
+function paintWordUnderline(
+  doc: Document,
+  startNode: Text,
+  startOffset: number,
+  endNode: Text,
+  endOffset: number
+): boolean {
   const range = doc.createRange()
   try {
-    range.setStart(startP.node, startP.offset)
-    range.setEnd(endRaw.node, endRaw.offset)
-    if (range.collapsed) return
+    range.setStart(startNode, startOffset)
+    range.setEnd(endNode, endOffset)
+    if (range.collapsed) return false
   } catch {
-    return
+    return false
   }
 
   const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0)
   const root = ensureHighlightRoot(doc)
   root.replaceChildren()
-
   paintUnderlineRects(doc, root, rects)
+  return true
 }
 
 /** Viewport Y tolerance (px) for matching `getClientRects()` rows to the caret line. */
@@ -144,34 +184,93 @@ export function updateReadAlongDomHighlightVisualLine(opts: {
   let rawPos = locateListenRawTextOffset(scope, wCaret, listenTextOptions)
   if (!rawPos) return
   rawPos = preferLaterEquivalentListenTextBoundary(scope, rawPos, listenTextOptions)
+  const block = readAlongListenBlockAncestor(rawPos.node, scope)
+  cachedAnchor = {
+    scope,
+    generation: getListenTextIndex(scope, listenTextOptions).generation,
+    token: `l:${plainCaret}`,
+    kind: 'line',
+    startNode: rawPos.node,
+    startOffset: rawPos.offset,
+    endNode: rawPos.node,
+    endOffset: rawPos.offset,
+    block,
+  }
+  paintVisualLineUnderline(doc, rawPos.node, rawPos.offset, block)
+}
 
+function paintVisualLineUnderline(doc: Document, node: Text, offset: number, block: HTMLElement): boolean {
   const caretRange = doc.createRange()
   try {
-    caretRange.setStart(rawPos.node, rawPos.offset)
+    caretRange.setStart(node, offset)
     caretRange.collapse(true)
   } catch {
-    return
+    return false
   }
 
   const caretRect = caretRange.getBoundingClientRect()
-  if (caretRect.height === 0 && caretRect.width === 0) return
+  if (caretRect.height === 0 && caretRect.width === 0) return false
 
-  const block = readAlongListenBlockAncestor(rawPos.node, scope)
   const blockRange = doc.createRange()
   try {
     blockRange.selectNodeContents(block)
   } catch {
-    return
+    return false
   }
 
   const blockRects = [...blockRange.getClientRects()].filter((r) => r.width > 0 && r.height > 0)
   let lineRects = clientRectsOnSameVisualLineAsCaret(caretRect, blockRects)
-
-  if (lineRects.length === 0) {
-    lineRects = [caretRect]
-  }
+  if (lineRects.length === 0) lineRects = [caretRect]
 
   const root = ensureHighlightRoot(doc)
   root.replaceChildren()
   paintUnderlineRects(doc, root, lineRects)
+  return true
+}
+
+/**
+ * Moves the underline after scroll or resize from the nodes already resolved for this paint.
+ * A plain-to-DOM lookup runs only when the scope, text, or DOM index has changed.
+ */
+export function repositionReadAlongDomHighlight(opts: {
+  scope: HTMLElement
+  plainCollapsedLen: number
+  paint: ReadAlongHighlightPaint
+  listenTextOptions?: ProfileListenTextOptions
+}): void {
+  const { scope, plainCollapsedLen, paint, listenTextOptions } = opts
+  if (paint.kind === 'word' && paint.endExclusive <= paint.start) return
+  const token = paintToken(paint)
+  const generation = getListenTextIndex(scope, listenTextOptions).generation
+  const cached = cachedAnchor
+  const doc = scope.ownerDocument
+  if (
+    cached &&
+    cached.scope === scope &&
+    cached.generation === generation &&
+    cached.token === token &&
+    cached.startNode.isConnected
+  ) {
+    if (cached.kind === 'word') {
+      if (paintWordUnderline(doc, cached.startNode, cached.startOffset, cached.endNode, cached.endOffset)) return
+    } else if (cached.block?.isConnected) {
+      if (paintVisualLineUnderline(doc, cached.startNode, cached.startOffset, cached.block)) return
+    }
+  }
+  if (paint.kind === 'word') {
+    updateReadAlongDomHighlight({
+      scope,
+      plainCollapsedLen,
+      plainStart: paint.start,
+      plainEndExclusive: paint.endExclusive,
+      listenTextOptions,
+    })
+    return
+  }
+  updateReadAlongDomHighlightVisualLine({
+    scope,
+    plainCollapsedLen,
+    plainCaret: paint.plainCaret,
+    listenTextOptions,
+  })
 }

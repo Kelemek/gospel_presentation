@@ -1,5 +1,7 @@
 import {
+  appendTimelinePack,
   concatPcm16,
+  decodeWavPcm16,
   encodeWavPcm16,
   plainOffsetAtPlaybackTime,
   timelineFromPacks,
@@ -33,6 +35,34 @@ describe('grokWavTimeline', () => {
     expect(timeline!.slices[1]?.startSec).toBeCloseTo(4 / 8000)
     const decodedLength = timeline!.slices.reduce((sum, slice) => sum + slice.samples.length, 0)
     expect(decodedLength).toBe(6)
+  })
+
+  it('appends PCM onto the previous WAV without copying earlier samples into a new array', () => {
+    const first = Int16Array.from([1, 2, 3, 4])
+    const second = Int16Array.from([5, 6])
+    const timeline = appendTimelinePack(null, {
+      samples: first,
+      sampleRate: 8000,
+      graphChars: ['A'],
+      graphTimes: [[0, 0.0005]],
+      speakCharToDisplayCharIndex: [0],
+      plainStart: 10,
+    })
+    expect(timeline).not.toBeNull()
+    const appended = appendTimelinePack(timeline!, {
+      samples: second,
+      sampleRate: 8000,
+      graphChars: ['B'],
+      graphTimes: [[0, 0.00025]],
+      speakCharToDisplayCharIndex: [0],
+      plainStart: 20,
+    })
+    expect(appended).not.toBeNull()
+    expect(appended!.slices[0]?.samples).toBe(first)
+    expect(appended!.slices[1]?.samples).toBe(second)
+    expect(Array.from(decodeWavPcm16(appended!.wav)!.samples)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(appended!.durationSec).toBeCloseTo(6 / 8000)
+    expect(appended!.slices[1]?.startSec).toBeCloseTo(4 / 8000)
   })
 
   it('maps a playback time to the display offset of the spoken character', () => {
