@@ -2,11 +2,15 @@
  * @jest-environment jsdom
  */
 
+import { visibleListenTextLengthBeforeBoundary } from '@/lib/profileHighlightVisibleText'
 import {
   clearReadAlongDomHighlight,
   READ_ALONG_HIGHLIGHT_ROOT_ID,
+  repositionReadAlongDomHighlight,
   updateReadAlongDomHighlight,
 } from '@/lib/profileReadAlongDomHighlight'
+import { plainTextForProfileResourceListen } from '@/lib/profileResourceListenText'
+import { walkerOffsetForReadAlongPlainOffset } from '@/lib/scrollReadAlongPlain'
 
 function mockClientRects(rect: DOMRect) {
   const list = {
@@ -73,6 +77,52 @@ describe('profileReadAlongDomHighlight', () => {
     expect(bar.style.left).toBe('10px')
     expect(bar.style.width).toBe('100px')
     expect(bar.style.height).toBe('2px')
+  })
+
+  it('highlights an offset past 20k characters without a per-character range', () => {
+    const paragraphs = Array.from({ length: 400 }, (_, index) => {
+      const label = String(index).padStart(4, '0')
+      return `<p>${label} ${'x'.repeat(46)}</p>`
+    })
+    document.body.innerHTML = `<div id="s">${paragraphs.join('')}</div>`
+    const scope = document.getElementById('s') as HTMLElement
+    const plain = plainTextForProfileResourceListen(scope)
+    expect(plain.length).toBeGreaterThan(20000)
+    const end = plain.length
+    const start = end - 5
+    expect(plain.slice(start, end)).toBe('xxxxx')
+
+    mockClientRects(new DOMRect(12, 40, 48, 16))
+    const createRange = jest.spyOn(document, 'createRange')
+    updateReadAlongDomHighlight({
+      scope,
+      plainCollapsedLen: plain.length,
+      plainStart: start,
+      plainEndExclusive: end,
+    })
+    const duringPaint = createRange.mock.calls.length
+    expect(duringPaint).toBeLessThan(8)
+    expect(duringPaint).toBeGreaterThan(0)
+
+    const root = document.getElementById(READ_ALONG_HIGHLIGHT_ROOT_ID)
+    expect(root?.children.length).toBeGreaterThan(0)
+
+    const rawAtStart = walkerOffsetForReadAlongPlainOffset(scope, plain.length, start)
+    expect(rawAtStart).toBeGreaterThan(20000)
+
+    createRange.mockClear()
+    visibleListenTextLengthBeforeBoundary(scope, scope, 0)
+    expect(createRange).not.toHaveBeenCalled()
+
+    createRange.mockClear()
+    repositionReadAlongDomHighlight({
+      scope,
+      plainCollapsedLen: plain.length,
+      paint: { kind: 'word', start, endExclusive: end },
+    })
+    expect(createRange.mock.calls.length).toBeLessThan(4)
+    expect(document.getElementById(READ_ALONG_HIGHLIGHT_ROOT_ID)?.children.length).toBeGreaterThan(0)
+    createRange.mockRestore()
   })
 
   it('clearReadAlongDomHighlight removes underline segments', () => {

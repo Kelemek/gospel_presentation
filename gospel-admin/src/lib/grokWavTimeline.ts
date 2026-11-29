@@ -101,6 +101,34 @@ export function decodeWavPcm16(bytes: Uint8Array): WavPcm | null {
   return { samples, sampleRate }
 }
 
+/**
+ * Appends PCM onto an existing WAV. Earlier samples are copied as bytes.
+ * They are not decoded or written sample-by-sample again.
+ */
+export function extendWavPcm16(
+  previous: Uint8Array | null,
+  samples: Int16Array,
+  sampleRate: number
+): Uint8Array | null {
+  if (!previous) return encodeWavPcm16(samples, sampleRate)
+  if (previous.length < 44 || sampleRate <= 0) return null
+  const previousView = new DataView(previous.buffer, previous.byteOffset, previous.byteLength)
+  const oldDataBytes = previousView.getUint32(40, true)
+  if (44 + oldDataBytes > previous.length) return null
+  const dataBytes = samples.length * 2
+  const out = new Uint8Array(44 + oldDataBytes + dataBytes)
+  out.set(previous.subarray(0, 44 + oldDataBytes), 0)
+  const view = new DataView(out.buffer)
+  view.setUint32(4, 36 + oldDataBytes + dataBytes, true)
+  view.setUint32(40, oldDataBytes + dataBytes, true)
+  let offset = 44 + oldDataBytes
+  for (let i = 0; i < samples.length; i++) {
+    view.setInt16(offset, samples[i]!, true)
+    offset += 2
+  }
+  return out
+}
+
 export function concatPcm16(parts: Int16Array[]): Int16Array {
   const total = parts.reduce((sum, part) => sum + part.length, 0)
   const out = new Int16Array(total)
@@ -120,49 +148,71 @@ export type IncomingWavPack = {
   plainStart: number
 }
 
+export type TimelinePackInput = {
+  samples: Int16Array
+  sampleRate: number
+  graphChars: string[]
+  graphTimes: number[][]
+  speakCharToDisplayCharIndex: number[]
+  plainStart: number
+}
+
+/** Adds one decoded pack. Prior PCM stays in the previous WAV bytes and on each slice. */
+export function appendTimelinePack(previous: WavTimeline | null, pack: TimelinePackInput): WavTimeline | null {
+  if (pack.sampleRate <= 0) return null
+  if (previous && previous.sampleRate !== pack.sampleRate) return null
+  const wav = extendWavPcm16(previous?.wav ?? null, pack.samples, pack.sampleRate)
+  if (!wav) return null
+  const startSec = previous?.durationSec ?? 0
+  const durationSec = pack.samples.length / pack.sampleRate
+  const slice: WavPackSlice = {
+    samples: pack.samples,
+    sampleRate: pack.sampleRate,
+    startSec,
+    durationSec,
+    graphChars: pack.graphChars,
+    graphTimes: pack.graphTimes.map((pair) => [pair[0]! + startSec, pair[1]! + startSec]),
+    speakCharToDisplayCharIndex: pack.speakCharToDisplayCharIndex,
+    plainStart: pack.plainStart,
+  }
+  return {
+    wav,
+    sampleRate: pack.sampleRate,
+    durationSec: startSec + durationSec,
+    slices: previous ? [...previous.slices, slice] : [slice],
+  }
+}
+
 export function timelineFromPacks(packs: IncomingWavPack[]): WavTimeline | null {
   if (packs.length === 0) return null
-  const decoded = packs.map((pack) => decodeWavPcm16(pack.wav))
-  if (decoded.some((item) => item == null)) return null
-  const pcm = decoded as WavPcm[]
-  const sampleRate = pcm[0]!.sampleRate
-  if (pcm.some((item) => item.sampleRate !== sampleRate)) return null
-  const slices: WavPackSlice[] = []
-  let sampleCursor = 0
-  for (let i = 0; i < packs.length; i++) {
-    const samples = pcm[i]!.samples
-    const startSec = sampleCursor / sampleRate
-    const durationSec = samples.length / sampleRate
-    const source = packs[i]!
-    slices.push({
-      samples,
-      sampleRate,
-      startSec,
-      durationSec,
-      graphChars: source.graphChars,
-      graphTimes: source.graphTimes.map((pair) => [pair[0]! + startSec, pair[1]! + startSec]),
-      speakCharToDisplayCharIndex: source.speakCharToDisplayCharIndex,
-      plainStart: source.plainStart,
+  let timeline: WavTimeline | null = null
+  for (const pack of packs) {
+    const pcm = decodeWavPcm16(pack.wav)
+    if (!pcm) return null
+    timeline = appendTimelinePack(timeline, {
+      samples: pcm.samples,
+      sampleRate: pcm.sampleRate,
+      graphChars: pack.graphChars,
+      graphTimes: pack.graphTimes,
+      speakCharToDisplayCharIndex: pack.speakCharToDisplayCharIndex,
+      plainStart: pack.plainStart,
     })
-    sampleCursor += samples.length
+    if (!timeline) return null
   }
-  const joined = concatPcm16(slices.map((slice) => slice.samples))
-  return {
-    wav: encodeWavPcm16(joined, sampleRate),
-    sampleRate,
-    durationSec: joined.length / sampleRate,
-    slices,
-  }
+  return timeline
 }
 
 export function plainOffsetAtPlaybackTime(timeline: WavTimeline, timeSec: number): {
   plainOffset: number
   passagePlainStart: number
+  /** False when this pack has no `graph_times`, so read-along must not stick at the pack start. */
+  hasTimestamps: boolean
 } | null {
   if (timeline.slices.length === 0) return null
   const time = Math.max(0, timeSec)
   let slice = timeline.slices.find((item) => time < item.startSec + item.durationSec)
   if (!slice) slice = timeline.slices[timeline.slices.length - 1]!
+  const hasTimestamps = slice.graphTimes.length > 0
   let spokenIndex = 0
   for (let i = 0; i < slice.graphTimes.length; i++) {
     const end = slice.graphTimes[i]![1]!
@@ -176,5 +226,6 @@ export function plainOffsetAtPlaybackTime(timeline: WavTimeline, timeSec: number
   return {
     plainOffset: slice.plainStart + displayIndex,
     passagePlainStart: slice.plainStart,
+    hasTimestamps,
   }
 }

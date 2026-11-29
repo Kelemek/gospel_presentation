@@ -10,7 +10,6 @@ import {
 import { resetGospelListenSpeechEngineForTests } from '@/lib/gospelListenSpeechEngine'
 import { GROK_VOICE_TOKEN_STORAGE_KEY } from '@/lib/grokVoiceTokenStorage'
 import type { GrokVoice } from '@/lib/grokTtsVoices'
-import { isMemorizeIosWebHost } from '@/lib/memorizationViewportPlatform'
 import { toMemorizeWebSpeechUtteranceRate } from '@/lib/memorizeListenSpeedStorage'
 
 const voices: GrokVoice[] = [
@@ -178,7 +177,7 @@ describe('ResourceListenGrokVoicePicker', () => {
     expect(speak).toHaveBeenCalledTimes(1)
     const utterance = speak.mock.calls[0]![0] as SpeechSynthesisUtterance
     expect(utterance.text).toBe(GROK_VOICE_PREVIEW_TEXT)
-    expect(utterance.rate).toBe(toMemorizeWebSpeechUtteranceRate(1, isMemorizeIosWebHost()))
+    expect(utterance.rate).toBe(toMemorizeWebSpeechUtteranceRate(1))
 
     fireEvent.click(screen.getByTestId('resource-listen-voice-preview-eve'))
     expect(cancel).toHaveBeenCalled()

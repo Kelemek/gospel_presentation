@@ -3,7 +3,11 @@ import {
   displayCharRangeInChunkForSpeakRange,
 } from '@/lib/bibleReferenceSpeechTransform'
 import type { ProfileReadAlongUnderlineStyle } from '@/lib/profileReadAlongUnderlineStyleStorage'
-import { currentWordRangeInChunk, firstWordRangeInChunk } from '@/lib/readAlongSpeechWordRange'
+import {
+  currentWordRangeInChunk,
+  firstWordRangeInChunk,
+  wordExtentAtChunkOffset,
+} from '@/lib/readAlongSpeechWordRange'
 import type { GospelListenSpeechBoundaryEvent } from '@/lib/gospelListenSpeechEngine'
 
 export type ProfileListenReadAlongHighlight =
@@ -162,6 +166,54 @@ export function readAlongUiOnBoundary(options: {
     ...(underlineEnabled && lineMode
       ? { highlight: { kind: 'line', plainCaret: progressPlain } as const }
       : {}),
+  }
+}
+
+const GROK_READ_ALONG_CLEARED_KEY = 'cleared'
+
+export type GrokReadAlongHighlightInput = {
+  plainText: string
+  plainOffset: number
+  lineKey: string | null
+  hasTimestamps: boolean
+  underlineEnabled: boolean
+  underlineStyle: ProfileReadAlongUnderlineStyle
+  reducedMotion: boolean
+}
+
+export type GrokReadAlongHighlightDecision = {
+  highlight: ProfileListenReadAlongHighlight | null
+  paintKey: string
+}
+
+/**
+ * Read-along paint for Grok Listen. Uses the display character at the audio clock.
+ * Browser-speech lag and words-behind heuristics are not applied. `null` means keep
+ * the current underline (line style with no visual line yet).
+ */
+export function grokReadAlongHighlight(
+  input: GrokReadAlongHighlightInput
+): GrokReadAlongHighlightDecision | null {
+  if (!input.underlineEnabled || !input.hasTimestamps) {
+    return { highlight: null, paintKey: GROK_READ_ALONG_CLEARED_KEY }
+  }
+
+  const lineStyle = input.reducedMotion || input.underlineStyle === 'line'
+  if (lineStyle) {
+    if (!input.lineKey) return null
+    return {
+      highlight: { kind: 'line', plainCaret: input.plainOffset },
+      paintKey: `line:${input.lineKey}`,
+    }
+  }
+
+  const word = wordExtentAtChunkOffset(input.plainText, input.plainOffset)
+  if (word.endExclusive <= word.start) {
+    return { highlight: null, paintKey: GROK_READ_ALONG_CLEARED_KEY }
+  }
+  return {
+    highlight: { kind: 'word', start: word.start, endExclusive: word.endExclusive },
+    paintKey: `word:${word.start}:${word.endExclusive}`,
   }
 }
 

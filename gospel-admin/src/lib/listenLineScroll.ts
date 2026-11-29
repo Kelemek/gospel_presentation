@@ -72,6 +72,33 @@ export function spokenLineAtPlainOffset(
 }
 
 /**
+ * This device follow: one instant center jump when the spoken visual line changes.
+ * Later words on that line do not scroll. Reduced motion leaves the page where it is.
+ * Returns the line key to remember for the next spoken offset.
+ */
+export function followSpokenLineToVerticalCenter(args: {
+  scope: HTMLElement
+  plainLength: number
+  plainOffset: number
+  previousLineKey: string | null
+  reducedMotion: boolean
+  listenTextOptions?: ProfileListenTextOptions
+  win?: Window
+}): string | null {
+  if (args.reducedMotion) return args.previousLineKey
+  const line = spokenLineAtPlainOffset(
+    args.scope,
+    args.plainLength,
+    args.plainOffset,
+    args.listenTextOptions
+  )
+  if (!line || line.key === args.previousLineKey) return args.previousLineKey
+  const win = args.win ?? args.scope.ownerDocument?.defaultView ?? window
+  scrollSpokenLineToVerticalCenter(line.rect, win)
+  return line.key
+}
+
+/**
  * Instant jump so the line's vertical center matches the visible area under the
  * sticky menu after the site title has scrolled away. One write per call.
  * Near the top, the target skips the band where hiding the title bounces back to 0.

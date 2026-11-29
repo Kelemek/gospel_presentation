@@ -13,6 +13,7 @@ import {
   readAlongTextFingerprint,
   saveProfileReadAlongProgress,
 } from '@/lib/profileReadAlongProgressStorage'
+import { READ_ALONG_HIGHLIGHT_ROOT_ID } from '@/lib/profileReadAlongDomHighlight'
 import { DEVICE_LISTEN_VOICE_ID } from '@/lib/resourceListenVoiceStorage'
 
 const sections: GospelSection[] = [
@@ -350,5 +351,64 @@ describe('useProfileListenSession', () => {
     expect(speak).toHaveBeenCalled()
     expect(result.current.listenButtonLabel).toBe('Pause')
     fetchSpy.mockRestore()
+  })
+
+  it('keeps a Grok underline while paused and clears it on stop or voice change', () => {
+    mountSectionDom()
+    const frames: FrameRequestCallback[] = []
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const cancel = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    const flush = () => {
+      act(() => {
+        frames.splice(0).forEach((frame) => frame(0))
+      })
+    }
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(() => new Promise(() => undefined))
+    const root = document.createElement('div')
+    root.id = READ_ALONG_HIGHLIGHT_ROOT_ID
+    document.body.append(root)
+    const listenPlaybackRateRef = { current: 1 as const }
+    try {
+      const { result } = renderHook(() =>
+        useProfileListenSession({
+          sections,
+          profileSlug: 'p1',
+          listenPlaybackRateRef,
+          resourceListenVoiceId: 'eve',
+        })
+      )
+      act(() => {
+        result.current.handlePrimaryClick()
+      })
+      flush()
+      root.appendChild(document.createElement('span'))
+
+      act(() => {
+        result.current.handlePrimaryClick()
+      })
+      flush()
+      expect(result.current.listenButtonLabel).toBe('Play')
+      expect(root.childElementCount).toBe(1)
+
+      act(() => {
+        result.current.setListenVoice(DEVICE_LISTEN_VOICE_ID)
+      })
+      flush()
+      expect(root.childElementCount).toBe(0)
+
+      root.appendChild(document.createElement('span'))
+      act(() => {
+        result.current.stopFromExternalSource()
+      })
+      flush()
+      expect(root.childElementCount).toBe(0)
+    } finally {
+      raf.mockRestore()
+      cancel.mockRestore()
+      fetchSpy.mockRestore()
+    }
   })
 })
