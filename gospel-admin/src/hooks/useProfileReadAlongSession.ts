@@ -19,7 +19,8 @@ import {
   writeProfileReadAlongUnderlineStyleToStorage,
   type ProfileReadAlongUnderlineStyle,
 } from '@/lib/profileReadAlongUnderlineStyleStorage'
-import { prefersReducedMotionReadAlong, scrollReadAlongPlainOffsetIntoViewIfNeeded } from '@/lib/scrollReadAlongPlain'
+import { followSpokenLineToVerticalCenter } from '@/lib/listenLineScroll'
+import { prefersReducedMotionReadAlong } from '@/lib/scrollReadAlongPlain'
 
 export type UseProfileReadAlongSessionOptions = {
   profileSlug?: string
@@ -35,6 +36,7 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
     scrollBehavior?: ScrollBehavior
   }>({})
   const readAlongUiRafRef = useRef(0)
+  const deviceSpokenLineKeyRef = useRef<string | null>(null)
 
   const profileSlugRef = useRef(profileSlug)
   const listenTextOptionsRef = useRef<ProfileListenTextOptions>({})
@@ -128,19 +130,6 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
         const scope = readAlongScopeRef.current
         const plainLen = readAlongPlainLenRef.current
 
-        if (pending.scroll !== undefined && scope && plainLen > 0) {
-          const behavior: ScrollBehavior = prefersReducedMotionReadAlong()
-            ? 'auto'
-            : (pending.scrollBehavior ?? 'smooth')
-          scrollReadAlongPlainOffsetIntoViewIfNeeded(
-            scope,
-            plainLen,
-            pending.scroll,
-            behavior,
-            listenTextOptionsRef.current
-          )
-        }
-
         if (pending.highlight !== undefined) {
           if (pending.highlight === null) {
             readAlongHighlightPaintRef.current = null
@@ -166,6 +155,17 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
             }
           }
         }
+
+        if (pending.scroll !== undefined && scope && plainLen > 0) {
+          deviceSpokenLineKeyRef.current = followSpokenLineToVerticalCenter({
+            scope,
+            plainLength: plainLen,
+            plainOffset: pending.scroll,
+            previousLineKey: deviceSpokenLineKeyRef.current,
+            reducedMotion: prefersReducedMotionReadAlong(),
+            listenTextOptions: listenTextOptionsRef.current,
+          })
+        }
       })
     },
     []
@@ -178,6 +178,7 @@ export function useProfileReadAlongSession({ profileSlug }: UseProfileReadAlongS
     }
     cancelReadAlongUiScheduling()
     readAlongHighlightPaintRef.current = null
+    deviceSpokenLineKeyRef.current = null
     if (typeof document !== 'undefined') clearReadAlongDomHighlight(document)
     readAlongScopeRef.current = null
     readAlongPlainLenRef.current = 0

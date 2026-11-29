@@ -4,7 +4,11 @@
 
 import { renderHook, act } from '@testing-library/react'
 import { useProfileReadAlongSession } from '@/hooks/useProfileReadAlongSession'
-import { clearReadAlongDomHighlight } from '@/lib/profileReadAlongDomHighlight'
+import {
+  clearReadAlongDomHighlight,
+  repositionReadAlongDomHighlight,
+  updateReadAlongDomHighlight,
+} from '@/lib/profileReadAlongDomHighlight'
 import {
   saveProfileReadAlongLastSession,
   saveProfileReadAlongProgress,
@@ -18,6 +22,7 @@ jest.mock('@/lib/profileReadAlongDomHighlight', () => ({
   clearReadAlongDomHighlight: jest.fn(),
   updateReadAlongDomHighlight: jest.fn(),
   updateReadAlongDomHighlightVisualLine: jest.fn(),
+  repositionReadAlongDomHighlight: jest.fn(),
 }))
 
 jest.mock('@/lib/profileReadAlongProgressStorage', () => ({
@@ -103,5 +108,99 @@ describe('useProfileReadAlongSession', () => {
     })
 
     expect(saveProfileReadAlongProgress).toHaveBeenCalledWith('demo', 'section-1', 12, '10:xyz')
+  })
+
+  it('jumps This device to vertical center when the spoken line changes, not on the next word', () => {
+    const scope = document.createElement('section')
+    const paragraph = document.createElement('p')
+    paragraph.textContent = 'For God so loved the world.'
+    scope.append(paragraph)
+    document.body.append(scope)
+    let caretTop = 640
+    const rectFor = (top: number, height: number) =>
+      ({
+        top,
+        left: 20,
+        width: 10,
+        height,
+        bottom: top + height,
+        right: 30,
+        x: 20,
+        y: top,
+        toJSON() {
+          return {}
+        },
+      }) as DOMRect
+    const previousClientRects = Range.prototype.getClientRects
+    const previousBounding = Range.prototype.getBoundingClientRect
+    Range.prototype.getClientRects = () => [rectFor(caretTop, 20)] as unknown as DOMRectList
+    Range.prototype.getBoundingClientRect = () => rectFor(caretTop, 20)
+    const blockRects = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      if (this === paragraph) return rectFor(600, 80)
+      return rectFor(0, 0)
+    })
+    const scrollTo = jest.fn()
+    const previousScrollTo = window.scrollTo
+    window.scrollTo = scrollTo as typeof window.scrollTo
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 400 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+    const { result } = renderHook(() => useProfileReadAlongSession({ profileSlug: 'demo' }))
+
+    const flush = () => {
+      act(() => {
+        jest.advanceTimersByTime(20)
+      })
+    }
+
+    try {
+      act(() => {
+        result.current.readAlongScopeRef.current = scope
+        result.current.readAlongPlainLenRef.current = paragraph.textContent?.length ?? 0
+        result.current.scheduleReadAlongUi({
+          scroll: 0,
+          highlight: { kind: 'word', start: 0, endExclusive: 3 },
+        })
+      })
+      flush()
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+      expect(scrollTo.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ behavior: 'instant' }))
+      expect((scrollTo.mock.calls[0]?.[0] as { top: number }).top).not.toBe(0)
+      expect(updateReadAlongDomHighlight).toHaveBeenCalled()
+
+      act(() => {
+        result.current.scheduleReadAlongUi({
+          scroll: 4,
+          highlight: { kind: 'word', start: 4, endExclusive: 7 },
+        })
+      })
+      flush()
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+
+      caretTop = 680
+      act(() => {
+        result.current.scheduleReadAlongUi({
+          scroll: 16,
+          highlight: { kind: 'word', start: 16, endExclusive: 21 },
+        })
+      })
+      flush()
+      expect(scrollTo).toHaveBeenCalledTimes(2)
+      expect((scrollTo.mock.calls[1]?.[0] as { top: number }).top).not.toBe(0)
+
+      window.dispatchEvent(new Event('scroll'))
+      flush()
+      expect(repositionReadAlongDomHighlight).toHaveBeenCalled()
+      expect(updateReadAlongDomHighlight).toHaveBeenCalledTimes(3)
+    } finally {
+      window.scrollTo = previousScrollTo
+      if (previousClientRects) Range.prototype.getClientRects = previousClientRects
+      else delete Range.prototype.getClientRects
+      if (previousBounding) Range.prototype.getBoundingClientRect = previousBounding
+      else delete Range.prototype.getBoundingClientRect
+      blockRects.mockRestore()
+      scope.remove()
+    }
   })
 })

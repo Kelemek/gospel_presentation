@@ -1623,5 +1623,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T19:52:29.002Z",
     "message": "Bug fix: Listen stays at the speed you chose when a Grok voice moves to the next passage or section."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T20:32:13.680Z",
+    "message": "Listen with This device now keeps the line being read centered under the header."
   }
 ]
