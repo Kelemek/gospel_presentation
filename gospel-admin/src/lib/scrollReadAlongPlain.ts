@@ -3,6 +3,11 @@ import {
   type ProfileListenTextOptions,
 } from '@/lib/profileHighlightVisibleText'
 import { listenCollapsedPlainFromRaw, locateListenRawTextOffset, visibleListenRawText } from '@/lib/profileResourceListenText'
+import {
+  getProfileHeaderScrollOffset,
+  getProfileSiteHeaderHeight,
+  stableProfileListenWindowScrollTop,
+} from '@/lib/scrollToTocAnchor'
 
 /**
  * Maps a **collapsed** offset (same string as {@link plainTextForProfileResourceListen}) into a
@@ -69,7 +74,23 @@ function readAlongComfortTopMarginPx(win: Window): number {
     /* ignore */
   }
   /** ~sticky header (`scroll-mt-20` / toolbar) + padding below Listen bar when floating. */
-  return Math.round(Math.max(100, safeTop + 76))
+  const chrome = getProfileHeaderScrollOffset()
+  return Math.round(Math.max(100, safeTop + 76, chrome))
+}
+
+function scrollProfileListenWindow(win: Window, delta: number, behavior: ScrollBehavior): void {
+  if (delta === 0) return
+  const current = win.scrollY || 0
+  const proposed = current + delta
+  const headerHeight = getProfileSiteHeaderHeight()
+  const top = stableProfileListenWindowScrollTop(proposed, headerHeight, current)
+  if (Math.abs(top - current) < 1) return
+  const adjusted = headerHeight > 0 && Math.abs(top - Math.max(0, proposed)) > 0.5
+  win.scrollTo({
+    top,
+    left: win.scrollX || 0,
+    behavior: adjusted ? 'instant' : behavior,
+  })
 }
 
 function readAlongComfortBottomMarginPx(win: Window): number {
@@ -170,8 +191,7 @@ export function scrollReadAlongPlainOffsetIntoViewIfNeeded(
   const topM = readAlongComfortTopMarginPx(win)
   const botM = readAlongComfortBottomMarginPx(win)
   const delta = computeReadAlongVerticalScrollDeltaForComfortZone(rect, vpH, topM, botM)
-  if (delta === 0) return
-  win.scrollBy({ top: delta, behavior })
+  scrollProfileListenWindow(win, delta, behavior)
 }
 
 /** Pixel delta to align a caret's top edge to a viewport Y (e.g. profile reading line under the header). */
@@ -211,8 +231,7 @@ export function scrollPlainOffsetToViewportY(
   if (!rect) return
 
   const delta = computeScrollDeltaToAlignCaretTopToViewportY(rect.top, targetTopPx, deadbandPx)
-  if (delta === 0) return
-  win.scrollBy({ top: delta, behavior })
+  scrollProfileListenWindow(win, delta, behavior)
 }
 
 /**

@@ -1593,5 +1593,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T04:12:56.736Z",
     "message": "Bug fix: Listen with a Grok voice no longer reads the rest of a section before you get there."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T14:29:55.000Z",
+    "message": "Bug fix: Listen no longer hides the page title and then jumps back to the top at the start of a reading."
   }
 ]

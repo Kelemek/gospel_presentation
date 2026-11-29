@@ -1,6 +1,10 @@
 import { locateListenRawTextOffset, readAlongListenBlockAncestor } from '@/lib/profileResourceListenText'
 import type { ProfileListenTextOptions } from '@/lib/profileHighlightVisibleText'
-import { getProfileHeaderScrollOffset } from '@/lib/scrollToTocAnchor'
+import {
+  getProfileHeaderScrollOffset,
+  getProfileSiteHeaderHeight,
+  stableProfileListenWindowScrollTop,
+} from '@/lib/scrollToTocAnchor'
 import { walkerOffsetForReadAlongPlainOffset } from '@/lib/scrollReadAlongPlain'
 
 export type SpokenLine = {
@@ -67,15 +71,23 @@ export function spokenLineAtPlainOffset(
   return { key, rect }
 }
 
-/** Instant jump so the line's vertical center matches the visible area under the sticky header. */
+/**
+ * Instant jump so the line's vertical center matches the visible area under the
+ * sticky menu after the site title has scrolled away. One write per call.
+ * Near the top, the target skips the band where hiding the title bounces back to 0.
+ */
 export function scrollSpokenLineToVerticalCenter(rect: DOMRect, win: Window = window): number {
-  const header = getProfileHeaderScrollOffset()
-  const visibleHeight = Math.max(0, win.innerHeight - header)
-  const center = header + visibleHeight / 2
+  const scrollY = win.scrollY || 0
+  const siteHeaderHeight = getProfileSiteHeaderHeight()
+  const liveHeader = getProfileHeaderScrollOffset()
+  const titleStillVisible = Math.max(0, siteHeaderHeight - scrollY)
+  const headerWhenTitleHidden = Math.max(0, liveHeader - titleStillVisible)
+  const visibleHeight = Math.max(0, win.innerHeight - headerWhenTitleHidden)
+  const center = headerWhenTitleHidden + visibleHeight / 2
   const lineCenter = rect.top + rect.height / 2
-  const delta = lineCenter - center
-  if (Math.abs(delta) < 2) return 0
-  const top = Math.max(0, win.scrollY + delta)
-  win.scrollTo({ top, left: win.scrollX, behavior: 'instant' })
-  return delta
+  const proposed = scrollY + (lineCenter - center)
+  const top = stableProfileListenWindowScrollTop(proposed, siteHeaderHeight, scrollY)
+  if (Math.abs(top - scrollY) < 2) return 0
+  win.scrollTo({ top, left: win.scrollX || 0, behavior: 'instant' })
+  return top - scrollY
 }

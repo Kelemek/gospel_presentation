@@ -97,7 +97,7 @@ export default function ProfileStickyHeader({
   return (
     <div
       data-profile-sticky-header
-      className="sticky top-[env(safe-area-inset-top,0px)] z-40 bg-white shadow-md dark:bg-slate-800 print-hide"
+      className="sticky top-[env(safe-area-inset-top,0px)] z-40 bg-white shadow-md dark:bg-slate-800 print-hide [overflow-anchor:none]"
     >
       <div className="w-full min-w-0 px-5 py-3">
         <div className="flex min-w-0 justify-between items-center gap-3">
