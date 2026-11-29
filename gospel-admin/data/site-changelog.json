@@ -1598,5 +1598,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T14:29:55.000Z",
     "message": "Bug fix: Listen no longer hides the page title and then jumps back to the top at the start of a reading."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T17:10:22.709Z",
+    "message": "Bug fix: Listen plays again after you switch from a Grok voice to This device."
   }
 ]

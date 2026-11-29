@@ -65,6 +65,22 @@ describe('listenTransport', () => {
     ])
   })
 
+  it('starts This device from a paused Grok session instead of resuming speech', () => {
+    const paused = { ...createListenTransport('eve'), phase: 'paused' as const, generation: 2 }
+    const switched = reduceListenTransport(paused, { type: 'voice', voiceId: DEVICE_LISTEN_VOICE_ID })
+    expect(switched.phase).toBe('paused')
+    expect(switched.engine).toBe('device')
+    expect(listenButtonForPhase(switched.phase).label).toBe('Play')
+    const played = reduceListenTransport(switched, { type: 'tap', bufferReady: false })
+    expect(played.phase).toBe('loading')
+    expect(played.generation).toBe(switched.generation + 1)
+    expect(effectTypes(switched, played, { type: 'tap', bufferReady: false })).toEqual([
+      'abort',
+      'silence-grok',
+      'start-device',
+    ])
+  })
+
   it('does not start both engines for one voice change', () => {
     const playing = { ...createListenTransport(DEVICE_LISTEN_VOICE_ID), phase: 'playing' as const }
     const next = reduceListenTransport(playing, { type: 'voice', voiceId: 'eve' })

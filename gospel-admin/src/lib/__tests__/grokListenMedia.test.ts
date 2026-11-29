@@ -218,6 +218,34 @@ describe('grokListenMedia', () => {
     expect(onPause).toHaveBeenCalledTimes(1)
   })
 
+  it('releases the audio element and media session when Grok is silenced', () => {
+    const element = fakeAudio()
+    element.src = 'blob:grok'
+    const session = { metadata: { title: 'Listen' } as MediaMetadata | null, playbackState: 'playing' }
+    const media = createGrokListenMedia({
+      element: element as unknown as HTMLAudioElement,
+      win: {
+        document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
+        navigator: { mediaSession: session },
+      } as unknown as Window,
+      createObjectUrl: () => 'blob:grok',
+      revokeObjectUrl: jest.fn(),
+    })
+    media.play()
+    media.silence()
+    expect(element.src).toBe('')
+    expect(element.load).toHaveBeenCalled()
+    expect(element.paused).toBe(true)
+    expect(session.playbackState).toBe('none')
+    expect(session.metadata).toBeNull()
+    element.emit('pause')
+    expect(element.paused).toBe(true)
+    media.updateSession('playing', 'Listen', 'device')
+    expect(session.playbackState).toBe('none')
+    media.updateSession('playing', 'Listen', 'grok')
+    expect(session.playbackState).toBe('playing')
+  })
+
   it('does not end the clip when a src swap resets the playhead', () => {
     const { element, media } = setup()
     const ended = jest.fn()

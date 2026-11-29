@@ -1,4 +1,4 @@
-import type { ListenPhase } from '@/lib/listenTransport'
+import type { ListenEngineKind, ListenPhase } from '@/lib/listenTransport'
 
 export type GrokLockHandlers = {
   play: () => void
@@ -16,7 +16,7 @@ export type GrokListenMedia = {
   hasSrc: () => boolean
   invalidate: () => void
   setLockHandlers: (handlers: GrokLockHandlers | null) => void
-  updateSession: (phase: ListenPhase, title: string) => void
+  updateSession: (phase: ListenPhase, title: string, engine?: ListenEngineKind) => void
   onVisibility: (listener: (visible: boolean) => void) => () => void
   onEnded: (listener: (generation: number) => void) => () => void
 }
@@ -30,6 +30,17 @@ type MediaDeps = {
 
 function playbackState(phase: ListenPhase): MediaSessionPlaybackState {
   return phase === 'playing' || phase === 'loading' ? 'playing' : 'paused'
+}
+
+function releaseMediaSession(win: Window): void {
+  const session = win.navigator.mediaSession
+  if (!session) return
+  try {
+    session.metadata = null
+    session.playbackState = 'none'
+  } catch {
+    // Media Session is optional.
+  }
 }
 
 export function createGrokListenMedia(deps: MediaDeps = {}): GrokListenMedia {
@@ -123,11 +134,13 @@ export function createGrokListenMedia(deps: MediaDeps = {}): GrokListenMedia {
       loadGeneration += 1
       pause()
       element.removeAttribute('src')
+      element.src = ''
       element.load()
       if (objectUrl) {
         revokeObjectUrl(objectUrl)
         objectUrl = null
       }
+      releaseMediaSession(win)
     },
     loadWave(wav, timeSec, shouldPlay, generation) {
       loadGeneration = generation
@@ -211,7 +224,11 @@ export function createGrokListenMedia(deps: MediaDeps = {}): GrokListenMedia {
         // Some browsers reject a handler before metadata exists.
       }
     },
-    updateSession(phase, title) {
+    updateSession(phase, title, engine = 'grok') {
+      if (engine === 'device' || phase === 'idle') {
+        releaseMediaSession(win)
+        return
+      }
       const session = win.navigator.mediaSession
       if (!session) return
       try {

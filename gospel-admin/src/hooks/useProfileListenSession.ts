@@ -88,7 +88,7 @@ export function useProfileListenSession({
     transportRef.current = next
     cursorRef.current = next.cursor
     setPhase(next.phase)
-    mediaRef.current?.updateSession(next.phase, 'Listen')
+    mediaRef.current?.updateSession(next.phase, 'Listen', next.engine)
   }, [])
 
   const readAlong = useProfileReadAlongSession({ profileSlug })
@@ -219,7 +219,7 @@ export function useProfileListenSession({
       play: () => lockActionRef.current('play'),
       pause: () => lockActionRef.current('pause'),
     })
-    media.updateSession(transportRef.current.phase, 'Listen')
+    media.updateSession(transportRef.current.phase, 'Listen', transportRef.current.engine)
     return () => {
       runner.silence()
       runnerRef.current = null
