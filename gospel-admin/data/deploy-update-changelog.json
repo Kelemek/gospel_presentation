@@ -69,9 +69,5 @@
   "Bug fix: Listen no longer hides the page title and then jumps back to the top at the start of a reading.",
   "Bug fix: Listen plays again after you switch from a Grok voice to This device.",
   "Removing Grok voice from this device now asks you to confirm, and that option sits under the voice list.",
-  "Grok voices in Listen can underline the word or line being read, using the same underline setting as This device.",
-  "Bug fix: Listen no longer pauses and stutters after a few minutes on a long section.",
-  "Bug fix: Listen stays at the speed you chose when a Grok voice moves to the next passage or section.",
-  "Listen with This device now keeps the line being read centered under the header.",
-  "Bug fix: Listen with This device speaks a little slower at the faster speeds, closer to a Grok voice."
+  "Grok voices can underline the word or line being read. Listen no longer stutters on a long section and keeps your speed when a passage or section changes. This device keeps the line centered, and faster speeds are closer to a Grok voice."
 ]

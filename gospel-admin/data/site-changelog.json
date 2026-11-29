@@ -1611,27 +1611,7 @@
   },
   {
     "releasedAt": "2026-11-29",
-    "committedAt": "2026-11-29T18:16:58.827Z",
-    "message": "Grok voices in Listen can underline the word or line being read, using the same underline setting as This device."
-  },
-  {
-    "releasedAt": "2026-11-29",
-    "committedAt": "2026-11-29T19:26:07.676Z",
-    "message": "Bug fix: Listen no longer pauses and stutters after a few minutes on a long section."
-  },
-  {
-    "releasedAt": "2026-11-29",
-    "committedAt": "2026-11-29T19:52:29.002Z",
-    "message": "Bug fix: Listen stays at the speed you chose when a Grok voice moves to the next passage or section."
-  },
-  {
-    "releasedAt": "2026-11-29",
-    "committedAt": "2026-11-29T20:32:13.680Z",
-    "message": "Listen with This device now keeps the line being read centered under the header."
-  },
-  {
-    "releasedAt": "2026-11-29",
-    "committedAt": "2026-11-29T20:53:22.345Z",
-    "message": "Bug fix: Listen with This device speaks a little slower at the faster speeds, closer to a Grok voice."
+    "committedAt": "2026-11-29T21:52:56.768Z",
+    "message": "Grok voices can underline the word or line being read. Listen no longer stutters on a long section and keeps your speed when a passage or section changes. This device keeps the line centered, and faster speeds are closer to a Grok voice."
   }
 ]
