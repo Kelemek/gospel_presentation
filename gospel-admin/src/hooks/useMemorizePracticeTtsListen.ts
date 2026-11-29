@@ -13,7 +13,6 @@ import {
   toMemorizeWebSpeechUtteranceRate,
   type MemorizeListenSpeed,
 } from '@/lib/memorizeListenSpeedStorage'
-import { isMemorizeIosWebHost } from '@/lib/memorizationViewportPlatform'
 import type { MemorizedVerse } from '@/lib/verseMemorizationStorage'
 
 export type UseMemorizePracticeTtsListenOptions = {
@@ -64,7 +63,7 @@ export function useMemorizePracticeTtsListen({
       memorizeTtsSessionActiveRef.current = false
 
       const rate = listenPlaybackRateRef.current
-      const utteranceRate = toMemorizeWebSpeechUtteranceRate(rate, isMemorizeIosWebHost())
+      const utteranceRate = toMemorizeWebSpeechUtteranceRate(rate)
       prepareUtteranceStart(rate)
 
       getGospelListenSpeechEngine().speak(text, utteranceRate, {

@@ -11,7 +11,6 @@ import {
   toMemorizeWebSpeechUtteranceRate,
   type MemorizeListenSpeed,
 } from '@/lib/memorizeListenSpeedStorage'
-import { isMemorizeIosWebHost } from '@/lib/memorizationViewportPlatform'
 import { findNextReadAlongScope } from '@/lib/profileReadAlongNextAnchor'
 import {
   clearProfileReadAlongProgress,
@@ -266,7 +265,7 @@ export function useProfileListenChunkQueue({
       const birthGen = ttsCancelGenerationRef.current
 
       const rate = listenPlaybackRateRef.current
-      const utteranceRate = toMemorizeWebSpeechUtteranceRate(rate, isMemorizeIosWebHost())
+      const utteranceRate = toMemorizeWebSpeechUtteranceRate(rate)
       prepareUtteranceStart(rate)
 
       const handlers: GospelListenSpeechHandlers = {

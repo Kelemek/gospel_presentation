@@ -1628,5 +1628,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T20:32:13.680Z",
     "message": "Listen with This device now keeps the line being read centered under the header."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T20:53:22.345Z",
+    "message": "Bug fix: Listen with This device speaks a little slower at the faster speeds, closer to a Grok voice."
   }
 ]

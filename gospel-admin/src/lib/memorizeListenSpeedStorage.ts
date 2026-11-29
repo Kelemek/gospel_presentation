@@ -1,4 +1,6 @@
+import { Capacitor } from '@capacitor/core'
 import { gospelStorageSetSync } from '@/lib/gospelClientStorage'
+import { isMemorizeIosWebHost } from '@/lib/memorizationViewportPlatform'
 
 /** Pause between repeated plays (memorize listen + profile read-aloud). */
 export const MEMORIZE_LISTEN_REPEAT_GAP_MS = 650
@@ -71,18 +73,83 @@ export function applyMemorizeListenPlaybackRateToMediaElement(
 }
 
 /**
- * iOS WebKit’s `SpeechSynthesisUtterance.rate` is faster than the same value on
- * `HTMLMediaElement.playbackRate` (ESV audio). Map UI presets so non-ESV TTS is closer
- * to ESV at the same speed setting.
+ * Spoken rate for This device. Web Speech is faster than Grok's linear
+ * `playbackRate` at the same label, and each engine differs. Keys are the UI
+ * presets; values are the utterance rate. Non-presets interpolate between them.
  */
-export const MEMORIZE_IOS_WEB_SPEECH_RATE_SCALE = 0.82
+export const WEB_SPEECH_UTTERANCE_RATES = {
+  ios: { 0.75: 0.68, 1: 0.82, 1.25: 0.9, 1.5: 0.98, 1.75: 1.06, 2: 1.14 },
+  'mac-safari': { 0.75: 0.78, 1: 0.95, 1.25: 1.04, 1.5: 1.13, 1.75: 1.22, 2: 1.32 },
+  other: { 0.75: 0.78, 1: 1, 1.25: 1.12, 1.5: 1.25, 1.75: 1.38, 2: 1.5 },
+} as const
+
+export type WebSpeechRatePlatform = keyof typeof WEB_SPEECH_UTTERANCE_RATES
+
+const WEB_SPEECH_RATE_MIN = 0.4
+const WEB_SPEECH_RATE_MAX = 2
+
+function utteranceCurve(platform: WebSpeechRatePlatform): readonly number[] {
+  switch (platform) {
+    case 'ios':
+      return MEMORIZE_LISTEN_SPEEDS.map((preset) => WEB_SPEECH_UTTERANCE_RATES.ios[preset])
+    case 'mac-safari':
+      return MEMORIZE_LISTEN_SPEEDS.map((preset) => WEB_SPEECH_UTTERANCE_RATES['mac-safari'][preset])
+    case 'other':
+      return MEMORIZE_LISTEN_SPEEDS.map((preset) => WEB_SPEECH_UTTERANCE_RATES.other[preset])
+    default: {
+      const unknown: never = platform
+      return unknown
+    }
+  }
+}
+
+function interpolateUtteranceRate(preset: number, curve: readonly number[]): number {
+  const presets = MEMORIZE_LISTEN_SPEEDS
+  if (preset <= presets[0]) {
+    const span = presets[1] - presets[0]
+    const slope = (curve[1] - curve[0]) / span
+    return curve[0] + (preset - presets[0]) * slope
+  }
+  const last = presets.length - 1
+  if (preset >= presets[last]) {
+    const span = presets[last] - presets[last - 1]
+    const slope = (curve[last] - curve[last - 1]) / span
+    return curve[last] + (preset - presets[last]) * slope
+  }
+  for (let i = 0; i < last; i += 1) {
+    const start = presets[i]
+    const end = presets[i + 1]
+    if (preset <= end) {
+      const t = (preset - start) / (end - start)
+      return curve[i] + t * (curve[i + 1] - curve[i])
+    }
+  }
+  return curve[last]
+}
+
+/** iOS web/Capacitor, macOS Safari, or every other engine. Safe when `navigator` is missing. */
+export function detectWebSpeechRatePlatform(): WebSpeechRatePlatform {
+  try {
+    if (Capacitor.getPlatform() === 'ios') return 'ios'
+  } catch {
+    // Capacitor is unavailable outside the app shell.
+  }
+  if (typeof navigator === 'undefined') return 'other'
+  if (isMemorizeIosWebHost()) return 'ios'
+  const ua = navigator.userAgent || ''
+  const mac = /Macintosh|Mac OS X/i.test(ua)
+  const safari =
+    /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|Edge|OPR|Android/i.test(ua)
+  if (mac && safari) return 'mac-safari'
+  return 'other'
+}
 
 export function toMemorizeWebSpeechUtteranceRate(
-  preset: MemorizeListenSpeed,
-  isIosWeb: boolean
+  preset: number,
+  platform: WebSpeechRatePlatform = detectWebSpeechRatePlatform()
 ): number {
-  const raw = isIosWeb ? preset * MEMORIZE_IOS_WEB_SPEECH_RATE_SCALE : preset
-  // Web Speech: typical engine clamp; keep within a safe band after scaling
+  if (!Number.isFinite(preset)) return 1
+  const raw = interpolateUtteranceRate(preset, utteranceCurve(platform))
   if (!Number.isFinite(raw)) return 1
-  return Math.min(2, Math.max(0.4, raw))
+  return Math.min(WEB_SPEECH_RATE_MAX, Math.max(WEB_SPEECH_RATE_MIN, raw))
 }

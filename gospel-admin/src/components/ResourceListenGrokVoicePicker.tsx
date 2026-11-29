@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { getGospelListenSpeechEngine } from '@/lib/gospelListenSpeechEngine'
 import { groupGrokVoices, type GrokVoice } from '@/lib/grokTtsVoices'
-import { isMemorizeIosWebHost } from '@/lib/memorizationViewportPlatform'
 import { toMemorizeWebSpeechUtteranceRate } from '@/lib/memorizeListenSpeedStorage'
 import { grokVoiceRequestHeaders, noteGrokVoiceRejection } from '@/lib/grokVoiceTokenStorage'
 import { DEVICE_LISTEN_VOICE_ID } from '@/lib/resourceListenVoiceStorage'
@@ -236,7 +235,7 @@ export function ResourceListenGrokVoicePicker({
     devicePreviewRef.current = true
     setPlayingId(DEVICE_LISTEN_VOICE_ID)
     try {
-      engine.speak(GROK_VOICE_PREVIEW_TEXT, toMemorizeWebSpeechUtteranceRate(1, isMemorizeIosWebHost()), {
+      engine.speak(GROK_VOICE_PREVIEW_TEXT, toMemorizeWebSpeechUtteranceRate(1), {
         onend: () => {
           if (generation !== generationRef.current) return
           devicePreviewRef.current = false

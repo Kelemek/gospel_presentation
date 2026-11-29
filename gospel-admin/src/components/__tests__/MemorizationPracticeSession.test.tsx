@@ -209,7 +209,7 @@ describe('MemorizationPracticeSession', () => {
       expect(speak).toHaveBeenCalledTimes(2)
       const [utt2] = speak.mock.calls[1] ?? []
       const speech2 = utt2 as SpeechSynthesisUtterance
-      expect(speech2.rate).toBe(1.25)
+      expect(speech2.rate).toBe(1.12)
     } finally {
       if (speechSynthesisDesc) {
         Object.defineProperty(window, 'speechSynthesis', speechSynthesisDesc)
