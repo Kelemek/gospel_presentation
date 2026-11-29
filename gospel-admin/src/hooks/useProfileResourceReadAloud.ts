@@ -8,8 +8,6 @@ import {
   type MemorizeListenSpeed,
 } from '@/lib/memorizeListenSpeedStorage'
 import { useExclusiveListenPreemption } from '@/hooks/useExclusiveListenPreemption'
-import { getGospelListenSpeechEngine } from '@/lib/gospelListenSpeechEngine'
-import { getGrokResourceListenPlayer } from '@/lib/grokResourceListenPlayer'
 import { useProfileListenSession } from '@/hooks/useProfileListenSession'
 
 export interface UseProfileResourceReadAloudOptions {
@@ -55,7 +53,8 @@ export function useProfileResourceReadAloud({
     listenButtonLabel,
     listenAriaPressed,
     restartCurrentChunkAtNewSpeed,
-    clearGrokFallback,
+    prepareVoicePreview,
+    listenPhase,
     restartReadAloudFromBeginning,
     startReadAloudFromHere,
     readAlongUnderlineOn,
@@ -74,10 +73,9 @@ export function useProfileResourceReadAloud({
   useEffect(() => {
     return () => {
       teardownReadAlong()
-      getGospelListenSpeechEngine().cancel()
-      getGrokResourceListenPlayer().releaseAll()
+      stopFromExternalSource()
     }
-  }, [teardownReadAlong])
+  }, [stopFromExternalSource, teardownReadAlong])
 
   const readAloudDialogPrimaryLabel = listenButtonLabel
   const readAloudDialogPrimaryAriaLabel =
@@ -113,7 +111,8 @@ export function useProfileResourceReadAloud({
     readAloudDialogPrimaryAriaLabel,
     listenAriaPressed,
     restartCurrentChunkAtNewSpeed,
-    clearGrokFallback,
+    prepareVoicePreview,
+    listenPhase,
     restartReadAloudFromBeginning,
     startReadAloudFromHere,
     readAlongUnderlineOn,

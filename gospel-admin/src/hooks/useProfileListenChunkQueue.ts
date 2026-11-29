@@ -36,12 +36,6 @@ import {
 } from '@/lib/profileListenReadAlongUi'
 import { getReadAlongBoundaryUiLagMs } from '@/lib/readAlongBoundaryUiLag'
 import { addPresentationReadCompleteSlug } from '@/lib/presentationReadCompleteStorage'
-import {
-  GROK_LISTEN_FALLBACK_NOTE,
-  shouldFallbackGrokListenToDevice,
-} from '@/lib/grokListenFallback'
-import { getGrokResourceListenPlayer } from '@/lib/grokResourceListenPlayer'
-import { profileListenUsesGrok } from '@/lib/profileListenPlaybackPort'
 import type { useProfileReadAlongSession } from '@/hooks/useProfileReadAlongSession'
 
 type ProfileReadAlongChunkQueueBindings = Pick<
@@ -70,9 +64,8 @@ export type UseProfileListenChunkQueueOptions = {
   prepareUtteranceStart: (rate: MemorizeListenSpeed) => void
   markUtteranceStarted: () => void
   resetPlaybackState: () => void
-  resourceListenVoiceRef?: MutableRefObject<string>
-  grokFallbackRef?: MutableRefObject<boolean>
-  onGrokFallback?: (message: string) => void
+  /** Device speech finished the profile with nothing left to read. */
+  onDeviceIdle?: () => void
 }
 
 export function useProfileListenChunkQueue({
@@ -83,15 +76,8 @@ export function useProfileListenChunkQueue({
   prepareUtteranceStart,
   markUtteranceStarted,
   resetPlaybackState,
-  resourceListenVoiceRef,
-  grokFallbackRef,
-  onGrokFallback,
+  onDeviceIdle,
 }: UseProfileListenChunkQueueOptions) {
-  const deviceVoiceRef = useRef('device')
-  const voiceRef = resourceListenVoiceRef ?? deviceVoiceRef
-  const internalFallbackRef = useRef(false)
-  const fallbackRef = grokFallbackRef ?? internalFallbackRef
-  const grokFallbackNotedRef = useRef(false)
   const {
     profileSlugRef,
     readAlongScopeRef,
@@ -178,17 +164,14 @@ export function useProfileListenChunkQueue({
     ttsActiveRef.current = false
     ttsChunkIndexRef.current = 0
     resetPlaybackState()
-    getGrokResourceListenPlayer().releaseAll()
+    getGospelListenSpeechEngine().cancel()
   }, [resetPlaybackState])
 
   const speakChunkInternal = useCallback(
     (chunkIndex: number) => {
-      const useGrok = profileListenUsesGrok(voiceRef, fallbackRef)
-      if (typeof window === 'undefined') return
-      if (!useGrok && !isGospelListenSpeechAvailable()) return
+      if (typeof window === 'undefined' || !isGospelListenSpeechAvailable()) return
 
       const deviceEngine = getGospelListenSpeechEngine()
-      const grokPlayer = getGrokResourceListenPlayer()
       const chunks = ttsChunksRef.current
       if (chunkIndex >= chunks.length) {
         const slug = profileSlugRef.current
@@ -212,8 +195,7 @@ export function useProfileListenChunkQueue({
             ? (() => {
                 const { chunks: chunkMeta } = listenPlainAndChunksForScope(
                   next.scope,
-                  listenTextOptionsRef.current,
-                  useGrok ? 'grok' : 'device'
+                  listenTextOptionsRef.current
                 )
                 return {
                   anchorId: next.anchorId,
@@ -268,6 +250,7 @@ export function useProfileListenChunkQueue({
 
         ttsActiveRef.current = false
         ttsChunkIndexRef.current = 0
+        onDeviceIdle?.()
         return
       }
 
@@ -286,8 +269,6 @@ export function useProfileListenChunkQueue({
       const utteranceRate = toMemorizeWebSpeechUtteranceRate(rate, isMemorizeIosWebHost())
       prepareUtteranceStart(rate)
 
-      let fellBack = false
-      const speakingEngine = () => (fellBack || !useGrok ? deviceEngine : grokPlayer)
       const handlers: GospelListenSpeechHandlers = {
         onstart: () => {
           markUtteranceStarted()
@@ -322,7 +303,7 @@ export function useProfileListenChunkQueue({
         },
         onboundary: (ev) => {
           if (birthGen !== ttsCancelGenerationRef.current) return
-          if (speakingEngine().isPaused()) return
+          if (deviceEngine.isPaused()) return
           const scope = readAlongScopeRef.current
           const plainLen = readAlongPlainLenRef.current
           if (!scope || plainLen <= 0) return
@@ -333,7 +314,7 @@ export function useProfileListenChunkQueue({
           const applyBoundaryUi = () => {
             if (birthGen !== ttsCancelGenerationRef.current) return
             if (!ttsActiveRef.current) return
-            if (speakingEngine().isPaused()) return
+            if (deviceEngine.isPaused()) return
             if (ttsChunkIndexRef.current !== chunkIndex) return
 
             recordReadAlongProgress(
@@ -395,41 +376,12 @@ export function useProfileListenChunkQueue({
         },
         onerror: () => {
           if (birthGen !== ttsCancelGenerationRef.current) return
-          if (
-            !fellBack &&
-            useGrok &&
-            shouldFallbackGrokListenToDevice(
-              grokPlayer.consumeFailure(),
-              isGospelListenSpeechAvailable()
-            )
-          ) {
-            fellBack = true
-            fallbackRef.current = true
-            if (!grokFallbackNotedRef.current) {
-              grokFallbackNotedRef.current = true
-              onGrokFallback?.(GROK_LISTEN_FALLBACK_NOTE)
-            }
-            grokPlayer.releaseAll()
-            deviceEngine.speak(speakChunk, utteranceRate, handlers)
-            return
-          }
           ttsActiveRef.current = false
           ttsChunkIndexRef.current = 0
           rateAtStartRef.current = null
           clearChunkQueue()
-          grokPlayer.releaseAll()
+          onDeviceIdle?.()
         },
-      }
-
-      if (useGrok) {
-        grokPlayer.configure({
-          voiceId: voiceRef.current,
-          withTimestamps: readAlongUnderlineEnabledRef.current,
-        })
-        const nextSpeak = ttsChunksSpeakRef.current[chunkIndex + 1]
-        if (nextSpeak) grokPlayer.prefetch(nextSpeak)
-        grokPlayer.speak(speakChunk, rate, handlers)
-        return
       }
 
       deviceEngine.speak(speakChunk, utteranceRate, handlers)
@@ -454,10 +406,8 @@ export function useProfileListenChunkQueue({
       persistTimerRef,
       recordReadAlongProgress,
       scheduleReadAlongUi,
-      onGrokFallback,
+      onDeviceIdle,
       sections,
-      voiceRef,
-      fallbackRef,
     ]
   )
 
@@ -467,16 +417,10 @@ export function useProfileListenChunkQueue({
 
   const restartCurrentChunkAtNewSpeed = useCallback(() => {
     if (!ttsActiveRef.current) return
-    const grokPlayer = getGrokResourceListenPlayer()
     const deviceEngine = getGospelListenSpeechEngine()
-    const speaking = grokPlayer.isSpeaking() || deviceEngine.isSpeaking()
-    const paused =
-      (grokPlayer.isSpeaking() && grokPlayer.isPaused()) ||
-      (deviceEngine.isSpeaking() && deviceEngine.isPaused())
-    if (!speaking || paused) return
+    if (!deviceEngine.isSpeaking() || deviceEngine.isPaused()) return
     const i = ttsChunkIndexRef.current
     ttsCancelGenerationRef.current += 1
-    grokPlayer.cancel()
     deviceEngine.cancel()
     resetPlaybackState()
     queueMicrotask(() => speakChunkInternalRef.current(i))

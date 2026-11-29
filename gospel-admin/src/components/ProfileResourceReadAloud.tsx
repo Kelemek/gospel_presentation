@@ -89,8 +89,8 @@ export default function ProfileResourceReadAloud({ sections, profileSlug }: Prof
     toggleReadAlongUnderline,
     readAlongUnderlineStyle,
     setReadAlongUnderlineStyle,
-    restartCurrentChunkAtNewSpeed,
-    clearGrokFallback,
+    prepareVoicePreview,
+    listenPhase,
   } = useProfileResourceReadAloud({
     sections,
     profileSlug,
@@ -104,13 +104,11 @@ export default function ProfileResourceReadAloud({ sections, profileSlug }: Prof
     (nextVoiceId: string) => {
       const known = grokVoices.some((voice) => voice.voiceId === nextVoiceId)
       const stored = nextVoiceId === DEVICE_LISTEN_VOICE_ID || known ? nextVoiceId : DEVICE_LISTEN_VOICE_ID
-      clearGrokFallback()
       voiceRef.current = stored
       setChosenVoiceId(stored)
       writeResourceListenVoice(stored)
-      restartCurrentChunkAtNewSpeed()
     },
-    [clearGrokFallback, grokVoices, restartCurrentChunkAtNewSpeed]
+    [grokVoices]
   )
 
   const confirmRestartReadAloudFromBeginning = useCallback(async () => {
@@ -168,10 +166,14 @@ export default function ProfileResourceReadAloud({ sections, profileSlug }: Prof
         primaryAriaPressed={listenAriaPressed}
         listenPlaybackRate={listenPlaybackRate}
         onSelectSpeed={onSelectSpeed}
-        readAlongUnderlineOn={readAlongUnderlineOn}
-        onToggleReadAlongUnderline={toggleReadAlongUnderline}
-        readAlongUnderlineStyle={readAlongUnderlineStyle}
-        onReadAlongUnderlineStyle={setReadAlongUnderlineStyle}
+        readAlongUnderlineOn={voiceId === DEVICE_LISTEN_VOICE_ID ? readAlongUnderlineOn : undefined}
+        onToggleReadAlongUnderline={
+          voiceId === DEVICE_LISTEN_VOICE_ID ? toggleReadAlongUnderline : undefined
+        }
+        readAlongUnderlineStyle={voiceId === DEVICE_LISTEN_VOICE_ID ? readAlongUnderlineStyle : undefined}
+        onReadAlongUnderlineStyle={
+          voiceId === DEVICE_LISTEN_VOICE_ID ? setReadAlongUnderlineStyle : undefined
+        }
         onStartFromHere={startReadAloudFromHere}
         onStartFromBeginning={confirmRestartReadAloudFromBeginning}
         grokVoiceAccess={<GrokVoiceCodeAccess onChanged={onGrokVoiceChanged} />}
@@ -181,6 +183,8 @@ export default function ProfileResourceReadAloud({ sections, profileSlug }: Prof
                 voices: grokVoices,
                 value: voiceId,
                 onChange: onSelectResourceListenVoice,
+                onBeforePreview: prepareVoicePreview,
+                listenActive: listenPhase === 'playing' || listenPhase === 'loading',
               }
             : undefined
         }

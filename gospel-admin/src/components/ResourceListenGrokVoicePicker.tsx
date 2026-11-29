@@ -30,6 +30,10 @@ export interface ResourceListenGrokVoicePickerProps {
   voices: GrokVoice[]
   value: string
   onChange: (voiceId: string) => void
+  /** Runs synchronously before a preview fetches or speaks, so Listen can pause first. */
+  onBeforePreview?: () => void
+  /** When Listen is loading or playing, drop any in-flight preview. */
+  listenActive?: boolean
 }
 
 const DEVICE_PREVIEW_UNAVAILABLE = 'This device cannot play a preview right now.'
@@ -57,6 +61,8 @@ export function ResourceListenGrokVoicePicker({
   voices,
   value,
   onChange,
+  onBeforePreview,
+  listenActive = false,
 }: ResourceListenGrokVoicePickerProps) {
   const listId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -133,6 +139,17 @@ export function ResourceListenGrokVoicePicker({
     }
   }, [open, stopPreview])
 
+  if (listenActive && playingId !== null) {
+    setPlayingId(null)
+  }
+
+  useEffect(() => {
+    if (!listenActive) return
+    generationRef.current += 1
+    releaseAudio()
+    stopDevicePreview()
+  }, [listenActive, releaseAudio, stopDevicePreview])
+
   const choose = (voiceId: string) => {
     onChange(voiceId)
     setOpen(false)
@@ -144,6 +161,7 @@ export function ResourceListenGrokVoicePicker({
       stopPreview()
       return
     }
+    onBeforePreview?.()
     const generation = generationRef.current + 1
     generationRef.current = generation
     releaseAudio()
@@ -203,6 +221,7 @@ export function ResourceListenGrokVoicePicker({
       stopPreview()
       return
     }
+    onBeforePreview?.()
     const generation = generationRef.current + 1
     generationRef.current = generation
     releaseAudio()

@@ -28,6 +28,17 @@ function json(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE })
 }
 
+function readWavOutputFormat(value: unknown): { codec: 'wav'; sample_rate: number } | null {
+  if (value == null) return null
+  if (typeof value !== 'object') return null
+  const record = value as { codec?: unknown; sampleRate?: unknown }
+  if (record.codec !== 'wav') return null
+  if (typeof record.sampleRate !== 'number' || !Number.isFinite(record.sampleRate)) return null
+  const sampleRate = Math.round(record.sampleRate)
+  if (sampleRate < 8000 || sampleRate > 48000) return null
+  return { codec: 'wav', sample_rate: sampleRate }
+}
+
 function accessDenied(access: Extract<Awaited<ReturnType<typeof assertGrokVoiceAccess>>, { ok: false }>): NextResponse {
   if (access.status === 401) return json({ error: access.error, code: access.code }, 401)
   return json({ error: access.error }, access.status)
@@ -99,6 +110,7 @@ export async function POST(request: NextRequest) {
       text?: unknown
       voiceId?: unknown
       withTimestamps?: unknown
+      outputFormat?: unknown
     }
     if (typeof body.text !== 'string' || body.text.trim().length === 0 || body.text.length > MAX_TEXT_CHARS) {
       return json({ error: 'text must be a string of 1 to 4000 characters' }, 400)
@@ -108,6 +120,10 @@ export async function POST(request: NextRequest) {
     }
     if (typeof body.withTimestamps !== 'boolean') {
       return json({ error: 'withTimestamps must be a boolean' }, 400)
+    }
+    const outputFormat = readWavOutputFormat(body.outputFormat)
+    if (body.outputFormat !== undefined && !outputFormat) {
+      return json({ error: 'outputFormat must be wav with a sample rate' }, 400)
     }
 
     const limited = await enforceSpeechLimit(access.deviceId, getClientIp(request))
@@ -124,6 +140,7 @@ export async function POST(request: NextRequest) {
         voice_id: body.voiceId.toLowerCase(),
         language: 'en',
         with_timestamps: body.withTimestamps,
+        ...(outputFormat ? { output_format: outputFormat } : {}),
       }),
     })
 
@@ -160,7 +177,9 @@ export async function POST(request: NextRequest) {
         contentType:
           typeof payload.content_type === 'string' && payload.content_type
             ? payload.content_type
-            : 'audio/mpeg',
+            : outputFormat
+              ? 'audio/wav'
+              : 'audio/mpeg',
         ...(audioTimestamps ? { audioTimestamps } : {}),
       })
     }
@@ -176,7 +195,7 @@ export async function POST(request: NextRequest) {
     )
     return json({
       audio: bytes.toString('base64'),
-      contentType: contentType || 'audio/mpeg',
+      contentType: contentType || (outputFormat ? 'audio/wav' : 'audio/mpeg'),
     })
   } catch (error) {
     logger.error('Read-aloud TTS error:', error)

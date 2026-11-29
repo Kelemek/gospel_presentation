@@ -1578,5 +1578,10 @@
     "releasedAt": "2026-11-28",
     "committedAt": "2026-11-28T23:37:25.196Z",
     "message": "Bug fix: Resource Listen again underlines the line being read and uses the earlier playback. Removing a Grok voice no longer asks you to confirm."
+  },
+  {
+    "releasedAt": "2026-11-29",
+    "committedAt": "2026-11-29T02:59:53.772Z",
+    "message": "Grok voices now read a passage straight through, and Listen keeps playing when the phone screen locks. Play and Pause stay in step with the sound. A Grok voice no longer underlines the words."
   }
 ]

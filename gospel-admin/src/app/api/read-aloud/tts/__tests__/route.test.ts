@@ -147,6 +147,35 @@ describe('POST /api/read-aloud/tts', () => {
     )
   })
 
+  it('forwards a wav output format when Listen asks for one', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ audio: 'AQID' }),
+    }) as typeof fetch
+
+    const response = await post({
+      text: 'Hi',
+      voiceId: 'eve',
+      withTimestamps: true,
+      outputFormat: { codec: 'wav', sampleRate: 24000 },
+    })
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({ contentType: 'audio/wav' })
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://api.x.ai/v1/tts',
+      expect.objectContaining({
+        body: JSON.stringify({
+          text: 'Hi',
+          voice_id: 'eve',
+          language: 'en',
+          with_timestamps: true,
+          output_format: { codec: 'wav', sample_rate: 24000 },
+        }),
+      })
+    )
+  })
+
   it('wraps raw audio bytes as JSON', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,

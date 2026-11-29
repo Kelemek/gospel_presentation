@@ -39,6 +39,8 @@ interface MemorizeListenControlsDialogPropsBase {
     voices: GrokVoice[]
     value: string
     onChange: (voiceId: string) => void
+    onBeforePreview?: () => void
+    listenActive?: boolean
   }
   /**
    * `modal` — centered card + dimmed backdrop (memorize practice).
@@ -357,6 +359,8 @@ export function MemorizeListenControlsDialog(props: MemorizeListenControlsDialog
               voices={grokVoicePicker.voices}
               value={grokVoicePicker.value}
               onChange={grokVoicePicker.onChange}
+              onBeforePreview={grokVoicePicker.onBeforePreview}
+              listenActive={grokVoicePicker.listenActive}
             />
           ) : null}
         </div>
