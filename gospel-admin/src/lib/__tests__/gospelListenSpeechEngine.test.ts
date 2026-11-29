@@ -112,6 +112,56 @@ describe('gospelListenSpeechEngine', () => {
     unsubscribe()
   })
 
+  it('ignores a sticky speechSynthesis.paused flag until this engine pauses', () => {
+    const resume = jest.fn()
+    const speak = jest.fn()
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        speak,
+        cancel: jest.fn(),
+        pause: jest.fn(),
+        resume,
+        speaking: false,
+        paused: true,
+      },
+    })
+    const engine = getGospelListenSpeechEngine()
+    expect(engine.isPaused()).toBe(false)
+    engine.speak('Hello', 1, {})
+    expect(resume).toHaveBeenCalledTimes(1)
+    expect(speak).toHaveBeenCalledTimes(1)
+    expect(engine.isPaused()).toBe(false)
+  })
+
+  it('speaks on the next turn when cancel leaves WebKit paused', () => {
+    jest.useFakeTimers()
+    const speak = jest.fn()
+    const resume = jest.fn()
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        speak,
+        cancel: jest.fn(),
+        pause: jest.fn(),
+        resume,
+        speaking: false,
+        paused: true,
+      },
+    })
+    const engine = getGospelListenSpeechEngine()
+    engine.cancel()
+    expect(engine.isPaused()).toBe(false)
+    engine.speak('Hello', 1, {})
+    expect(speak).not.toHaveBeenCalled()
+    jest.runOnlyPendingTimers()
+    expect(resume).toHaveBeenCalledTimes(1)
+    expect(speak).toHaveBeenCalledTimes(1)
+    const utterance = speak.mock.calls[0][0] as SpeechSynthesisUtterance
+    expect(utterance.text).toBe('Hello')
+    jest.useRealTimers()
+  })
+
   it('forwards Web Speech boundary charIndex', () => {
     const speak = jest.fn()
     Object.defineProperty(window, 'speechSynthesis', {

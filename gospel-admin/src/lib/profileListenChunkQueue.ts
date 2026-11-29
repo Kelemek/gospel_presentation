@@ -4,10 +4,6 @@ import {
   visibleListenRawText,
 } from '@/lib/profileResourceListenText'
 import {
-  splitListenRawIntoGrokChunksWithOffsets,
-  type ProfileListenChunkMode,
-} from '@/lib/grokListenChunks'
-import {
   splitListenRawIntoTtsChunksWithOffsets,
   type TtsTextChunk,
 } from '@/lib/splitTextForTtsChunks'
@@ -20,15 +16,11 @@ export const READ_ALONG_AFTER_SEGMENT_GAP_MS = 95
 
 export function listenPlainAndChunksForScope(
   scope: HTMLElement,
-  listenTextOptions: ProfileListenTextOptions,
-  mode: ProfileListenChunkMode = 'device'
+  listenTextOptions: ProfileListenTextOptions
 ) {
   const raw = visibleListenRawText(scope, listenTextOptions)
   const text = listenCollapsedPlainFromRaw(raw)
-  const chunks =
-    mode === 'grok'
-      ? splitListenRawIntoGrokChunksWithOffsets(raw)
-      : splitListenRawIntoTtsChunksWithOffsets(raw)
+  const chunks = splitListenRawIntoTtsChunksWithOffsets(raw)
   return { text, chunks }
 }
 

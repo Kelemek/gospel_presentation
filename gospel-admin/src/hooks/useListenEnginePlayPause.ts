@@ -8,9 +8,23 @@ import {
   getGospelListenSpeechEngineSnapshot,
   isGospelListenSpeechAvailable,
   subscribeGospelListenSpeechEngine,
+  type GospelListenSpeechEngine,
 } from '@/lib/gospelListenSpeechEngine'
 import type { MemorizeListenSpeed } from '@/lib/memorizeListenSpeedStorage'
-import type { ListenEnginePort } from '@/lib/profileListenPlaybackPort'
+
+type ListenEnginePlaybackSnapshot = {
+  revision: number
+  speaking: boolean
+  paused: boolean
+}
+
+type ListenEnginePort = {
+  isAvailable: () => boolean
+  getEngine: () => GospelListenSpeechEngine
+  subscribe: (onChange: () => void) => () => void
+  getSnapshot: () => ListenEnginePlaybackSnapshot
+  getServerSnapshot: () => ListenEnginePlaybackSnapshot
+}
 
 export type UseListenEnginePlayPauseOptions = {
   listenPlaybackRateRef: MutableRefObject<MemorizeListenSpeed>

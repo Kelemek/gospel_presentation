@@ -9,6 +9,7 @@ import {
   PROFILE_SITE_HEADER_ATTR,
   scrollToProfileMenuReadingTop,
   scrollToTocAnchor,
+  stableProfileListenWindowScrollTop,
   scrollToTocAnchorWhenReady,
   SAFE_AREA_BAR_OFFSET_VAR,
   STICKY_HEADER_GAP_FILL_ATTR,
@@ -392,6 +393,36 @@ describe('getSafeAreaInsetsPx', () => {
     } finally {
       window.getComputedStyle = original
     }
+  })
+})
+
+describe('stableProfileListenWindowScrollTop', () => {
+  const headerHeight = 100
+
+  it('stays at the top when the line does not need to move', () => {
+    expect(stableProfileListenWindowScrollTop(0, headerHeight, 0)).toBe(0)
+    expect(stableProfileListenWindowScrollTop(-40, headerHeight, 0)).toBe(0)
+  })
+
+  it('does not stop in the band that hides the title and snaps back to 0', () => {
+    expect(stableProfileListenWindowScrollTop(24, headerHeight, 0)).toBe(200)
+    expect(stableProfileListenWindowScrollTop(100, headerHeight, 0)).toBe(200)
+    expect(stableProfileListenWindowScrollTop(199, headerHeight, 0)).toBe(200)
+  })
+
+  it('keeps a deep target once the title and its layout shift are cleared', () => {
+    expect(stableProfileListenWindowScrollTop(280, headerHeight, 0)).toBe(280)
+    expect(stableProfileListenWindowScrollTop(360, headerHeight, 280)).toBe(360)
+  })
+
+  it('does not return to 0 after the title is already hidden', () => {
+    expect(stableProfileListenWindowScrollTop(0, headerHeight, 240)).toBe(200)
+    expect(stableProfileListenWindowScrollTop(30, headerHeight, 50)).toBe(200)
+  })
+
+  it('leaves the target unchanged when there is no site title', () => {
+    expect(stableProfileListenWindowScrollTop(40, 0, 0)).toBe(40)
+    expect(stableProfileListenWindowScrollTop(-8, 0, 0)).toBe(0)
   })
 })
 

@@ -295,6 +295,33 @@ export function getProfileSiteHeaderHeight(): number {
 }
 
 /**
+ * Window `scrollY` for Listen follow.
+ *
+ * The site title sits in normal flow above the sticky menu. It is fully hidden
+ * once `scrollY` reaches its height (the hide threshold). Hiding it shifts the
+ * sticky menu up by that same height. A follow scroll that stops in
+ * `(0, threshold + shift)` hides the title, then the next measurement clamps
+ * to `scrollY = 0` and the title comes back.
+ *
+ * Stable positions are `0` (still at the top, title fully visible) and at least
+ * `threshold + shift` (title stays hidden after that shift).
+ */
+export function stableProfileListenWindowScrollTop(
+  proposedTop: number,
+  siteHeaderHeight: number,
+  currentTop = 0
+): number {
+  const headerHeight = Number.isFinite(siteHeaderHeight) ? Math.max(0, siteHeaderHeight) : 0
+  const proposed = Number.isFinite(proposedTop) ? proposedTop : 0
+  const current = Number.isFinite(currentTop) ? currentTop : 0
+  if (headerHeight <= 0) return Math.max(0, proposed)
+
+  const minimumHidden = headerHeight * 2
+  if (current <= 0 && proposed <= 0) return 0
+  return Math.max(minimumHidden, proposed)
+}
+
+/**
  * Scroll so the site title is fully off-screen and the sticky profile menu sits at the top
  * (reading resume / bookmark at subsection start).
  */

@@ -1,0 +1,180 @@
+export type WavPcm = {
+  samples: Int16Array
+  sampleRate: number
+}
+
+export type WavPackSlice = {
+  samples: Int16Array
+  sampleRate: number
+  /** Seconds from the start of the joined waveform. */
+  startSec: number
+  durationSec: number
+  graphChars: string[]
+  /** Spoken-character times, already shifted by `startSec`. */
+  graphTimes: number[][]
+  /** Maps each spoken character to an index in the pack's display text. */
+  speakCharToDisplayCharIndex: number[]
+  plainStart: number
+}
+
+export type WavTimeline = {
+  wav: Uint8Array
+  sampleRate: number
+  durationSec: number
+  slices: WavPackSlice[]
+}
+
+function writeAscii(view: DataView, offset: number, text: string): void {
+  for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i))
+}
+
+export function encodeWavPcm16(samples: Int16Array, sampleRate: number): Uint8Array {
+  const dataBytes = samples.length * 2
+  const buffer = new ArrayBuffer(44 + dataBytes)
+  const view = new DataView(buffer)
+  writeAscii(view, 0, 'RIFF')
+  view.setUint32(4, 36 + dataBytes, true)
+  writeAscii(view, 8, 'WAVE')
+  writeAscii(view, 12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  writeAscii(view, 36, 'data')
+  view.setUint32(40, dataBytes, true)
+  let offset = 44
+  for (let i = 0; i < samples.length; i++) {
+    view.setInt16(offset, samples[i]!, true)
+    offset += 2
+  }
+  return new Uint8Array(buffer)
+}
+
+export function decodeWavPcm16(bytes: Uint8Array): WavPcm | null {
+  if (bytes.length < 44) return null
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  if (String.fromCharCode(bytes[0]!, bytes[1]!, bytes[2]!, bytes[3]!) !== 'RIFF') return null
+  if (String.fromCharCode(bytes[8]!, bytes[9]!, bytes[10]!, bytes[11]!) !== 'WAVE') return null
+  let offset = 12
+  let sampleRate = 0
+  let channels = 0
+  let bits = 0
+  let dataOffset = -1
+  let dataBytes = 0
+  while (offset + 8 <= bytes.length) {
+    const id = String.fromCharCode(bytes[offset]!, bytes[offset + 1]!, bytes[offset + 2]!, bytes[offset + 3]!)
+    const size = view.getUint32(offset + 4, true)
+    const start = offset + 8
+    if (id === 'fmt ') {
+      if (start + 16 > bytes.length) return null
+      const format = view.getUint16(start, true)
+      channels = view.getUint16(start + 2, true)
+      sampleRate = view.getUint32(start + 4, true)
+      bits = view.getUint16(start + 14, true)
+      if (format !== 1 || bits !== 16 || (channels !== 1 && channels !== 2) || sampleRate <= 0) return null
+    } else if (id === 'data') {
+      dataOffset = start
+      dataBytes = size
+      break
+    }
+    offset = start + size + (size % 2)
+  }
+  if (dataOffset < 0 || channels === 0) return null
+  const available = Math.min(dataBytes, bytes.length - dataOffset)
+  const frameCount = Math.floor(available / (2 * channels))
+  const samples = new Int16Array(frameCount)
+  let pos = dataOffset
+  for (let i = 0; i < frameCount; i++) {
+    const left = view.getInt16(pos, true)
+    if (channels === 1) {
+      samples[i] = left
+      pos += 2
+    } else {
+      const right = view.getInt16(pos + 2, true)
+      samples[i] = (left + right) >> 1
+      pos += 4
+    }
+  }
+  return { samples, sampleRate }
+}
+
+export function concatPcm16(parts: Int16Array[]): Int16Array {
+  const total = parts.reduce((sum, part) => sum + part.length, 0)
+  const out = new Int16Array(total)
+  let offset = 0
+  for (const part of parts) {
+    out.set(part, offset)
+    offset += part.length
+  }
+  return out
+}
+
+export type IncomingWavPack = {
+  wav: Uint8Array
+  graphChars: string[]
+  graphTimes: number[][]
+  speakCharToDisplayCharIndex: number[]
+  plainStart: number
+}
+
+export function timelineFromPacks(packs: IncomingWavPack[]): WavTimeline | null {
+  if (packs.length === 0) return null
+  const decoded = packs.map((pack) => decodeWavPcm16(pack.wav))
+  if (decoded.some((item) => item == null)) return null
+  const pcm = decoded as WavPcm[]
+  const sampleRate = pcm[0]!.sampleRate
+  if (pcm.some((item) => item.sampleRate !== sampleRate)) return null
+  const slices: WavPackSlice[] = []
+  let sampleCursor = 0
+  for (let i = 0; i < packs.length; i++) {
+    const samples = pcm[i]!.samples
+    const startSec = sampleCursor / sampleRate
+    const durationSec = samples.length / sampleRate
+    const source = packs[i]!
+    slices.push({
+      samples,
+      sampleRate,
+      startSec,
+      durationSec,
+      graphChars: source.graphChars,
+      graphTimes: source.graphTimes.map((pair) => [pair[0]! + startSec, pair[1]! + startSec]),
+      speakCharToDisplayCharIndex: source.speakCharToDisplayCharIndex,
+      plainStart: source.plainStart,
+    })
+    sampleCursor += samples.length
+  }
+  const joined = concatPcm16(slices.map((slice) => slice.samples))
+  return {
+    wav: encodeWavPcm16(joined, sampleRate),
+    sampleRate,
+    durationSec: joined.length / sampleRate,
+    slices,
+  }
+}
+
+export function plainOffsetAtPlaybackTime(timeline: WavTimeline, timeSec: number): {
+  plainOffset: number
+  passagePlainStart: number
+} | null {
+  if (timeline.slices.length === 0) return null
+  const time = Math.max(0, timeSec)
+  let slice = timeline.slices.find((item) => time < item.startSec + item.durationSec)
+  if (!slice) slice = timeline.slices[timeline.slices.length - 1]!
+  let spokenIndex = 0
+  for (let i = 0; i < slice.graphTimes.length; i++) {
+    const end = slice.graphTimes[i]![1]!
+    if (time < end) {
+      spokenIndex = i
+      break
+    }
+    spokenIndex = i
+  }
+  const displayIndex = slice.speakCharToDisplayCharIndex[spokenIndex] ?? 0
+  return {
+    plainOffset: slice.plainStart + displayIndex,
+    passagePlainStart: slice.plainStart,
+  }
+}

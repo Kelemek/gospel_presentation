@@ -11,8 +11,10 @@ import {
   scriptureListenPlaybackFractionForScroll,
   computeScriptureListenTargetScrollTop,
   scrollReadAlongPlainInScrollContainerIfNeeded,
+  scrollReadAlongPlainOffsetIntoViewIfNeeded,
   walkerOffsetForReadAlongPlainOffset,
 } from '@/lib/scrollReadAlongPlain'
+import { PROFILE_SITE_HEADER_ATTR } from '@/lib/scrollToTocAnchor'
 
 describe('computeScrollDeltaToAlignCaretTopToViewportY', () => {
   it('returns 0 inside deadband', () => {
@@ -155,6 +157,72 @@ describe('scrollReadAlongPlainInScrollContainerIfNeeded', () => {
       { topMarginPx: 112, targetCaretFractionFromTop: 0.35, targetDeadbandPx: 8 }
     )
     expect(container.scrollBy).toHaveBeenCalledWith({ top: 90, behavior: 'auto' })
+  })
+})
+
+describe('scrollReadAlongPlainOffsetIntoViewIfNeeded near the site title', () => {
+  it('jumps past a partly hidden title instead of a short scroll back to the top', () => {
+    document.body.innerHTML = '<div id="scope"><p>Part I. Life; On Religion;</p></div>'
+    const scope = document.getElementById('scope') as HTMLElement
+    const plain = 'Part I. Life; On Religion;'
+    const siteHeader = document.createElement('header')
+    siteHeader.setAttribute(PROFILE_SITE_HEADER_ATTR, '')
+    Object.defineProperty(siteHeader, 'offsetHeight', { value: 100, configurable: true })
+    const sticky = document.createElement('div')
+    sticky.setAttribute('data-profile-sticky-header', '')
+    sticky.getBoundingClientRect = () =>
+      ({
+        top: 100,
+        bottom: 160,
+        left: 0,
+        right: 10,
+        width: 10,
+        height: 60,
+        x: 0,
+        y: 100,
+        toJSON() {
+          return {}
+        },
+      }) as DOMRect
+    document.body.append(siteHeader, sticky)
+
+    const caret = {
+      top: 740,
+      bottom: 760,
+      left: 8,
+      right: 16,
+      width: 8,
+      height: 20,
+      x: 8,
+      y: 740,
+      toJSON() {
+        return {}
+      },
+    } as DOMRect
+    const previousBounding = Range.prototype.getBoundingClientRect
+    Range.prototype.getBoundingClientRect = function getBoundingClientRect() {
+      return caret
+    }
+    const previousScrollTo = window.scrollTo
+    const scrollTo = jest.fn()
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 })
+    Object.defineProperty(window, 'scrollX', { configurable: true, value: 0 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+
+    try {
+      scrollReadAlongPlainOffsetIntoViewIfNeeded(scope, plain.length, 0, 'smooth')
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ behavior: 'instant', top: 200 })
+      )
+    } finally {
+      Range.prototype.getBoundingClientRect = previousBounding
+      window.scrollTo = previousScrollTo
+      siteHeader.remove()
+      sticky.remove()
+      scope.remove()
+    }
   })
 })
 

@@ -68,7 +68,7 @@ function ProfilePageBody({
       {!siteHeaderHidden ? (
         <header
           data-profile-site-header
-          className="bg-linear-to-br from-slate-700 to-slate-800 text-white text-center py-5 shadow-lg"
+          className="bg-linear-to-br from-slate-700 to-slate-800 text-white text-center py-5 shadow-lg [overflow-anchor:none]"
         >
           <div className="container mx-auto px-5">
             <h1 className="text-4xl md:text-5xl font-bold mb-1">

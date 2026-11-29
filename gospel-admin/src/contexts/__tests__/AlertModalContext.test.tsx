@@ -150,6 +150,32 @@ describe('AlertModalContext', () => {
     await waitFor(() => expect(resolved).toBe(true))
   })
 
+  it('focuses Cancel and Escape leaves the confirm unanswered', async () => {
+    const user = userEvent.setup({ delay: null })
+    let resolved: boolean | null = null
+    function Consumer() {
+      const { showConfirm } = useAlertModal()
+      return (
+        <button type="button" onClick={() => showConfirm('Remove it?').then((v) => { resolved = v })}>
+          Ask
+        </button>
+      )
+    }
+    render(
+      <AlertModalProvider>
+        <Consumer />
+      </AlertModalProvider>
+    )
+    const ask = screen.getByRole('button', { name: 'Ask' })
+    await user.click(ask)
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(resolved).toBe(false)
+    expect(ask).toHaveFocus()
+  })
+
   it('showConfirm Cancel resolves false', async () => {
     const user = userEvent.setup({ delay: null })
     let resolved: boolean | null = null

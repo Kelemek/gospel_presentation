@@ -66,6 +66,8 @@ export function AlertModalProvider({ children }: { children: React.ReactNode }) 
   })
   const [theme, setTheme] = useState<Theme>('light')
   const resolveRef = useRef<(value: boolean) => void | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
 
   useLayoutEffect(() => {
     queueMicrotask(() => setTheme(getModalTheme(pathname)))
@@ -102,6 +104,26 @@ export function AlertModalProvider({ children }: { children: React.ReactNode }) 
     setState(prev => ({ ...prev, isOpen: false }))
   }, [state.variant])
 
+  useLayoutEffect(() => {
+    if (!state.isOpen) return
+    const active = document.activeElement
+    returnFocusRef.current = active instanceof HTMLElement ? active : null
+    const root = dialogRef.current
+    const cancel = root?.querySelector<HTMLElement>('[data-alert-action="cancel"]')
+    const primary = root?.querySelector<HTMLElement>('[data-alert-action="primary"]')
+    ;(cancel ?? primary)?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      handleClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      returnFocusRef.current?.focus()
+    }
+  }, [handleClose, state.isOpen])
+
   const handleConfirm = useCallback(() => {
     if (state.variant === 'confirm' && resolveRef.current) {
       resolveRef.current(true)
@@ -115,6 +137,7 @@ export function AlertModalProvider({ children }: { children: React.ReactNode }) 
       {children}
       {state.isOpen && (
         <div
+          ref={dialogRef}
           className={`gospel-modal-safe-overlay fixed inset-0 z-130 flex items-center justify-center bg-black/50 ${themeUsesDarkClass(theme) ? 'dark' : ''}`}
           data-theme={themeDocumentDataTheme(theme) ?? undefined}
           role="dialog"
@@ -138,6 +161,7 @@ export function AlertModalProvider({ children }: { children: React.ReactNode }) 
               {state.variant === 'confirm' && (
                 <button
                   type="button"
+                  data-alert-action="cancel"
                   onClick={handleClose}
                   className="cursor-pointer px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium transition-colors"
                 >
@@ -146,6 +170,7 @@ export function AlertModalProvider({ children }: { children: React.ReactNode }) 
               )}
               <button
                 type="button"
+                data-alert-action="primary"
                 data-tour={
                   state.variant === 'alert'
                     ? 'alert-modal-ok'

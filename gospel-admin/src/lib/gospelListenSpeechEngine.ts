@@ -294,6 +294,19 @@ class NativeAndroidListenSpeechDriver {
   }
 }
 
+/**
+ * WebKit leaves speechSynthesis.paused true after other audio, and it drops
+ * speak() in the same turn as cancel() while that flag is set. Track our own
+ * pause, and when both happen together speak on the next turn after resume().
+ */
+let webSpeechHeldPause = false
+let webSpeechCanceledThisTurn = false
+
+function resetWebListenSpeechForTests(): void {
+  webSpeechHeldPause = false
+  webSpeechCanceledThisTurn = false
+}
+
 const webListenSpeechDriver = {
   speak(text: string, rate: number, handlers: GospelListenSpeechHandlers): void {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
@@ -312,19 +325,45 @@ const webListenSpeechDriver = {
         charLength: typeof ev.charLength === 'number' ? ev.charLength : undefined,
       })
     }
-    window.speechSynthesis.speak(u)
+    const synth = window.speechSynthesis
+    const deferForWebKit = webSpeechCanceledThisTurn && Boolean(synth.paused)
+    webSpeechHeldPause = false
+    webSpeechCanceledThisTurn = false
+    const run = () => {
+      const live = window.speechSynthesis
+      if (!live) {
+        handlers.onerror?.()
+        return
+      }
+      if (live.paused && typeof live.resume === 'function') live.resume()
+      live.speak(u)
+    }
+    if (!deferForWebKit) {
+      run()
+      return
+    }
+    window.setTimeout(run, 0)
   },
   cancel(): void {
+    webSpeechHeldPause = false
+    webSpeechCanceledThisTurn = true
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel()
     }
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(() => {
+        webSpeechCanceledThisTurn = false
+      })
+    }
   },
   pause(): void {
+    webSpeechHeldPause = true
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.pause()
     }
   },
   resume(): void {
+    webSpeechHeldPause = false
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.resume()
     }
@@ -333,7 +372,7 @@ const webListenSpeechDriver = {
     return typeof window !== 'undefined' && !!window.speechSynthesis?.speaking
   },
   isPaused(): boolean {
-    return typeof window !== 'undefined' && !!window.speechSynthesis?.paused
+    return webSpeechHeldPause
   },
 }
 
@@ -550,6 +589,7 @@ export function getGospelListenSpeechEngine(): GospelListenSpeechEngine {
 export function resetGospelListenSpeechEngineForTests(): void {
   backendResolver.resetForTests()
   nativeAndroidDriver.resetForTests()
+  resetWebListenSpeechForTests()
   engineRevision = 0
   cachedEngineSnapshot = { revision: 0, speaking: false, paused: false }
 }

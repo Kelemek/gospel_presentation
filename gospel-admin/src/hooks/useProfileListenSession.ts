@@ -1,24 +1,30 @@
 'use client'
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { GospelSection } from '@/lib/types'
 import { claimExclusiveListenOwner } from '@/lib/gospelExclusiveListen'
+import { getGospelListenSpeechEngine, isGospelListenSpeechAvailable } from '@/lib/gospelListenSpeechEngine'
+import { createGrokListenMedia, type GrokListenMedia } from '@/lib/grokListenMedia'
+import { GrokListenRunner, speechPacksForRaw } from '@/lib/grokListenRunner'
+import { scrollSpokenLineToVerticalCenter } from '@/lib/listenLineScroll'
 import {
-  getGospelListenSpeechEngine,
-  isGospelListenSpeechAvailable,
-} from '@/lib/gospelListenSpeechEngine'
-import { getGrokResourceListenPlayer } from '@/lib/grokResourceListenPlayer'
-import {
-  createProfileListenPlaybackPort,
-  profileListenUsesGrok,
-} from '@/lib/profileListenPlaybackPort'
-import { useListenEnginePlayPause } from '@/hooks/useListenEnginePlayPause'
+  applyListenAsync,
+  createListenTransport,
+  effectsForListenTransition,
+  listenButtonForPhase,
+  reduceListenTransport,
+  type ListenEffect,
+  type ListenTransportEvent,
+  type ListenTransportState,
+} from '@/lib/listenTransport'
 import { useProfileListenChunkQueue } from '@/hooks/useProfileListenChunkQueue'
+import { useListenEnginePlayPause } from '@/hooks/useListenEnginePlayPause'
 import { useProfileReadAlongSession } from '@/hooks/useProfileReadAlongSession'
 import { type MemorizeListenSpeed } from '@/lib/memorizeListenSpeedStorage'
 import { getCurrentTocAnchorId } from '@/lib/tocAnchorFromScroll'
-import { plainTextForProfileResourceListen } from '@/lib/profileResourceListenText'
+import { plainTextForProfileResourceListen, visibleListenRawText } from '@/lib/profileResourceListenText'
 import { findNextReadAlongScope } from '@/lib/profileReadAlongNextAnchor'
+import { addPresentationReadCompleteSlug } from '@/lib/presentationReadCompleteStorage'
 import {
   clearAllProfileReadAlongProgressForSlug,
   clearProfileReadAlongProgress,
@@ -54,36 +60,37 @@ export function useProfileListenSession({
   resourceListenVoiceId,
   onGrokFallback,
 }: UseProfileListenSessionOptions) {
-  const grokFallbackRef = useRef(false)
-  const [grokFallback, setGrokFallback] = useState(false)
-  const [trackedVoiceId, setTrackedVoiceId] = useState(resourceListenVoiceId)
-  if (resourceListenVoiceId !== trackedVoiceId) {
-    setTrackedVoiceId(resourceListenVoiceId)
-    setGrokFallback(false)
-  }
-  useLayoutEffect(() => {
-    grokFallbackRef.current = grokFallback
-  }, [grokFallback])
-  const usesGrok =
-    !!resourceListenVoiceId &&
-    resourceListenVoiceId !== DEVICE_LISTEN_VOICE_ID &&
-    !grokFallback
-  const playbackPort = useMemo(
-    () => (resourceListenVoiceRef ? createProfileListenPlaybackPort(usesGrok) : undefined),
-    [resourceListenVoiceRef, usesGrok]
+  const transportRef = useRef(
+    createListenTransport(resourceListenVoiceId ?? DEVICE_LISTEN_VOICE_ID, 1)
   )
-  const clearGrokFallback = useCallback(() => {
-    grokFallbackRef.current = false
-    setGrokFallback(false)
+  const [phase, setPhase] = useState<ListenTransportState['phase']>('idle')
+  const mediaRef = useRef<GrokListenMedia | null>(null)
+  const runnerRef = useRef<GrokListenRunner | null>(null)
+  const grokScopeRef = useRef<HTMLElement | null>(null)
+  const grokPlainLenRef = useRef(0)
+  const grokAnchorRef = useRef<string | null>(null)
+  const cursorRef = useRef<ListenTransportState['cursor']>({
+    anchorId: null,
+    plainOffset: 0,
+    passageIndex: 0,
+  })
+  const sectionsRef = useRef(sections)
+  const onNothingToReadRef = useRef(onNothingToRead)
+  const onGrokFallbackRef = useRef(onGrokFallback)
+
+  useEffect(() => {
+    sectionsRef.current = sections
+    onNothingToReadRef.current = onNothingToRead
+    onGrokFallbackRef.current = onGrokFallback
+  }, [onGrokFallback, onNothingToRead, sections])
+
+  const commit = useCallback((next: ListenTransportState) => {
+    transportRef.current = next
+    cursorRef.current = next.cursor
+    setPhase(next.phase)
+    mediaRef.current?.updateSession(next.phase, 'Listen', next.engine)
   }, [])
-  const handleGrokFallback = useCallback(
-    (message: string) => {
-      grokFallbackRef.current = true
-      setGrokFallback(true)
-      onGrokFallback?.(message)
-    },
-    [onGrokFallback]
-  )
+
   const readAlong = useProfileReadAlongSession({ profileSlug })
 
   const {
@@ -105,17 +112,16 @@ export function useProfileListenSession({
     exclusiveOwner: 'profile-resource-read-aloud',
     idleLabel: 'Play',
     activeLabel: 'Pause',
-    port: playbackPort,
   })
-  const {
-    rateAtStartRef,
-    resetPlaybackState,
-    prepareUtteranceStart,
-    markUtteranceStarted,
-    handleSpeakingEngineClick,
-    buttonLabel: listenButtonLabel,
-    ariaPressed: listenAriaPressed,
-  } = playPause
+  const { rateAtStartRef, resetPlaybackState, prepareUtteranceStart, markUtteranceStarted } =
+    playPause
+
+  const onDeviceIdle = useCallback(() => {
+    const prev = transportRef.current
+    if (prev.engine !== 'device') return
+    if (prev.phase !== 'playing' && prev.phase !== 'loading') return
+    commit(reduceListenTransport(prev, { type: 'end' }))
+  }, [commit])
 
   const chunkQueue = useProfileListenChunkQueue({
     sections,
@@ -125,9 +131,7 @@ export function useProfileListenSession({
     prepareUtteranceStart,
     markUtteranceStarted,
     resetPlaybackState,
-    resourceListenVoiceRef,
-    grokFallbackRef,
-    onGrokFallback: handleGrokFallback,
+    onDeviceIdle,
   })
 
   const {
@@ -135,11 +139,93 @@ export function useProfileListenSession({
     bumpCancelGeneration,
     clearChunkQueue,
     restartCurrentChunkAtNewSpeed,
-    speakChunkInternalRef,
     stopActiveSession,
-    ttsActiveRef,
-    ttsChunkIndexRef,
   } = chunkQueue
+
+  const effectRunnerRef = useRef<
+    (prev: ListenTransportState, next: ListenTransportState, event: ListenTransportEvent) => void
+  >(() => {})
+  const startSessionRef = useRef<
+    (
+      fromBeginning: boolean,
+      forcedResolved?: { scope: HTMLElement; text: string },
+      forcedStartPlainOffset?: number,
+      phaseReady?: boolean
+    ) => void
+  >(() => {})
+  const lockActionRef = useRef<(action: 'play' | 'pause') => void>(() => {})
+  const primaryClickRef = useRef<() => void>(() => {})
+
+  useEffect(() => {
+    const media = createGrokListenMedia()
+    mediaRef.current = media
+    const runner = new GrokListenRunner({
+      media,
+      getPhase: () => transportRef.current.phase,
+      getGeneration: () => transportRef.current.generation,
+      getPlainLength: () => grokPlainLenRef.current,
+      getScope: () => grokScopeRef.current,
+      getListenTextOptions: () => listenTextOptionsRef.current,
+      getSectionTitle: () => 'Listen',
+      applyAsync: (generation, event) => {
+        const prev = transportRef.current
+        const next = applyListenAsync(prev, generation, event)
+        if (next === prev) return
+        commit(next)
+        effectRunnerRef.current(prev, next, event)
+      },
+      onCursor: (plainOffset, passageIndex) => {
+        const prev = transportRef.current
+        cursorRef.current = { ...prev.cursor, plainOffset, passageIndex }
+        if (prev.phase !== 'playing') return
+        const next = reduceListenTransport(prev, { type: 'cursor', plainOffset, passageIndex })
+        transportRef.current = next
+        cursorRef.current = next.cursor
+      },
+      onFailure: (message) => {
+        onGrokFallbackRef.current?.(message)
+      },
+      onSectionEnded: () => {
+        const phaseNow = transportRef.current.phase
+        if (phaseNow !== 'playing' && phaseNow !== 'loading') return
+        const scope = grokScopeRef.current
+        const anchor = grokAnchorRef.current
+        const nextScope =
+          scope && anchor
+            ? findNextReadAlongScope(
+                sectionsRef.current,
+                scope,
+                anchor,
+                listenTextOptionsRef.current
+              )
+            : null
+        if (!nextScope) {
+          const slug = profileSlugRef.current
+          if (slug) addPresentationReadCompleteSlug(slug)
+          commit(reduceListenTransport(transportRef.current, { type: 'end' }))
+          return
+        }
+        const advanced = reduceListenTransport(transportRef.current, {
+          type: 'advance',
+          anchorId: nextScope.anchorId,
+        })
+        commit(advanced)
+        scrollSpokenLineToVerticalCenter(nextScope.scope.getBoundingClientRect())
+        startSessionRef.current(false, { scope: nextScope.scope, text: nextScope.text }, 0, true)
+      },
+    })
+    runnerRef.current = runner
+    media.setLockHandlers({
+      play: () => lockActionRef.current('play'),
+      pause: () => lockActionRef.current('pause'),
+    })
+    media.updateSession(transportRef.current.phase, 'Listen', transportRef.current.engine)
+    return () => {
+      runner.silence()
+      runnerRef.current = null
+      mediaRef.current = null
+    }
+  }, [commit, listenTextOptionsRef, profileSlugRef])
 
   const resolveListenScopeAndText = useCallback((): {
     scope: HTMLElement
@@ -168,13 +254,34 @@ export function useProfileListenSession({
     (
       fromBeginning: boolean,
       forcedResolved?: { scope: HTMLElement; text: string },
-      forcedStartPlainOffset?: number
+      forcedStartPlainOffset?: number,
+      phaseReady?: boolean
     ) => {
-      const listenReady = playbackPort?.isAvailable() ?? isGospelListenSpeechAvailable()
+      const listenReady =
+        transportRef.current.engine === 'grok' || isGospelListenSpeechAvailable()
       if (typeof window === 'undefined' || !listenReady) return
 
+      if (!phaseReady) {
+        const prev = transportRef.current
+        const next =
+          prev.phase === 'idle' || prev.phase === 'paused'
+            ? reduceListenTransport(prev, { type: 'tap', bufferReady: false })
+            : { ...prev, phase: 'loading' as const, generation: prev.generation + 1 }
+        commit(next)
+        if (prev.engine === 'grok') runnerRef.current?.abortInFlight()
+        else {
+          bumpCancelGeneration()
+          getGospelListenSpeechEngine().cancel()
+        }
+      }
+
       const resolvedScroll = forcedResolved ?? resolveListenScopeAndText()
-      if (!resolvedScroll) return
+      if (!resolvedScroll) {
+        if (transportRef.current.phase === 'loading') {
+          commit(reduceListenTransport(transportRef.current, { type: 'fail' }))
+        }
+        return
+      }
 
       let resolved = resolvedScroll
       const slug = profileSlugRef.current
@@ -204,10 +311,14 @@ export function useProfileListenSession({
               })
               if (resume) {
                 resolved = { scope: el, text }
-                el.scrollIntoView({
-                  block: 'center',
-                  behavior: prefersReducedMotionReadAlong() ? 'auto' : 'smooth',
-                })
+                if (transportRef.current.engine === 'grok') {
+                  scrollSpokenLineToVerticalCenter(el.getBoundingClientRect())
+                } else {
+                  el.scrollIntoView({
+                    block: 'center',
+                    behavior: prefersReducedMotionReadAlong() ? 'auto' : 'smooth',
+                  })
+                }
               }
             }
           }
@@ -226,12 +337,13 @@ export function useProfileListenSession({
       scheduleReadAlongUi({ highlight: null })
       bumpCancelGeneration()
 
-      const chunkMeta = listenPlainAndChunksForScope(
-        resolved.scope,
-        listenTextOptionsRef.current,
-        profileListenUsesGrok(resourceListenVoiceRef, grokFallbackRef) ? 'grok' : 'device'
-      ).chunks
-      if (chunkMeta.length === 0) return
+      const chunkMeta = listenPlainAndChunksForScope(resolved.scope, listenTextOptionsRef.current)
+        .chunks
+      const grok = transportRef.current.engine === 'grok'
+      if (!grok && chunkMeta.length === 0) {
+        commit(reduceListenTransport(transportRef.current, { type: 'fail' }))
+        return
+      }
 
       const { startChunk, startPlainOffset } = resolveProfileListenStartChunk({
         fromBeginning,
@@ -245,6 +357,35 @@ export function useProfileListenSession({
             : null,
       })
 
+      if (grok) {
+        const raw = visibleListenRawText(resolved.scope, listenTextOptionsRef.current)
+        const packs = speechPacksForRaw(raw, startPlainOffset)
+        if (packs.length === 0) {
+          commit(reduceListenTransport(transportRef.current, { type: 'fail' }))
+          onNothingToRead?.('There is no readable text in this section.')
+          return
+        }
+        grokScopeRef.current = resolved.scope
+        grokPlainLenRef.current = resolved.text.length
+        grokAnchorRef.current = anchorId
+        const cursor = {
+          anchorId,
+          plainOffset: packs[0]!.plainStart,
+          passageIndex: 0,
+        }
+        cursorRef.current = cursor
+        transportRef.current = { ...transportRef.current, cursor }
+        runnerRef.current?.begin({
+          generation: transportRef.current.generation,
+          voiceId: transportRef.current.voiceId,
+          anchorId,
+          packs,
+          rate: listenPlaybackRateRef.current,
+          title: 'Listen',
+        })
+        return
+      }
+
       beginChunkPlayback({
         scope: resolved.scope,
         anchorId,
@@ -254,19 +395,98 @@ export function useProfileListenSession({
         startChunk,
         startPlainOffset,
       })
+      commit(reduceListenTransport(transportRef.current, { type: 'clip-started' }))
     },
     [
       beginChunkPlayback,
       bumpCancelGeneration,
       cancelReadAlongUiScheduling,
+      commit,
+      listenPlaybackRateRef,
       listenTextOptionsRef,
+      onNothingToRead,
       profileSlugRef,
       resolveListenScopeAndText,
-      playbackPort,
-      resourceListenVoiceRef,
       scheduleReadAlongUi,
     ]
   )
+
+  useLayoutEffect(() => {
+    startSessionRef.current = startReadAloudSession
+  }, [startReadAloudSession])
+
+  const applyListenEffect = (effect: ListenEffect, next: ListenTransportState) => {
+    const runner = runnerRef.current
+    switch (effect.type) {
+      case 'abort':
+        runner?.abortInFlight()
+        bumpCancelGeneration()
+        return
+      case 'pause-grok': {
+        runner?.pause()
+        const remembered = runner?.cursor()
+        if (remembered) {
+          cursorRef.current = { ...cursorRef.current, ...remembered }
+          transportRef.current = { ...transportRef.current, cursor: cursorRef.current }
+        }
+        return
+      }
+      case 'resume-grok':
+        runner?.resume()
+        return
+      case 'silence-grok':
+        runner?.silence()
+        return
+      case 'pause-device':
+        getGospelListenSpeechEngine().pause()
+        flushReadAlongProgressPersist()
+        return
+      case 'resume-device':
+        getGospelListenSpeechEngine().resume()
+        return
+      case 'silence-device':
+        bumpCancelGeneration()
+        getGospelListenSpeechEngine().cancel()
+        return
+      case 'restart-device':
+        restartCurrentChunkAtNewSpeed()
+        return
+      case 'set-rate':
+        runner?.setRate(next.rate)
+        return
+      case 'fetch-grok':
+      case 'start-device': {
+        const anchor = cursorRef.current.anchorId
+        const el = anchor ? document.getElementById(anchor) : null
+        const forced =
+          el instanceof HTMLElement
+            ? {
+                scope: el,
+                text: plainTextForProfileResourceListen(el, listenTextOptionsRef.current),
+              }
+            : undefined
+        const offset = cursorRef.current.plainOffset
+        startSessionRef.current(
+          false,
+          forced && forced.text ? forced : undefined,
+          offset > 0 ? offset : undefined,
+          true
+        )
+        return
+      }
+      default: {
+        const _exhaustive: never = effect
+        return _exhaustive
+      }
+    }
+  }
+
+  useLayoutEffect(() => {
+    effectRunnerRef.current = (prev, next, event) => {
+      const effects = effectsForListenTransition(prev, next, event)
+      for (const effect of effects) applyListenEffect(effect, next)
+    }
+  })
 
   const restartReadAloudFromBeginning = useCallback(() => {
     if (persistTimerRef.current) {
@@ -277,8 +497,8 @@ export function useProfileListenSession({
     if (slug && typeof document !== 'undefined') {
       clearAllProfileReadAlongProgressForSlug(slug, sections)
     }
+    runnerRef.current?.silence()
     getGospelListenSpeechEngine().cancel()
-    getGrokResourceListenPlayer().releaseAll()
     bumpCancelGeneration()
     cancelReadAlongUiScheduling()
     clearChunkQueue()
@@ -289,17 +509,23 @@ export function useProfileListenSession({
         : null
     if (!first) {
       onNothingToRead?.('There is no readable text in this profile.')
+      commit(reduceListenTransport(transportRef.current, { type: 'stop' }))
       return
     }
-    first.scope.scrollIntoView({
-      block: 'center',
-      behavior: prefersReducedMotionReadAlong() ? 'auto' : 'smooth',
-    })
+    if (transportRef.current.engine === 'grok') {
+      scrollSpokenLineToVerticalCenter(first.scope.getBoundingClientRect())
+    } else {
+      first.scope.scrollIntoView({
+        block: 'center',
+        behavior: prefersReducedMotionReadAlong() ? 'auto' : 'smooth',
+      })
+    }
     startReadAloudSession(true, { scope: first.scope, text: first.text })
   }, [
     bumpCancelGeneration,
     cancelReadAlongUiScheduling,
     clearChunkQueue,
+    commit,
     listenTextOptionsRef,
     onNothingToRead,
     persistTimerRef,
@@ -312,12 +538,8 @@ export function useProfileListenSession({
     const resolved = resolveListenScopeAndText()
     if (!resolved) return
 
-    const chunkMeta = listenPlainAndChunksForScope(
-      resolved.scope,
-      listenTextOptionsRef.current,
-      profileListenUsesGrok(resourceListenVoiceRef, grokFallbackRef) ? 'grok' : 'device'
-    ).chunks
-    if (chunkMeta.length === 0) return
+    const chunkMeta = listenPlainAndChunksForScope(resolved.scope, listenTextOptionsRef.current).chunks
+    if (chunkMeta.length === 0 && transportRef.current.engine !== 'grok') return
 
     const offset = plainOffsetAtViewportSentenceStart(
       resolved.scope,
@@ -325,56 +547,88 @@ export function useProfileListenSession({
       listenTextOptionsRef.current
     )
     startReadAloudSession(false, resolved, offset)
-  }, [listenTextOptionsRef, resolveListenScopeAndText, resourceListenVoiceRef, startReadAloudSession])
+  }, [listenTextOptionsRef, resolveListenScopeAndText, startReadAloudSession])
+
+  const dispatch = useCallback(
+    (event: ListenTransportEvent) => {
+      const prev = transportRef.current
+      const next = reduceListenTransport(prev, event)
+      commit(next)
+      effectRunnerRef.current(prev, next, event)
+    },
+    [commit]
+  )
 
   const handlePrimaryClick = useCallback(() => {
-    const listenReady = playbackPort?.isAvailable() ?? isGospelListenSpeechAvailable()
+    const listenReady = transportRef.current.engine === 'grok' || isGospelListenSpeechAvailable()
     if (typeof window === 'undefined' || !listenReady) {
       onNothingToRead?.('Listen is not supported in this browser.')
       return
     }
+    const prev = transportRef.current
+    const bufferReady =
+      prev.engine === 'grok'
+        ? Boolean(
+            runnerRef.current?.hasResumableBuffer(
+              prev.voiceId,
+              grokAnchorRef.current ?? prev.cursor.anchorId ?? ''
+            )
+          )
+        : getGospelListenSpeechEngine().isPaused()
+    dispatch({ type: 'tap', bufferReady })
+  }, [dispatch, onNothingToRead])
 
-    if (
-      handleSpeakingEngineClick({
-        restartCurrentUtterance: () => speakChunkInternalRef.current(ttsChunkIndexRef.current),
-        onPause: flushReadAlongProgressPersist,
-        beforeRestartOnRateChange: bumpCancelGeneration,
-      })
-    ) {
-      return
-    }
+  const setListenVoice = useCallback(
+    (voiceId: string) => {
+      if (!voiceId || voiceId === transportRef.current.voiceId) return
+      dispatch({ type: 'voice', voiceId })
+    },
+    [dispatch]
+  )
 
-    if (!ttsActiveRef.current) {
-      startReadAloudSession(false)
-    }
-  }, [
-    bumpCancelGeneration,
-    flushReadAlongProgressPersist,
-    handleSpeakingEngineClick,
-    onNothingToRead,
-    playbackPort,
-    speakChunkInternalRef,
-    startReadAloudSession,
-    ttsActiveRef,
-    ttsChunkIndexRef,
-  ])
+  const prepareVoicePreview = useCallback(() => {
+    dispatch({ type: 'preview' })
+  }, [dispatch])
+
+  const applyPlaybackRate = useCallback(() => {
+    dispatch({ type: 'speed', rate: listenPlaybackRateRef.current })
+  }, [dispatch, listenPlaybackRateRef])
 
   const stopFromExternalSource = useCallback(() => {
     stopActiveSession()
     flushReadAlongProgressPersist()
     clearChunkQueue()
-    getGospelListenSpeechEngine().cancel()
-    getGrokResourceListenPlayer().releaseAll()
-  }, [clearChunkQueue, flushReadAlongProgressPersist, stopActiveSession])
+    dispatch({ type: 'stop' })
+  }, [clearChunkQueue, dispatch, flushReadAlongProgressPersist, stopActiveSession])
+
+  useLayoutEffect(() => {
+    primaryClickRef.current = handlePrimaryClick
+    lockActionRef.current = (action) => {
+      const phaseNow = transportRef.current.phase
+      if (action === 'play' && phaseNow !== 'paused' && phaseNow !== 'idle') return
+      if (action === 'pause' && phaseNow !== 'playing' && phaseNow !== 'loading') return
+      primaryClickRef.current()
+    }
+  }, [handlePrimaryClick])
+
+  useLayoutEffect(() => {
+    const id = resourceListenVoiceId ?? resourceListenVoiceRef?.current
+    if (!id || id === transportRef.current.voiceId) return
+    setListenVoice(id)
+  }, [resourceListenVoiceId, resourceListenVoiceRef, setListenVoice])
+
+  const button = listenButtonForPhase(phase)
 
   return {
     stopFromExternalSource,
     teardownReadAlong,
     handlePrimaryClick,
-    listenButtonLabel,
-    listenAriaPressed,
-    restartCurrentChunkAtNewSpeed,
-    clearGrokFallback,
+    listenButtonLabel: button.label,
+    listenAriaPressed: button.pressed,
+    restartCurrentChunkAtNewSpeed: applyPlaybackRate,
+    prepareVoicePreview,
+    setListenVoice,
+    listenPhase: phase,
     restartReadAloudFromBeginning,
     startReadAloudFromHere,
     readAlongUnderlineOn,

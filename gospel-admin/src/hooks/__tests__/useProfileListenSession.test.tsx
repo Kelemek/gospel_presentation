@@ -13,6 +13,7 @@ import {
   readAlongTextFingerprint,
   saveProfileReadAlongProgress,
 } from '@/lib/profileReadAlongProgressStorage'
+import { DEVICE_LISTEN_VOICE_ID } from '@/lib/resourceListenVoiceStorage'
 
 const sections: GospelSection[] = [
   {
@@ -254,5 +255,100 @@ describe('useProfileListenSession', () => {
     expect(spoken.some((text) => text.includes('Alpha'))).toBe(true)
     expect(spoken.some((text) => text.includes('Beta'))).toBe(true)
     jest.useRealTimers()
+  })
+
+  it('plays This device after a paused Grok voice when speechSynthesis.paused is stuck', async () => {
+    mountSectionDom()
+    const speak = jest.fn()
+    const resume = jest.fn()
+    const cancel = jest.fn()
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        speak,
+        cancel,
+        pause: jest.fn(),
+        resume,
+        speaking: false,
+        get paused() {
+          return true
+        },
+      },
+    })
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(() => new Promise(() => undefined))
+    const listenPlaybackRateRef = { current: 1 as const }
+    const { result, rerender } = renderHook(
+      ({ voiceId }: { voiceId: string }) =>
+        useProfileListenSession({
+          sections,
+          profileSlug: 'p1',
+          listenPlaybackRateRef,
+          resourceListenVoiceId: voiceId,
+        }),
+      { initialProps: { voiceId: 'eve' } }
+    )
+
+    act(() => {
+      result.current.handlePrimaryClick()
+    })
+    expect(result.current.listenButtonLabel).toBe('Pause')
+    act(() => {
+      result.current.handlePrimaryClick()
+    })
+    expect(result.current.listenButtonLabel).toBe('Play')
+    expect(speak).not.toHaveBeenCalled()
+
+    rerender({ voiceId: DEVICE_LISTEN_VOICE_ID })
+    expect(result.current.listenButtonLabel).toBe('Play')
+    expect(getGospelListenSpeechEngine().isPaused()).toBe(false)
+
+    await act(async () => {
+      result.current.handlePrimaryClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(speak).toHaveBeenCalled()
+    expect(resume).toHaveBeenCalled()
+    expect(result.current.listenButtonLabel).toBe('Pause')
+    const utterance = speak.mock.calls[0][0] as SpeechSynthesisUtterance
+    expect(utterance.text).toContain('Paragraph for TTS.')
+    fetchSpy.mockRestore()
+  })
+
+  it('starts This device when a playing Grok voice is switched', () => {
+    mountSectionDom()
+    const speak = jest.fn()
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        speak,
+        cancel: jest.fn(),
+        pause: jest.fn(),
+        resume: jest.fn(),
+        speaking: false,
+        paused: false,
+      },
+    })
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(() => new Promise(() => undefined))
+    const listenPlaybackRateRef = { current: 1 as const }
+    const { result, rerender } = renderHook(
+      ({ voiceId }: { voiceId: string }) =>
+        useProfileListenSession({
+          sections,
+          profileSlug: 'p1',
+          listenPlaybackRateRef,
+          resourceListenVoiceId: voiceId,
+        }),
+      { initialProps: { voiceId: 'eve' } }
+    )
+
+    act(() => {
+      result.current.handlePrimaryClick()
+    })
+    rerender({ voiceId: DEVICE_LISTEN_VOICE_ID })
+
+    expect(speak).toHaveBeenCalled()
+    expect(result.current.listenButtonLabel).toBe('Pause')
+    fetchSpy.mockRestore()
   })
 })
