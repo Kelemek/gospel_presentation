@@ -18,11 +18,9 @@ import {
 import {
   errorNoticeClass,
   iconButtonClass,
-  pageBannerClass,
   primaryButtonClass,
   warningNoticeClass,
   pageCanvasClass,
-  pageTitleClass,
   stepTabClass,
   toolbarClass,
   toolbarInnerClass,
@@ -86,6 +84,24 @@ function ConferenceTableCloseButton({ onClose }: { onClose: () => void }) {
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
       </svg>
     </button>
+  )
+}
+
+function ConferenceTableHeader({
+  onClose,
+  step,
+}: {
+  onClose: () => void
+  step?: BuiltSession['step']
+}) {
+  return (
+    <header className={toolbarClass} data-profile-sticky-header>
+      <div className={`${toolbarInnerClass} flex items-center justify-between gap-3`}>
+        <p className="font-medium text-slate-800 dark:text-slate-100">Conference Table</p>
+        <ConferenceTableCloseButton onClose={onClose} />
+      </div>
+      {step ? <StepStrip step={step} /> : null}
+    </header>
   )
 }
 
@@ -307,22 +323,7 @@ export default function ConferenceTableApp() {
 
   return (
     <div className={pageCanvasClass} data-conference-table-root>
-      {showBar && session ? (
-        <header className={toolbarClass} data-profile-sticky-header>
-          <div className={`${toolbarInnerClass} flex items-center justify-between gap-3`}>
-            <p className="font-medium text-slate-800 dark:text-slate-100">Conference Table</p>
-            <ConferenceTableCloseButton onClose={() => router.push('/')} />
-          </div>
-          <StepStrip step={session.step} />
-        </header>
-      ) : (
-        <header className={pageBannerClass}>
-          <div className="container mx-auto flex items-center justify-between gap-3 px-5">
-            <h1 className={`${pageTitleClass} text-left`}>Conference Table</h1>
-            <ConferenceTableCloseButton onClose={() => router.push('/')} />
-          </div>
-        </header>
-      )}
+      <ConferenceTableHeader onClose={() => router.push('/')} step={showBar && session ? session.step : undefined} />
       {error ? <p className={`${errorNoticeClass} mx-5 mt-4`}>{error}</p> : null}
       {needsRekey ? (
         <div className="mx-5 mt-4 space-y-3">

@@ -1,10 +1,3 @@
-/** ProfilePageClient.tsx banner */
-export const pageBannerClass =
-  'bg-linear-to-br from-slate-700 to-slate-800 text-white text-center py-5 shadow-lg print-hide'
-
-/** ProfilePageClient.tsx h1 */
-export const pageTitleClass = 'text-4xl md:text-5xl font-bold mb-1'
-
 /** ProfileMainContent.tsx */
 export const pageCanvasClass = 'min-h-screen bg-gray-50 dark:bg-gray-900'
 
