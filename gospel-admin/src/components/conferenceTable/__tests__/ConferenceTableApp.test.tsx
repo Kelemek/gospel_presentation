@@ -164,6 +164,46 @@ describe('Conference Table phase 1', () => {
     expect(screen.queryByRole('button', { name: 'Rule broken' })).not.toBeInTheDocument()
   })
 
+  it('lists issues and adds or edits them in a modal', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.type(await screen.findByLabelText('Your name'), 'Ada')
+    fireEvent.click(screen.getByRole('checkbox', { name: /quiet place/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Four Rules are where/i }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
+    })
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(await screen.findByRole('button', { name: 'Skip' }))
+
+    expect(await screen.findByRole('button', { name: 'Add Issue' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Problem')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Raised voices/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add Issue' }))
+    expect(screen.getByRole('dialog', { name: 'Add Issue' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'Raised voices' } })
+    fireEvent.change(screen.getByLabelText('Biblical solution'), { target: { value: 'Speak the truth in love' } })
+    await user.click(screen.getByRole('button', { name: 'Resolved' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const row = await screen.findByRole('button', { name: /Raised voices/ })
+    expect(row).toHaveTextContent('Resolved')
+    expect(screen.queryByRole('dialog', { name: 'Add Issue' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Problem')).not.toBeInTheDocument()
+
+    await user.click(row)
+    expect(screen.getByRole('dialog', { name: 'Issue' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Problem')).toHaveValue('Raised voices')
+    fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'Quiet voices' } })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('button', { name: /Quiet voices/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Issue' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Problem')).not.toBeInTheDocument()
+  })
+
   it('logs rule broken from Get ready and resumes there', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)

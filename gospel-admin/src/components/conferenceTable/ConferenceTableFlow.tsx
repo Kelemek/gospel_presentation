@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import ConferenceTableIssueEditor from '@/components/conferenceTable/ConferenceTableIssueEditor'
+import ConferenceTableIssueEditor, {
+  type ConferenceTableIssueDraft,
+} from '@/components/conferenceTable/ConferenceTableIssueEditor'
 import ConferenceTableListbox from '@/components/conferenceTable/ConferenceTableListbox'
 import ConferenceTableModal from '@/components/conferenceTable/ConferenceTableModal'
 import ConferenceTableTimerCard from '@/components/conferenceTable/ConferenceTableTimerCard'
@@ -51,7 +53,6 @@ import {
   MEETING_LENGTHS,
   type ChecklistKey,
   type ConferenceTableEvent,
-  type IssueStatus,
   type MeetingLengthMinutes,
   type Person,
 } from '@/lib/conferenceTable/conferenceTableEvents'
@@ -654,17 +655,60 @@ export function ConferenceTableDiscuss({
 }) {
   const recorder = personName(session.participants, session.recorderId) || 'Recorder'
   const taken = new Set(session.issues.map((issue) => issue.carriedFromIssueId).filter(Boolean))
+  const [editor, setEditor] = useState<'add' | string | null>(null)
+  const editing = typeof editor === 'string' && editor !== 'add' ? session.issues.find((issue) => issue.id === editor) : null
 
-  const addIssue = (problem: string, solution: string, carriedFromIssueId?: string) =>
-    onAppend(
+  const addIssue = async (problem: string, solution: string, carriedFromIssueId?: string) => {
+    const issueId = createConferenceTableId()
+    const ok = await onAppend(
       stampConferenceTableEvent(settings.deviceId, session.id, nowIso(), {
         type: 'issue_added',
-        issueId: createConferenceTableId(),
+        issueId,
         problem,
         solution,
         ...(carriedFromIssueId ? { carriedFromIssueId } : {}),
       })
     )
+    return ok ? issueId : null
+  }
+
+  const saveIssue = async (next: ConferenceTableIssueDraft): Promise<boolean> => {
+    if (editor === 'add') {
+      const issueId = await addIssue(next.problem, next.solution)
+      if (!issueId) return false
+      if (next.status !== 'resolved') return true
+      return onAppend(
+        stampConferenceTableEvent(settings.deviceId, session.id, nowIso(), {
+          type: 'issue_status',
+          issueId,
+          status: 'resolved',
+        })
+      )
+    }
+    if (!editing) return false
+    if (next.problem !== editing.problem || next.solution !== editing.solution) {
+      const updated = await onAppend(
+        stampConferenceTableEvent(settings.deviceId, session.id, nowIso(), {
+          type: 'issue_updated',
+          issueId: editing.id,
+          problem: next.problem,
+          solution: next.solution,
+        })
+      )
+      if (!updated) return false
+    }
+    if (next.status !== editing.status) {
+      const marked = await onAppend(
+        stampConferenceTableEvent(settings.deviceId, session.id, nowIso(), {
+          type: 'issue_status',
+          issueId: editing.id,
+          status: next.status,
+        })
+      )
+      if (!marked) return false
+    }
+    return true
+  }
 
   return (
     <div className={`${pageContainerClass} ${discussLayoutClass} ${aboveBarClass}`}>
@@ -686,43 +730,48 @@ export function ConferenceTableDiscuss({
             ))}
           </div>
         ) : null}
-        {session.issues.map((issue) => (
+        {session.issues.length > 0 ? (
+          <ul className={listPanelClass}>
+            {session.issues.map((issue) => (
+              <li key={issue.id}>
+                <button type="button" className={`${listRowClass} block`} onClick={() => setEditor(issue.id)}>
+                  <span className="block font-medium">{issue.problem || 'Untitled problem'}</span>
+                  <span className="block text-slate-500 dark:text-slate-400">
+                    {issue.status === 'resolved' ? 'Resolved' : 'Not resolved yet'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <button type="button" className={`${secondaryButtonClass} w-full`} onClick={() => setEditor('add')}>
+          Add Issue
+        </button>
+        {editor === 'add' ? (
           <ConferenceTableIssueEditor
-            key={issue.id}
-            issue={issue}
-            onText={(problem, solution) => {
-              void onAppend(
-                stampConferenceTableEvent(settings.deviceId, session.id, nowIso(), {
-                  type: 'issue_updated',
-                  issueId: issue.id,
-                  problem,
-                  solution,
-                })
-              )
-            }}
-            onStatus={(status: IssueStatus) => {
-              if (status === issue.status) return
-              void onAppend(
-                stampConferenceTableEvent(settings.deviceId, session.id, nowIso(), {
-                  type: 'issue_status',
-                  issueId: issue.id,
-                  status,
-                })
-              )
-            }}
+            title="Add Issue"
+            draft={{ problem: '', solution: '', status: 'unresolved' }}
+            onSave={saveIssue}
+            onClose={() => setEditor(null)}
+          />
+        ) : null}
+        {editing ? (
+          <ConferenceTableIssueEditor
+            key={editing.id}
+            title="Issue"
+            draft={{ problem: editing.problem, solution: editing.solution, status: editing.status }}
+            onSave={saveIssue}
             onRemove={() => {
               void onAppend(
                 stampConferenceTableEvent(settings.deviceId, session.id, nowIso(), {
                   type: 'item_deleted',
-                  targetId: issue.id,
+                  targetId: editing.id,
                 })
               )
             }}
+            onClose={() => setEditor(null)}
           />
-        ))}
-        <button type="button" className={`${secondaryButtonClass} w-full`} onClick={() => void addIssue('', '')}>
-          Add an issue
-        </button>
+        ) : null}
         <button
           type="button"
           className={`${primaryButtonClass} w-full`}
