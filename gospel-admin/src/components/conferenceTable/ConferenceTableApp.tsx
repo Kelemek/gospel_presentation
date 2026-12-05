@@ -79,6 +79,16 @@ async function withLinkedPeople(
   return next
 }
 
+function ConferenceTableCloseButton({ onClose }: { onClose: () => void }) {
+  return (
+    <button type="button" className={iconButtonClass} aria-label="Close" onClick={onClose}>
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+  )
+}
+
 function StepStrip({ step }: { step: BuiltSession['step'] }) {
   const index = SESSION_STEP_LABELS.findIndex((item) => item.id === step)
   return (
@@ -301,23 +311,15 @@ export default function ConferenceTableApp() {
         <header className={toolbarClass} data-profile-sticky-header>
           <div className={`${toolbarInnerClass} flex items-center justify-between gap-3`}>
             <p className="font-medium text-slate-800 dark:text-slate-100">Conference Table</p>
-            <button
-              type="button"
-              className={iconButtonClass}
-              aria-label="Close"
-              onClick={() => router.push('/')}
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+            <ConferenceTableCloseButton onClose={() => router.push('/')} />
           </div>
           <StepStrip step={session.step} />
         </header>
       ) : (
         <header className={pageBannerClass}>
-          <div className="container mx-auto px-5">
-            <h1 className={pageTitleClass}>Conference Table</h1>
+          <div className="container mx-auto flex items-center justify-between gap-3 px-5">
+            <h1 className={`${pageTitleClass} text-left`}>Conference Table</h1>
+            <ConferenceTableCloseButton onClose={() => router.push('/')} />
           </div>
         </header>
       )}

@@ -122,25 +122,28 @@ describe('Conference Table phase 1', () => {
     }
   })
 
-  it('opens the gospel presentation from the table home and from Close in a session', async () => {
+  it('closes the table home and a session to the gospel presentation', async () => {
     const user = userEvent.setup()
     const push = (globalThis as { __mockNextPush?: jest.Mock }).__mockNextPush
     push?.mockClear()
     render(<ConferenceTableApp />)
-    const home = await screen.findByRole('link', { name: 'Gospel presentation' })
-    expect(home).toHaveAttribute('href', '/')
-    expectButtonRecipe(home)
+    expect(screen.queryByRole('link', { name: 'Gospel presentation' })).not.toBeInTheDocument()
+    const homeClose = await screen.findByRole('button', { name: 'Close' })
+    const homeTitle = screen.getByRole('heading', { name: 'Conference Table' })
+    expect(homeTitle.compareDocumentPosition(homeClose) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expectButtonRecipe(homeClose)
+    await user.click(homeClose)
+    expect(push).toHaveBeenCalledWith('/')
 
+    push?.mockClear()
     await user.click(screen.getByRole('button', { name: 'Start a Conference Table' }))
     const close = await screen.findByRole('button', { name: 'Close' })
     expect(screen.queryByRole('button', { name: 'Exit' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Gospel presentation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Conference Table' })).not.toBeInTheDocument()
     const title = screen.getByText('Conference Table')
     expect(title.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expectButtonRecipe(close)
     await user.click(close)
     expect(push).toHaveBeenCalledWith('/')
-    expect(screen.queryByRole('link', { name: 'Gospel presentation' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument()
   })
 
