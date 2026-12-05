@@ -28,6 +28,7 @@ import {
 } from '@/lib/capacitorAppDeployVersion'
 import { DAILY_VERSE_CHALLENGE_STORAGE_KEY } from '@/lib/dailyVerseChallenge'
 import { MCHEYNE_START_DATE_KEY_PREFIX } from '@/lib/mcheyne/mcheyneStartDateStorage'
+import { CONFERENCE_TABLE_LOG_PREFIX } from '@/lib/conferenceTable/conferenceTableKeys'
 import { SCRIPTURE_SHOW_VERSE_NUMBERS_STORAGE_KEY } from '@/lib/scriptureVerseNumbersPreference'
 import { WORD_STUDY_LEXICON_DETAIL_STORAGE_KEY } from '@/lib/wordStudyLexiconDetailStorage'
 import { GOSPEL_SYNC_KEY_PREFIX } from '@/lib/gospelDeviceSync/constants'
@@ -66,6 +67,7 @@ const KEY_PREFIXES = [
   LEGACY_SCRIPTURE_PROGRESS_KEY_PREFIX,
   GOSPEL_ANSWERS_KEY_PREFIX,
   MCHEYNE_START_DATE_KEY_PREFIX,
+  CONFERENCE_TABLE_LOG_PREFIX,
 ] as const
 
 /** Never export or import these exact keys. */

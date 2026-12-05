@@ -178,7 +178,7 @@ export function runMemorizeFeatureTourOnCurrentPage(options?: ProfileFeatureTour
       popover: {
         title: 'Menu',
         description:
-          'Open the slide-out to find <strong>Memorize</strong> just below <strong>Bible Translation</strong>. Use <strong>Next</strong> to open the menu.',
+            'Open the slide-out to find <strong>Memorize</strong> just below <strong>Bible Translation</strong>, and <strong>Conference Table</strong> directly under <strong>Memorize</strong>. Use <strong>Next</strong> to open the menu.',
         side: 'bottom',
         align: 'start',
         onNextClick: (_e, _s, { driver: drv }) => {

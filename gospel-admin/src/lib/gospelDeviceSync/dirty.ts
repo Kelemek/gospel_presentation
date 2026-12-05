@@ -7,6 +7,7 @@ import {
 } from '@/lib/gospelDeviceSync/constants'
 import { isProfileOfflineCacheKey } from '@/lib/gospelClientStoragePolicy'
 import { GROK_VOICE_TOKEN_STORAGE_KEY } from '@/lib/grokVoiceTokenStorage'
+import { isConferenceTableLibraryExcludedKey } from '@/lib/conferenceTable/conferenceTableKeys'
 
 const NEVER_SYNC_EXACT_KEYS = new Set([
   'gospel-admin-auth',
@@ -18,6 +19,7 @@ function shouldMarkSyncKeyDirty(key: string): boolean {
   if (isGospelSyncMetaKey(key)) return false
   if (NEVER_SYNC_EXACT_KEYS.has(key)) return false
   if (isProfileOfflineCacheKey(key)) return false
+  if (isConferenceTableLibraryExcludedKey(key)) return false
   return true
 }
 

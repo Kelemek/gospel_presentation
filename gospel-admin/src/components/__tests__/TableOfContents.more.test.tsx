@@ -595,4 +595,17 @@ describe('TableOfContents additional behaviors', () => {
     fireEvent.click(screen.getByRole('option', { name: /KJV \(King James Version\)/i }))
     expect(setTranslation).toHaveBeenCalledWith('kjv')
   })
+
+  it('places Conference Table directly under Memorize', async () => {
+    mockLoggedOutResourcesFetch()
+    const TableOfContents = require('../TableOfContents').default
+    renderToc(<TableOfContents sections={[]} />)
+
+    const memorize = await screen.findByRole('button', { name: /^Memorize$/ })
+    const link = screen.getByRole('link', { name: 'Conference Table' })
+    const textSize = screen.getByRole('button', { name: /Text size/ })
+    expect(link).toHaveAttribute('href', '/conference-table')
+    expect(memorize.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(link.compareDocumentPosition(textSize) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

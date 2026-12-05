@@ -19,6 +19,7 @@ import {
   unwrapSyncKeyFromPairing,
   wrapSyncKeyForPairing,
 } from '@/lib/gospelDeviceSync/crypto'
+import { isConferenceTableLibraryExcludedKey } from '@/lib/conferenceTable/conferenceTableKeys'
 import {
   clearDirtyKeys,
   enableDeviceSyncLocal,
@@ -154,6 +155,7 @@ async function buildEncryptedEntries(
   }> = []
 
   for (const [key, plaintext] of Object.entries(keys)) {
+    if (isConferenceTableLibraryExcludedKey(key)) continue
     if (!isGospelLocalUserDataImportKey(key)) continue
     if (plaintext.length > SYNC_MAX_VALUE_BYTES) continue
     const contentHash = await hashSyncPlaintext(plaintext)
@@ -162,6 +164,7 @@ async function buildEncryptedEntries(
   }
 
   for (const key of deletedKeys) {
+    if (isConferenceTableLibraryExcludedKey(key)) continue
     entries.push({
       key,
       ciphertext: '',
@@ -257,6 +260,7 @@ export async function applyRemoteEntries(syncKey: string, entries: SyncRemoteEnt
   const versions = readSyncKeyVersions()
 
   for (const entry of entries) {
+    if (isConferenceTableLibraryExcludedKey(entry.key)) continue
     if (entry.deleted) {
       removedKeys.push(entry.key)
       versions[entry.key] = { updatedAt: entry.updatedAt, contentHash: '' }
@@ -298,6 +302,7 @@ export async function pullChangedKeys(syncKey: string, storageId: string): Promi
   const keysToFetch: string[] = []
 
   for (const [key, remote] of Object.entries(manifest)) {
+    if (isConferenceTableLibraryExcludedKey(key)) continue
     if (remote.deleted) {
       const local = localVersions[key]
       if (!local || new Date(remote.updatedAt).getTime() > new Date(local.updatedAt).getTime()) {
@@ -334,7 +339,9 @@ export async function pullChangedKeys(syncKey: string, storageId: string): Promi
 
 export async function pullAllRemoteKeys(syncKey: string, storageId: string): Promise<void> {
   const manifest = await fetchSyncManifest(storageId)
-  const keys = Object.keys(manifest).filter((key) => !manifest[key]?.deleted)
+  const keys = Object.keys(manifest).filter(
+    (key) => !manifest[key]?.deleted && !isConferenceTableLibraryExcludedKey(key)
+  )
   const entries: SyncRemoteEntry[] = []
   for (let i = 0; i < keys.length; i += 50) {
     const chunk = keys.slice(i, i + 50)

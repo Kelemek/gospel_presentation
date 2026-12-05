@@ -9,7 +9,9 @@ import { installTestLocalStorage } from '@/lib/testing/testLocalStorage'
 import { resetGospelClientStorageForTests } from '@/lib/gospelClientStorage'
 import { profileReadingResumeStorageKey, saveProfileReadingResume } from '@/lib/profileReadingResumeStorage'
 import * as dirty from '@/lib/gospelDeviceSync/dirty'
-import { pushDirtyKeys } from '@/lib/gospelDeviceSync/client'
+import { pullChangedKeys, pushDirtyKeys, pushFullSnapshot } from '@/lib/gospelDeviceSync/client'
+import { CONFERENCE_TABLE_LOG_PREFIX } from '@/lib/conferenceTable/conferenceTableKeys'
+import { gospelStorageSet } from '@/lib/gospelClientStorage'
 
 beforeAll(() => {
   Object.defineProperty(globalThis, 'crypto', {
@@ -82,5 +84,45 @@ describe('gospelDeviceSync client pushDirtyKeys', () => {
     expect(body.entries[0]?.key).toBe(key)
     expect(body.entries[0]?.deleted).toBeUndefined()
     expect(body.entries[0]?.ciphertext).toBeTruthy()
+  })
+
+  it('never puts Conference Table keys in a library push or pull', async () => {
+    const logKey = `${CONFERENCE_TABLE_LOG_PREFIX}device-a:2026-06`
+    await gospelStorageSet(logKey, '[]')
+    localStorage.setItem('gospel-preferred-translation', 'esv')
+    dirty.markSyncKeyDirty(logKey)
+
+    const fetchMock = jest.fn(async (url: string) => {
+      if (String(url).includes('/api/sync/manifest')) {
+        return {
+          ok: true,
+          json: async () => ({
+            keys: {
+              [logKey]: { updatedAt: '2026-06-01T00:00:00.000Z', contentHash: 'abc', byteSize: 2, deleted: false },
+              'gospel-preferred-translation': {
+                updatedAt: '2026-06-01T00:00:00.000Z',
+                contentHash: 'def',
+                byteSize: 3,
+                deleted: false,
+              },
+            },
+          }),
+        }
+      }
+      return { ok: true, json: async () => ({ entries: [] }) }
+    })
+    jest.spyOn(global, 'fetch').mockImplementation(fetchMock as typeof fetch)
+
+    await pushFullSnapshot(syncKey, storageId)
+    const pushCall = fetchMock.mock.calls.find((call) => String(call[0]).includes('/api/sync/keys'))
+    const pushBody = JSON.parse(String(pushCall?.[1]?.body)) as { entries: Array<{ key: string }> }
+    expect(pushBody.entries.some((entry) => entry.key.startsWith(CONFERENCE_TABLE_LOG_PREFIX))).toBe(false)
+    expect(pushBody.entries.some((entry) => entry.key === 'gospel-preferred-translation')).toBe(true)
+
+    fetchMock.mockClear()
+    await pullChangedKeys(syncKey, storageId)
+    const pullCall = fetchMock.mock.calls.find((call) => String(call[0]).includes('/api/sync/keys'))
+    expect(String(pullCall?.[0])).not.toContain(encodeURIComponent(logKey))
+    expect(String(pullCall?.[0])).toContain('gospel-preferred-translation')
   })
 })

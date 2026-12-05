@@ -5,6 +5,10 @@ import {
 } from '@/lib/profileReadAlongProgressStorage'
 import { PROFILE_LAST_OPEN_RESOURCE_STORAGE_KEY } from '@/lib/profileLastOpenResourceStorage'
 import { PROFILE_READING_RESUME_KEY_PREFIX } from '@/lib/profileReadingResumeStorage'
+import {
+  CONFERENCE_TABLE_LOG_PREFIX,
+  CONFERENCE_TABLE_SETTINGS_KEY,
+} from '@/lib/conferenceTable/conferenceTableKeys'
 
 /** Keep in sync with `profileBookmarksStorage.ts` (do not import — breaks policy ↔ gospelClientStorage cycle). */
 export const PROFILE_BOOKMARKS_STORAGE_KEY = 'gospel-profile-bookmarks'
@@ -36,6 +40,7 @@ const SMALL_LOCAL_STORAGE_KEYS = new Set([
   'gospel-capacitor-deploy-changelog-seen-count',
   'gospel-capacitor-deploy-ack-version',
   'gospel-word-study-lexicon-detail',
+  CONFERENCE_TABLE_SETTINGS_KEY,
 ])
 
 const ALLOWED_GOSPEL_PROFILE_SUFFIXES = new Set([
@@ -52,6 +57,7 @@ const IDB_KEY_PREFIXES = [
   PROFILE_READ_ALONG_PROGRESS_KEY_PREFIX,
   PROFILE_READ_ALONG_LAST_SESSION_KEY_PREFIX,
   PROFILE_READING_RESUME_KEY_PREFIX,
+  CONFERENCE_TABLE_LOG_PREFIX,
 ] as const
 
 const IDB_EXACT_KEYS = new Set<string>([

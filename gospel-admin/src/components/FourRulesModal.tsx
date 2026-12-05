@@ -1,18 +1,12 @@
 'use client'
 
 import { usePostHogModalOpen } from '@/hooks/usePostHogModalOpen'
+import { FOUR_RULES_HEADERS } from '@/lib/conferenceTable/fourRulesHeaders'
 
 interface FourRulesModalProps {
   isOpen: boolean
   onClose: () => void
 }
-
-const FOUR_RULES_HEADERS = [
-  'Rule One - Be Honest',
-  'Rule Two - Keep Current',
-  'Rule Three – Attack the Problem, Not the Person',
-  'Rule Four – Act, Don\'t React',
-]
 
 export default function FourRulesModal({ isOpen, onClose }: FourRulesModalProps) {
   usePostHogModalOpen('four_rules', isOpen)
