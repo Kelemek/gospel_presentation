@@ -7,6 +7,7 @@ import ConferenceTableListbox from '@/components/conferenceTable/ConferenceTable
 import ConferenceTableModal from '@/components/conferenceTable/ConferenceTableModal'
 import ConferenceTableTimerCard from '@/components/conferenceTable/ConferenceTableTimerCard'
 import { useConferenceTableListen } from '@/components/conferenceTable/useConferenceTableListen'
+import { ConferenceTablePassageListen } from '@/components/conferenceTable/useConferenceTablePassageAudio'
 import ScripturePassageText from '@/components/ScripturePassageText'
 import { ScriptureFooterAttributionParagraphs } from '@/components/ScriptureFooterAttributionParagraphs'
 import { useTranslation } from '@/contexts/TranslationContext'
@@ -583,14 +584,7 @@ export function ConferenceTableOpen({
           <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
             {CONFERENCE_TABLE_PASSAGE_REFERENCE}
           </h2>
-          <button
-            type="button"
-            className={smallButtonClass}
-            disabled={!listen.available || !passage}
-            onClick={() => (listen.speaking ? listen.stop() : listen.speak(passage))}
-          >
-            {listen.speaking ? 'Stop' : 'Listen'}
-          </button>
+          <ConferenceTablePassageListen className={smallButtonClass} />
         </div>
         {passageError ? <p className={errorNoticeClass}>{passageError}</p> : null}
         {passage ? <ScripturePassageText html={scripturePlainTextToHtml(passage)} /> : null}
@@ -600,9 +594,6 @@ export function ConferenceTableOpen({
             enabledTranslationCodes={[translation]}
           />
         </div>
-        {!listen.available ? (
-          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Listening is not available on this phone.</p>
-        ) : null}
       </section>
       <section className={cardClass}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
@@ -621,6 +612,9 @@ export function ConferenceTableOpen({
             <li key={heading}>{heading}</li>
           ))}
         </ol>
+        {!listen.available ? (
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Listening is not available on this phone.</p>
+        ) : null}
       </section>
       {OPEN_READ_CHECKS.map((item) => (
         <CheckRow
@@ -652,13 +646,11 @@ export function ConferenceTableDiscuss({
   session,
   carriedOver,
   onAppend,
-  onRuleBroken,
 }: {
   settings: ConferenceTableSettings
   session: BuiltSession
   carriedOver: CarriedIssue[]
   onAppend: AppendEvent
-  onRuleBroken: () => void
 }) {
   const recorder = personName(session.participants, session.recorderId) || 'Recorder'
   const taken = new Set(session.issues.map((issue) => issue.carriedFromIssueId).filter(Boolean))
@@ -730,9 +722,6 @@ export function ConferenceTableDiscuss({
         ))}
         <button type="button" className={`${secondaryButtonClass} w-full`} onClick={() => void addIssue('', '')}>
           Add an issue
-        </button>
-        <button type="button" className={`${dangerButtonClass} w-full`} onClick={onRuleBroken}>
-          Rule broken
         </button>
         <button
           type="button"

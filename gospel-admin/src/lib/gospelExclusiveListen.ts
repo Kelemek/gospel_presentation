@@ -11,6 +11,7 @@ export type GospelExclusiveListenOwner =
   | 'scripture-chapter-audio'
   | 'profile-resource-read-aloud'
   | 'conference-table-listen'
+  | 'conference-table-passage-audio'
 
 export type GospelExclusiveListenOwnerDetail = {
   owner: GospelExclusiveListenOwner

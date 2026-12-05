@@ -144,13 +144,25 @@ describe('Conference Table phase 1', () => {
 
     expect(await screen.findByRole('button', { name: 'Skip' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Rule broken' })).toBeInTheDocument()
+    const playMedia = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const passageListen = screen.getAllByRole('button', { name: 'Listen' })[0]
+    expect(passageListen).toBeEnabled()
+    await user.click(passageListen)
+    const passageAudio = document.querySelector('audio')
+    expect(passageAudio?.getAttribute('src')).toContain('/api/scripture/audio')
+    expect(passageAudio?.getAttribute('src')).toContain('translation=esv')
+    expect(passageAudio?.getAttribute('src')).toContain('Ephesians')
+    expect(playMedia).toHaveBeenCalled()
+    playMedia.mockRestore()
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
     await user.click(screen.getByRole('button', { name: 'Skip' }))
 
     expect(await screen.findByRole('button', { name: 'End discussion' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Rule broken' }).length).toBeGreaterThan(1)
+    expect(screen.getAllByRole('button', { name: 'Rule broken' })).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'End discussion' }))
 
     expect(await screen.findByRole('button', { name: 'Finish' })).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Rule broken' })).toHaveLength(1)
     await user.click(screen.getByRole('checkbox', { name: /closing prayer/i }))
     await user.click(screen.getByRole('button', { name: 'Finish' }))
     expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument()

@@ -247,7 +247,6 @@ export default function ConferenceTableApp() {
           session={session}
           carriedOver={view.carriedOver}
           onAppend={append}
-          onRuleBroken={openRule}
         />
       ) : null}
       {showBar && session?.step === 'close' ? (
