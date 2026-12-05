@@ -122,6 +122,22 @@ describe('Conference Table phase 1', () => {
     }
   })
 
+  it('opens the gospel presentation from the table home and keeps Exit on the table', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    const home = await screen.findByRole('link', { name: 'Gospel presentation' })
+    expect(home).toHaveAttribute('href', '/')
+    expectButtonRecipe(home)
+
+    await user.click(screen.getByRole('button', { name: 'Start a Conference Table' }))
+    expect(await screen.findByRole('button', { name: 'Exit' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Gospel presentation' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
+    expect(await screen.findByRole('link', { name: 'Gospel presentation' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Exit' })).not.toBeInTheDocument()
+  })
+
   it('keeps both Get ready checks when they are tapped together', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)

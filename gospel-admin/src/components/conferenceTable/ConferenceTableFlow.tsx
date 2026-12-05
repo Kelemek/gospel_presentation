@@ -175,6 +175,9 @@ export function ConferenceTableHome({
   const past = [...sessions].reverse().filter((session) => session.closedAt)
   return (
     <div className={`${pageContainerClass} ${sessionColumnClass} space-y-6`}>
+      <Link href="/" className={`${secondaryButtonClass} w-full`}>
+        Gospel presentation
+      </Link>
       <p className="text-slate-700 dark:text-slate-200">{CONFERENCE_TABLE_INTRO}</p>
       {activeSession ? (
         <button type="button" className={`${primaryButtonClass} w-full`} onClick={onResume}>
