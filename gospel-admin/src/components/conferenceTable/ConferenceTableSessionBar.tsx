@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import FourRulesModal from '@/components/FourRulesModal'
 import ScriptureModal from '@/components/ScriptureModal'
 import {
   buttonRowClass,
@@ -27,7 +26,6 @@ export default function ConferenceTableSessionBar({
 }) {
   const short = useShortViewport(500)
   const [rulesOpen, setRulesOpen] = useState(false)
-  const [rulesModalOpen, setRulesModalOpen] = useState(false)
   const [scriptureOpen, setScriptureOpen] = useState(false)
 
   return (
@@ -55,13 +53,6 @@ export default function ConferenceTableSessionBar({
                     The 4 Rules of Communication
                   </Link>
                 </p>
-                <button
-                  type="button"
-                  className={`${primaryButtonClass} mt-2 w-full sm:w-auto`}
-                  onClick={() => setRulesModalOpen(true)}
-                >
-                  Open the Four Rules
-                </button>
               </div>
             ) : null}
           </div>
@@ -83,7 +74,6 @@ export default function ConferenceTableSessionBar({
           </button>
         </div>
       </div>
-      <FourRulesModal isOpen={rulesModalOpen} onClose={() => setRulesModalOpen(false)} />
       <ScriptureModal
         reference={CONFERENCE_TABLE_PASSAGE_REFERENCE}
         isOpen={scriptureOpen}

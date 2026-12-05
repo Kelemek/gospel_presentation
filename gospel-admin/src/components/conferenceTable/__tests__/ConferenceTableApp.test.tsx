@@ -34,18 +34,6 @@ jest.mock('@/components/ScriptureModal', () => ({
     ) : null,
 }))
 
-jest.mock('@/components/FourRulesModal', () => ({
-  __esModule: true,
-  default: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
-    isOpen ? (
-      <div role="dialog" aria-label="Four Rules">
-        <button type="button" onClick={onClose}>
-          Close rules
-        </button>
-      </div>
-    ) : null,
-}))
-
 jest.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' },
 }))
@@ -133,9 +121,10 @@ describe('Conference Table phase 1', () => {
     expect(screen.getByLabelText('Your name')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /1 Honest/ }))
-    expect(screen.getByRole('button', { name: 'Open the Four Rules' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /1 Honest/ }))
+    expect(screen.getByText('Rule One - Be Honest')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Open the Four Rules' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /1 Honest/ }))
+    expect(screen.queryByText('Rule One - Be Honest')).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Your name'), 'Ada')
     await user.click(screen.getByRole('checkbox', { name: /quiet place/i }))
