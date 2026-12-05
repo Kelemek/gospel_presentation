@@ -189,7 +189,7 @@ describe('Conference Table phase 1', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Resolved' })).toHaveAttribute('aria-pressed', 'true')
     })
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     const row = await screen.findByRole('button', { name: /Raised voices/ })
     expect(row).toHaveTextContent('Resolved')

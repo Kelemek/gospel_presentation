@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   buttonGrowClass,
   buttonRowClass,
@@ -39,11 +39,20 @@ export default function ConferenceTableIssueEditor({
   const [status, setStatus] = useState<IssueStatus>(draft.status)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [saving, setSaving] = useState(false)
+  const draftRef = useRef<ConferenceTableIssueDraft>({
+    problem: draft.problem,
+    solution: draft.solution,
+    status: draft.status,
+  })
+
+  const remember = (next: ConferenceTableIssueDraft) => {
+    draftRef.current = next
+  }
 
   const save = () => {
     if (saving) return
     setSaving(true)
-    void onSave({ problem, solution, status }).then((ok) => {
+    void onSave(draftRef.current).then((ok) => {
       setSaving(false)
       if (ok) onClose()
     })
@@ -79,7 +88,11 @@ export default function ConferenceTableIssueEditor({
         id="conference-table-problem"
         className={`${fieldClass} min-h-[48px]`}
         value={problem}
-        onChange={(event) => setProblem(event.target.value)}
+        onChange={(event) => {
+          const next = event.target.value
+          remember({ ...draftRef.current, problem: next })
+          setProblem(next)
+        }}
       />
       <label className={`${labelClass} mt-3`} htmlFor="conference-table-solution">
         Biblical solution
@@ -88,14 +101,21 @@ export default function ConferenceTableIssueEditor({
         id="conference-table-solution"
         className={`${fieldClass} min-h-[48px]`}
         value={solution}
-        onChange={(event) => setSolution(event.target.value)}
+        onChange={(event) => {
+          const next = event.target.value
+          remember({ ...draftRef.current, solution: next })
+          setSolution(next)
+        }}
       />
       <div className="flex flex-col sm:flex-row gap-2 mt-3">
         <button
           type="button"
           className={status === 'resolved' ? toggleSelectedClass : toggleIdleClass}
           aria-pressed={status === 'resolved'}
-          onClick={() => setStatus('resolved')}
+          onClick={() => {
+            remember({ ...draftRef.current, status: 'resolved' })
+            setStatus('resolved')
+          }}
         >
           Resolved
         </button>
@@ -103,7 +123,10 @@ export default function ConferenceTableIssueEditor({
           type="button"
           className={status === 'unresolved' ? toggleSelectedClass : toggleIdleClass}
           aria-pressed={status === 'unresolved'}
-          onClick={() => setStatus('unresolved')}
+          onClick={() => {
+            remember({ ...draftRef.current, status: 'unresolved' })
+            setStatus('unresolved')
+          }}
         >
           Not resolved yet
         </button>
