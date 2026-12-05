@@ -51,8 +51,9 @@ export default function ConferenceTableIssueEditor({
 
   const save = () => {
     if (saving) return
+    const snapshot = { ...draftRef.current }
     setSaving(true)
-    void onSave(draftRef.current).then((ok) => {
+    void onSave(snapshot).then((ok) => {
       setSaving(false)
       if (ok) onClose()
     })

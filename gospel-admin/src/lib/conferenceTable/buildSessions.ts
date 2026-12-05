@@ -155,7 +155,7 @@ function applyEvent(sessions: Map<string, Draft>, event: ConferenceTableEvent): 
         id: event.issueId,
         problem: event.problem,
         solution: event.solution,
-        status: 'unresolved',
+        status: event.status === 'resolved' ? 'resolved' : 'unresolved',
         carriedFromIssueId: event.carriedFromIssueId ?? null,
       })
       return

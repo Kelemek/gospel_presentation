@@ -191,8 +191,13 @@ describe('Conference Table phase 1', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    const row = await screen.findByRole('button', { name: /Raised voices/ })
-    expect(row).toHaveTextContent('Resolved')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Raised voices/ })).toHaveTextContent('Resolved')
+    })
+    const row = screen.getByRole('button', { name: /Raised voices/ })
+    const stored = await loadConferenceTableEvents()
+    const added = stored.find((event) => event.type === 'issue_added' && event.problem === 'Raised voices')
+    expect(added).toMatchObject({ status: 'resolved', solution: 'Speak the truth in love' })
     expect(screen.queryByRole('dialog', { name: 'Add Issue' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Problem')).not.toBeInTheDocument()
 

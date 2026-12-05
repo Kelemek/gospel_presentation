@@ -67,6 +67,7 @@ export type ConferenceTableEvent = EventBase &
         issueId: string
         problem: string
         solution: string
+        status?: IssueStatus
         carriedFromIssueId?: string
       }
     | { type: 'issue_updated'; issueId: string; problem: string; solution: string }
@@ -235,12 +236,14 @@ export function parseConferenceTableEvent(value: unknown): ConferenceTableEvent 
       if (!isId(value.issueId) || typeof value.problem !== 'string' || typeof value.solution !== 'string') {
         return null
       }
+      if (value.status !== undefined && value.status !== 'resolved' && value.status !== 'unresolved') return null
       const event: ConferenceTableEvent = {
         ...base,
         type,
         issueId: value.issueId,
         problem: value.problem,
         solution: value.solution,
+        ...(value.status === 'resolved' || value.status === 'unresolved' ? { status: value.status } : {}),
       }
       if (value.carriedFromIssueId !== undefined) {
         if (!isId(value.carriedFromIssueId)) return null

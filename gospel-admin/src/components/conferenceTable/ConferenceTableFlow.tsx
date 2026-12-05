@@ -674,14 +674,14 @@ export function ConferenceTableDiscuss({
 
   const saveIssue = async (next: ConferenceTableIssueDraft): Promise<boolean> => {
     if (editor === 'add') {
-      const issueId = await addIssue(next.problem, next.solution)
-      if (!issueId) return false
-      if (next.status !== 'resolved') return true
+      const issueId = createConferenceTableId()
       return onAppend(
         stampConferenceTableEvent(settings.deviceId, session.id, nowIso(), {
-          type: 'issue_status',
+          type: 'issue_added',
           issueId,
-          status: 'resolved',
+          problem: next.problem,
+          solution: next.solution,
+          ...(next.status === 'resolved' ? { status: 'resolved' as const } : {}),
         })
       )
     }

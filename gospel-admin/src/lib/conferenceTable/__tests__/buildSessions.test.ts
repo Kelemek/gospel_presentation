@@ -91,6 +91,23 @@ describe('buildSessions', () => {
     expect(view.activeSession?.ownerDeviceId).toBe('device-a')
   })
 
+  it('keeps an issue resolved when it is added that way', () => {
+    const view = buildSessions([
+      started(),
+      event('issue_added', { issueId: 'issue-1', problem: 'Raised voices', solution: 'Speak gently', status: 'resolved' }, 'add'),
+    ])
+
+    expect(view.activeSession?.issues).toEqual([
+      {
+        id: 'issue-1',
+        problem: 'Raised voices',
+        solution: 'Speak gently',
+        status: 'resolved',
+        carriedFromIssueId: null,
+      },
+    ])
+  })
+
   it('drops a later duplicate id and a tombstoned issue', () => {
     const view = buildSessions([
       started(),
