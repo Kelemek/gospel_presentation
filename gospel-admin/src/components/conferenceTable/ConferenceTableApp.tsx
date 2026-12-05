@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import ConferenceTableRuleBrokenDialog from '@/components/conferenceTable/ConferenceTableRuleBrokenDialog'
 import ConferenceTableSessionBar from '@/components/conferenceTable/ConferenceTableSessionBar'
 import TableLinkModal from '@/components/conferenceTable/TableLinkModal'
@@ -16,13 +17,13 @@ import {
 } from '@/components/conferenceTable/ConferenceTableFlow'
 import {
   errorNoticeClass,
+  iconButtonClass,
   pageBannerClass,
   primaryButtonClass,
   warningNoticeClass,
   pageCanvasClass,
   pageTitleClass,
   stepTabClass,
-  toolbarButtonClass,
   toolbarClass,
   toolbarInnerClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
@@ -102,6 +103,7 @@ function StepStrip({ step }: { step: BuiltSession['step'] }) {
 }
 
 export default function ConferenceTableApp() {
+  const router = useRouter()
   const theme = usePageTheme()
   useApplyPageThemeToDocument(theme)
   const [settings, setSettings] = useState<ConferenceTableSettings | null>(null)
@@ -298,10 +300,17 @@ export default function ConferenceTableApp() {
       {showBar && session ? (
         <header className={toolbarClass} data-profile-sticky-header>
           <div className={`${toolbarInnerClass} flex items-center justify-between gap-3`}>
-            <button type="button" className={toolbarButtonClass} onClick={() => setScreen('home')}>
-              Exit
-            </button>
             <p className="font-medium text-slate-800 dark:text-slate-100">Conference Table</p>
+            <button
+              type="button"
+              className={iconButtonClass}
+              aria-label="Close"
+              onClick={() => router.push('/')}
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
           </div>
           <StepStrip step={session.step} />
         </header>
