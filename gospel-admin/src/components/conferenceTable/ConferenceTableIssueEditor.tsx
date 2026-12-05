@@ -54,16 +54,22 @@ export default function ConferenceTableIssueEditor({
       title={title}
       onClose={onClose}
       footer={
-        <div className={buttonRowClass}>
-          {onRemove ? (
-            <button type="button" className={`${smallButtonClass} ${buttonGrowClass}`} onClick={() => setConfirmRemove(true)}>
+        onRemove ? (
+          <div className="flex flex-row gap-3">
+            <button type="button" className={`${smallButtonClass} min-w-0 flex-1`} onClick={() => setConfirmRemove(true)}>
               Remove
             </button>
-          ) : null}
-          <button type="button" className={`${primaryButtonClass} ${buttonGrowClass}`} disabled={saving} onClick={save}>
-            Save
-          </button>
-        </div>
+            <button type="button" className={`${primaryButtonClass} min-w-0 flex-1`} disabled={saving} onClick={save}>
+              Save
+            </button>
+          </div>
+        ) : (
+          <div className={buttonRowClass}>
+            <button type="button" className={`${primaryButtonClass} ${buttonGrowClass}`} disabled={saving} onClick={save}>
+              Save
+            </button>
+          </div>
+        )
       }
     >
       <label className={labelClass} htmlFor="conference-table-problem">

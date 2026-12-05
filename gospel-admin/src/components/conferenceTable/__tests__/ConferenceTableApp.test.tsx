@@ -185,7 +185,10 @@ describe('Conference Table phase 1', () => {
     expect(screen.getByRole('dialog', { name: 'Add Issue' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'Raised voices' } })
     fireEvent.change(screen.getByLabelText('Biblical solution'), { target: { value: 'Speak the truth in love' } })
-    await user.click(screen.getByRole('button', { name: 'Resolved' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resolved' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Resolved' })).toHaveAttribute('aria-pressed', 'true')
+    })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     const row = await screen.findByRole('button', { name: /Raised voices/ })
@@ -196,6 +199,13 @@ describe('Conference Table phase 1', () => {
     await user.click(row)
     expect(screen.getByRole('dialog', { name: 'Issue' })).toBeInTheDocument()
     expect(screen.getByLabelText('Problem')).toHaveValue('Raised voices')
+    const remove = screen.getByRole('button', { name: 'Remove' })
+    const save = screen.getByRole('button', { name: 'Save' })
+    expect(remove.parentElement).toBe(save.parentElement)
+    expect(remove.parentElement).toHaveClass('flex-row')
+    expect(remove.parentElement?.className).not.toMatch(/flex-col/)
+    expect(remove.className).not.toMatch(/\bw-full\b/)
+    expect(save.className).not.toMatch(/\bw-full\b/)
     fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'Quiet voices' } })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
