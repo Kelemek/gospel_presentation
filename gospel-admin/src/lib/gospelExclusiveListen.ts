@@ -10,6 +10,8 @@ export type GospelExclusiveListenOwner =
   | 'memorize-practice'
   | 'scripture-chapter-audio'
   | 'profile-resource-read-aloud'
+  | 'conference-table-listen'
+  | 'conference-table-passage-audio'
 
 export type GospelExclusiveListenOwnerDetail = {
   owner: GospelExclusiveListenOwner

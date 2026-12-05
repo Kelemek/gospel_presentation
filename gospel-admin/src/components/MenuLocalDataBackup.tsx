@@ -125,7 +125,7 @@ export default function MenuLocalDataBackup(props: MenuLocalDataBackupProps = {}
       }
 
       const ok = await showConfirm(
-        'This will replace bookmarks, highlights, memorized verses, pinned passages, your saved answers, Daily Verse Hunt progress, Listen and reading resume positions, M\'Cheyne plan start date, which What\'s new notes you\'ve already seen, which presentations you have read to the end, and display settings on this device with the data from this file.\n\nContinue?'
+        'This will replace bookmarks, highlights, memorized verses, pinned passages, your saved answers, Daily Verse Hunt progress, Listen and reading resume positions, M\'Cheyne plan start date, which What\'s new notes you\'ve already seen, which presentations you have read to the end, display settings, and Conference Table logs on this device with the data from this file. The file is private.\n\nContinue?'
       )
       if (!ok) return
 
@@ -151,7 +151,7 @@ export default function MenuLocalDataBackup(props: MenuLocalDataBackupProps = {}
   return (
     <div className="mt-6 space-y-3 print-hide" data-tour="menu-local-data-backup">
       <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
-        Bookmarks, highlights, memorized verses, pins, answers, Daily Verse Hunt progress, Listen and reading resume, M&apos;Cheyne start date, which What&apos;s new notes you&apos;ve already seen, read-to-end marks for presentations, and display options saved on this device only. You can also sync them across devices with an encrypted pairing code.
+        Bookmarks, highlights, memorized verses, pins, answers, Daily Verse Hunt progress, Listen and reading resume, M&apos;Cheyne start date, which What&apos;s new notes you&apos;ve already seen, read-to-end marks for presentations, display options, and Conference Table logs saved on this device only. A Conference Table log can include problems and solutions, so keep the file private. Your Conference Table name and sound choices stay on this phone. You can also sync the library across devices with an encrypted pairing code. Conference Table logs are not part of that sync.
       </p>
       {Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' ? (
         <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">

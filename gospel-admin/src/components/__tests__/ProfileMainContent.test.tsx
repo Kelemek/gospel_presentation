@@ -102,4 +102,44 @@ describe('ProfileMainContent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove highlight' }))
     expect(onHighlightMarkClick).toHaveBeenCalledWith('hl-1')
   })
+
+  it('shows Start a Conference Table only on the conference resource', () => {
+    const { unmount } = render(
+      <ProfileMainContent
+        mainContentRef={{ current: null }}
+        sections={sections}
+        onScriptureClick={jest.fn()}
+        versePinsList={[]}
+        onRemoveVersePin={jest.fn()}
+        profileSlug="1fe940d6"
+        highlightsByScopeId={{}}
+        activeHighlightId={null}
+        onHighlightMarkClick={jest.fn()}
+        isMenuOpen={false}
+        onCloseMenu={jest.fn()}
+      />
+    )
+    expect(screen.getByRole('link', { name: 'Start a Conference Table' })).toHaveAttribute(
+      'href',
+      '/conference-table'
+    )
+    unmount()
+
+    render(
+      <ProfileMainContent
+        mainContentRef={{ current: null }}
+        sections={sections}
+        onScriptureClick={jest.fn()}
+        versePinsList={[]}
+        onRemoveVersePin={jest.fn()}
+        profileSlug="default"
+        highlightsByScopeId={{}}
+        activeHighlightId={null}
+        onHighlightMarkClick={jest.fn()}
+        isMenuOpen={false}
+        onCloseMenu={jest.fn()}
+      />
+    )
+    expect(screen.queryByRole('link', { name: 'Start a Conference Table' })).not.toBeInTheDocument()
+  })
 })

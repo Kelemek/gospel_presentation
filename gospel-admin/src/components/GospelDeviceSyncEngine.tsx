@@ -6,12 +6,17 @@ import {
   GOSPEL_SYNC_STARTUP_PULL_DONE_EVENT,
   SYNC_PULL_INTERVAL_MS,
   SYNC_PUSH_DEBOUNCE_MS,
+  TABLE_SYNC_PULL_INTERVAL_MS,
+  TABLE_SYNC_SESSION_OPEN_EVENT,
 } from '@/lib/gospelDeviceSync/constants'
 import {
   getDirtyKeys,
   isDeviceSyncActive,
+  isTableSyncActive,
   emitDeviceSyncStateChanged,
+  emitTableSyncStateChanged,
   readSyncKeyBase64,
+  readTableSyncKeyBase64,
 } from '@/lib/gospelDeviceSync/dirty'
 import {
   pullChangedKeys,
@@ -20,6 +25,8 @@ import {
 import {
   deriveStorageId,
 } from '@/lib/gospelDeviceSync/crypto'
+import { isConferenceTableSessionOpen } from '@/lib/conferenceTable/conferenceTableSyncSession'
+import { loadConferenceTableSettings } from '@/lib/conferenceTable/conferenceTableStorage'
 
 /** Background push/pull for login-free device sync. */
 export function GospelDeviceSyncEngine() {
@@ -156,6 +163,95 @@ export function GospelDeviceSyncEngine() {
       window.removeEventListener(GOSPEL_SYNC_FLUSH_REQUEST_EVENT, onFlushRequest)
       window.removeEventListener('pagehide', onPageHide)
       document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const pushTimerRef = { current: null as ReturnType<typeof setTimeout> | null }
+    let lastPull = 0
+    let runningPush = false
+    let runningPull = false
+
+    const runPush = async () => {
+      if (!isTableSyncActive() || runningPush) return
+      const syncKey = readTableSyncKeyBase64()
+      if (!syncKey) return
+      runningPush = true
+      try {
+        const settings = await loadConferenceTableSettings()
+        const storageId = await deriveStorageId(syncKey)
+        await pushDirtyKeys(syncKey, storageId, 'table', settings.deviceId)
+      } catch {
+        /* retried on the next write */
+      } finally {
+        runningPush = false
+      }
+    }
+
+    const schedulePush = () => {
+      if (!isTableSyncActive()) return
+      if (isConferenceTableSessionOpen()) {
+        if (pushTimerRef.current) {
+          clearTimeout(pushTimerRef.current)
+          pushTimerRef.current = null
+        }
+        void runPush()
+        return
+      }
+      if (pushTimerRef.current) clearTimeout(pushTimerRef.current)
+      pushTimerRef.current = setTimeout(() => {
+        pushTimerRef.current = null
+        void runPush()
+      }, SYNC_PUSH_DEBOUNCE_MS)
+    }
+
+    const runPull = async (force = false) => {
+      if (!isTableSyncActive() || runningPull) return
+      const wait = isConferenceTableSessionOpen() ? TABLE_SYNC_PULL_INTERVAL_MS : SYNC_PULL_INTERVAL_MS
+      const now = Date.now()
+      if (!force && now - lastPull < wait) return
+      const syncKey = readTableSyncKeyBase64()
+      if (!syncKey) return
+      runningPull = true
+      try {
+        const settings = await loadConferenceTableSettings()
+        const storageId = await deriveStorageId(syncKey)
+        const changed = await pullChangedKeys(syncKey, storageId, 'table', settings.deviceId)
+        lastPull = Date.now()
+        if (changed) emitTableSyncStateChanged()
+      } catch {
+        /* retried on the next interval */
+      } finally {
+        runningPull = false
+      }
+    }
+
+    const onFocus = () => {
+      void runPull(true)
+    }
+    const onStorageWrite = () => {
+      schedulePush()
+    }
+    const onSession = () => {
+      void runPull(true)
+    }
+
+    const pullInterval = setInterval(() => {
+      void runPull(false)
+    }, TABLE_SYNC_PULL_INTERVAL_MS)
+
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('gospel-sync-dirty', onStorageWrite)
+    window.addEventListener(TABLE_SYNC_SESSION_OPEN_EVENT, onSession)
+    void runPull(true)
+
+    return () => {
+      if (pushTimerRef.current) clearTimeout(pushTimerRef.current)
+      clearInterval(pullInterval)
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('gospel-sync-dirty', onStorageWrite)
+      window.removeEventListener(TABLE_SYNC_SESSION_OPEN_EVENT, onSession)
     }
   }, [])
 
