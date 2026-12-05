@@ -1,6 +1,7 @@
 import {
   compareConferenceTableEvents,
   DEFAULT_MEETING_LENGTH,
+  isTableScopeEvent,
   SESSION_STEPS,
   type ChecklistKey,
   type ConferenceRuleId,
@@ -10,6 +11,13 @@ import {
   type Person,
   type SessionStepId,
 } from '@/lib/conferenceTable/conferenceTableEvents'
+import {
+  lengthAuthoritySession,
+  membershipCursor,
+  membershipFromCursor,
+  noteConferenceTableEvent,
+  type TableMembership,
+} from '@/lib/conferenceTable/conferenceTableMembership'
 import type { PauseInterval } from '@/lib/conferenceTable/conferenceTableTimer'
 
 export type BuiltIssue = {
@@ -24,6 +32,7 @@ export type BuiltIncident = {
   id: string
   raisedById: string
   towardIds: string[]
+  addressedToId: string | null
   ruleId: ConferenceRuleId
   note: string
   startedAt: string
@@ -56,6 +65,7 @@ export type ConferenceTableView = {
   sessions: BuiltSession[]
   activeSession: BuiltSession | null
   carriedOver: CarriedIssue[]
+  table: TableMembership
 }
 
 type Draft = {
@@ -103,7 +113,12 @@ function incidentById(session: Draft, incidentId: string): BuiltIncident | null 
   return session.incidents.find((incident) => incident.id === incidentId) ?? null
 }
 
-function applyEvent(sessions: Map<string, Draft>, event: ConferenceTableEvent): void {
+function applyEvent(
+  sessions: Map<string, Draft>,
+  event: ConferenceTableEvent,
+  table: TableMembership
+): void {
+  if (isTableScopeEvent(event)) return
   if (event.type === 'session_started') {
     if (sessions.has(event.sessionId)) return
     sessions.set(event.sessionId, {
@@ -135,7 +150,9 @@ function applyEvent(sessions: Map<string, Draft>, event: ConferenceTableEvent): 
       session.recorderId = event.recorderId
       return
     case 'session_length_set':
-      if (!canSetSessionLength(session, event.deviceId)) return
+      if (!canSetSessionLength(lengthAuthoritySession(session, table), event.deviceId)) {
+        return
+      }
       session.lengthMinutes = event.lengthMinutes
       return
     case 'checklist_set':
@@ -187,6 +204,7 @@ function applyEvent(sessions: Map<string, Draft>, event: ConferenceTableEvent): 
           id: event.incidentId,
           raisedById: event.raisedById,
           towardIds: [...event.towardIds],
+          addressedToId: event.addressedToId ?? null,
           ruleId: event.ruleId,
           note: event.note,
           startedAt: event.at,
@@ -198,6 +216,7 @@ function applyEvent(sessions: Map<string, Draft>, event: ConferenceTableEvent): 
       }
       existing.raisedById = event.raisedById
       existing.towardIds = [...event.towardIds]
+      existing.addressedToId = event.addressedToId ?? existing.addressedToId
       existing.ruleId = event.ruleId
       existing.note = event.note
       return
@@ -257,6 +276,7 @@ function toBuilt(session: Draft): BuiltSession {
       .map((incident) => ({
         ...incident,
         towardIds: [...incident.towardIds],
+        addressedToId: incident.addressedToId,
         forgivenByIds: [...incident.forgivenByIds],
       })),
     discussStartedAt: session.discussStartedAt,
@@ -284,10 +304,12 @@ export function buildSessions(events: readonly ConferenceTableEvent[]): Conferen
   const ordered = [...events].sort(compareConferenceTableEvents)
   const seen = new Set<string>()
   const drafts = new Map<string, Draft>()
+  const cursor = membershipCursor()
   for (const event of ordered) {
     if (seen.has(event.id)) continue
     seen.add(event.id)
-    applyEvent(drafts, event)
+    noteConferenceTableEvent(cursor, event)
+    applyEvent(drafts, event, membershipFromCursor(cursor))
   }
   const sessions = [...drafts.values()]
     .map(toBuilt)
@@ -297,6 +319,7 @@ export function buildSessions(events: readonly ConferenceTableEvent[]): Conferen
     sessions,
     activeSession,
     carriedOver: carriedFromLastClosed(sessions),
+    table: membershipFromCursor(cursor),
   }
 }
 

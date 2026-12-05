@@ -30,6 +30,10 @@ describe('gospelDeviceSync serverValidation', () => {
 
   it('rejects sync meta keys', () => {
     expect(isValidSyncStorageKey('gospel-sync-key:v1')).toBe(false)
+    expect(isValidSyncStorageKey('gospel-sync-table-key:v1')).toBe(false)
+    expect(isValidSyncStorageKey('gospel-sync-table-enabled:v1')).toBe(false)
+    expect(isValidSyncStorageKey('gospel-conference-table-settings:v1')).toBe(false)
+    expect(isValidSyncStorageKey('gospel-conference-table-log:device-a:2026-06')).toBe(true)
     expect(isValidSyncStorageKey('gospel-profile-theme')).toBe(true)
   })
 

@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import ConferenceTableRuleBrokenDialog from '@/components/conferenceTable/ConferenceTableRuleBrokenDialog'
 import ConferenceTableSessionBar from '@/components/conferenceTable/ConferenceTableSessionBar'
+import TableLinkModal from '@/components/conferenceTable/TableLinkModal'
+import { useConferenceTableLive } from '@/components/conferenceTable/useConferenceTableLive'
 import {
   ConferenceTableClose,
   ConferenceTableDiscuss,
@@ -15,6 +17,8 @@ import {
 import {
   errorNoticeClass,
   pageBannerClass,
+  primaryButtonClass,
+  warningNoticeClass,
   pageCanvasClass,
   pageTitleClass,
   stepTabClass,
@@ -29,9 +33,17 @@ import {
   captureConferenceTableStarted,
 } from '@/lib/conferenceTable/conferenceTableAnalytics'
 import { buildSessions, type BuiltSession } from '@/lib/conferenceTable/buildSessions'
+import { buildTableMembership } from '@/lib/conferenceTable/conferenceTableMembership'
+import { publishConferenceTableEvent } from '@/lib/conferenceTable/conferenceTableLink'
+import {
+  liveSignalToEvent,
+  vibrateForRuleBroken,
+} from '@/lib/conferenceTable/conferenceTableLive'
+import { setConferenceTableSessionOpen } from '@/lib/conferenceTable/conferenceTableSyncSession'
 import {
   createConferenceTableId,
   DEFAULT_MEETING_LENGTH,
+  TABLE_SCOPE_ID,
   type ConferenceTableEvent,
   type Person,
 } from '@/lib/conferenceTable/conferenceTableEvents'
@@ -44,9 +56,27 @@ import {
   type ConferenceTableSettings,
 } from '@/lib/conferenceTable/conferenceTableStorage'
 import { stampConferenceTableEvent } from '@/lib/conferenceTable/stampConferenceTableEvent'
+import { TABLE_SYNC_STATE_CHANGED_EVENT } from '@/lib/gospelDeviceSync/constants'
+import { isTableSyncActive, readTableSyncKeyBase64 } from '@/lib/gospelDeviceSync/dirty'
 import { useApplyPageThemeToDocument, usePageTheme } from '@/lib/usePageTheme'
+import type { TableLiveStatus } from '@/lib/conferenceTable/conferenceTableLiveTransport'
 
 type Screen = 'home' | 'settings' | 'session' | 'summary'
+
+async function withLinkedPeople(
+  loaded: ConferenceTableSettings,
+  loadedEvents: ConferenceTableEvent[]
+): Promise<ConferenceTableSettings> {
+  if (!isTableSyncActive()) return loaded
+  const known = new Set(loaded.people.map((person) => person.id))
+  const extra = buildTableMembership(loadedEvents)
+    .people.filter((person) => !known.has(person.deviceId))
+    .map((person) => ({ id: person.deviceId, name: person.name, deviceId: person.deviceId }))
+  if (extra.length === 0) return loaded
+  const next = { ...loaded, people: [...loaded.people, ...extra] }
+  await saveConferenceTableSettings(next)
+  return next
+}
 
 function StepStrip({ step }: { step: BuiltSession['step'] }) {
   const index = SESSION_STEP_LABELS.findIndex((item) => item.id === step)
@@ -84,6 +114,12 @@ export default function ConferenceTableApp() {
   const [ruleOpen, setRuleOpen] = useState(false)
   const [draftIncidentId, setDraftIncidentId] = useState<string | null>(null)
   const [draftOpenedAt, setDraftOpenedAt] = useState<string | null>(null)
+  const [overlay, setOverlay] = useState<ConferenceTableEvent[]>([])
+  const [tableKey, setTableKey] = useState<string | null>(null)
+  const [liveStatus, setLiveStatus] = useState<TableLiveStatus | 'off'>('off')
+  const [handAlert, setHandAlert] = useState<string | null>(null)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [linkPanel, setLinkPanel] = useState<'menu' | 'join'>('menu')
 
   useEffect(() => {
     let cancelled = false
@@ -93,7 +129,7 @@ export default function ConferenceTableApp() {
         loadConferenceTableEvents(),
       ])
       if (cancelled) return
-      setSettings(loadedSettings)
+      setSettings(await withLinkedPeople(loadedSettings, loadedEvents))
       setEvents(loadedEvents)
       setReady(true)
     })()
@@ -102,9 +138,63 @@ export default function ConferenceTableApp() {
     }
   }, [])
 
-  const view = useMemo(() => buildSessions(events), [events])
+  const view = useMemo(() => {
+    const ids = new Set(events.map((event) => event.id))
+    return buildSessions([...events, ...overlay.filter((event) => !ids.has(event.id))])
+  }, [events, overlay])
   const inSession = screen === 'session' && view.activeSession != null
   useConferenceTableWakeLock(inSession)
+
+  useEffect(() => {
+    setConferenceTableSessionOpen(inSession)
+    return () => setConferenceTableSessionOpen(false)
+  }, [inSession])
+
+  useEffect(() => {
+    const refresh = () => {
+      setTableKey(isTableSyncActive() ? readTableSyncKeyBase64() : null)
+      void (async () => {
+        const [loadedSettings, loadedEvents] = await Promise.all([
+          loadConferenceTableSettings(),
+          loadConferenceTableEvents(),
+        ])
+        setSettings(await withLinkedPeople(loadedSettings, loadedEvents))
+        setEvents(loadedEvents)
+      })()
+    }
+    const readKey = () => setTableKey(isTableSyncActive() ? readTableSyncKeyBase64() : null)
+    const keyTimer = window.setTimeout(readKey, 0)
+    window.addEventListener(TABLE_SYNC_STATE_CHANGED_EVENT, refresh)
+    return () => {
+      window.clearTimeout(keyTimer)
+      window.removeEventListener(TABLE_SYNC_STATE_CHANGED_EVENT, refresh)
+    }
+  }, [])
+
+  useConferenceTableLive({
+    enabled: inSession && tableKey != null,
+    tableKey,
+    deviceId: settings?.deviceId ?? '',
+    onStatus: (status) => setLiveStatus(tableKey ? status : 'off'),
+    onSignal: (signal) => {
+      const event = liveSignalToEvent(signal)
+      if (event) {
+        setOverlay((current) => (current.some((item) => item.id === event.id) ? current : [...current, event]))
+      }
+      if (signal.type === 'table_rekey') {
+        void loadConferenceTableEvents().then(setEvents)
+      }
+      if (
+        signal.type === 'rule_broken_raised' ||
+        (signal.type === 'rule_broken_step' && signal.ruleStep === 'hand')
+      ) {
+        vibrateForRuleBroken()
+        setHandAlert(`${signal.name || 'Someone'} raised a hand: a rule was broken`)
+        setScreen('session')
+        setRuleOpen(true)
+      }
+    },
+  })
 
   const openRule = () => {
     setDraftIncidentId((current) => current ?? createConferenceTableId())
@@ -113,10 +203,22 @@ export default function ConferenceTableApp() {
   }
 
   const persistSettings = async (next: ConferenceTableSettings) => {
+    const previousName = settings?.displayName ?? ''
     setSettings(next)
     const ok = await saveConferenceTableSettings(next)
-    if (!ok) setError('Could not save on this phone.')
-    else setError(null)
+    if (!ok) {
+      setError('Could not save on this phone.')
+      return
+    }
+    setError(null)
+    if (isTableSyncActive() && next.displayName && next.displayName !== previousName) {
+      await append(
+        stampConferenceTableEvent(next.deviceId, TABLE_SCOPE_ID, new Date().toISOString(), {
+          type: 'participant_renamed',
+          name: next.displayName,
+        })
+      )
+    }
   }
 
   const append = async (event: ConferenceTableEvent): Promise<boolean> => {
@@ -133,6 +235,9 @@ export default function ConferenceTableApp() {
     }
     setEvents((current) => [...current, event])
     setError(null)
+    if (isTableSyncActive()) {
+      void publishConferenceTableEvent(event, settings?.displayName || 'Someone')
+    }
     return true
   }
 
@@ -183,6 +288,10 @@ export default function ConferenceTableApp() {
   const session = view.activeSession
   const summary = view.sessions.find((item) => item.id === summaryId) ?? null
   const showBar = inSession && session != null
+  const needsRekey =
+    tableKey != null &&
+    view.table.rekeyEventId != null &&
+    settings.acceptedRekeyEventId !== view.table.rekeyEventId
 
   return (
     <div className={pageCanvasClass} data-conference-table-root>
@@ -204,6 +313,36 @@ export default function ConferenceTableApp() {
         </header>
       )}
       {error ? <p className={`${errorNoticeClass} mx-5 mt-4`}>{error}</p> : null}
+      {needsRekey ? (
+        <div className="mx-5 mt-4 space-y-3">
+          <p className={warningNoticeClass}>
+            This table started a new key. Ask for the new code if you are still at the table. Notes already on this
+            phone stay here. Anyone who was removed keeps what is already on their phone and receives nothing new.
+          </p>
+          <button
+            type="button"
+            className={`${primaryButtonClass} w-full sm:w-auto`}
+            onClick={() => {
+              setLinkPanel('join')
+              setLinkOpen(true)
+            }}
+          >
+            Enter the new code
+          </button>
+        </div>
+      ) : null}
+      {handAlert ? (
+        <button
+          type="button"
+          className={`${errorNoticeClass} fixed top-3 inset-x-3 z-[60] shadow-lg text-left`}
+          onClick={() => {
+            setHandAlert(null)
+            setRuleOpen(true)
+          }}
+        >
+          {handAlert}
+        </button>
+      ) : null}
       {screen === 'home' ? (
         <ConferenceTableHome
           settings={settings}
@@ -233,10 +372,21 @@ export default function ConferenceTableApp() {
           onSettings={persistSettings}
           onBack={() => setScreen('home')}
           onRoster={session ? syncRoster : null}
+          linked={tableKey != null}
+          onTableLink={() => {
+            setLinkPanel('menu')
+            setLinkOpen(true)
+          }}
         />
       ) : null}
       {showBar && session?.step === 'get-ready' ? (
-        <ConferenceTableGetReady settings={settings} session={session} onSettings={persistSettings} onAppend={append} />
+        <ConferenceTableGetReady
+          settings={settings}
+          session={session}
+          table={view.table}
+          onSettings={persistSettings}
+          onAppend={append}
+        />
       ) : null}
       {showBar && session?.step === 'open' ? (
         <ConferenceTableOpen settings={settings} session={session} onAppend={append} />
@@ -246,6 +396,7 @@ export default function ConferenceTableApp() {
           settings={settings}
           session={session}
           carriedOver={view.carriedOver}
+          table={view.table}
           onAppend={append}
         />
       ) : null}
@@ -253,6 +404,7 @@ export default function ConferenceTableApp() {
         <ConferenceTableClose
           settings={settings}
           session={session}
+          table={view.table}
           onAppend={append}
           onSummary={() => {
             if (!session) return
@@ -272,7 +424,10 @@ export default function ConferenceTableApp() {
       ) : null}
       {showBar && session ? (
         <>
-          <ConferenceTableSessionBar onRuleBroken={openRule} />
+          <ConferenceTableSessionBar
+            liveStatus={tableKey ? (liveStatus === 'off' ? 'reconnecting' : liveStatus) : 'off'}
+            onRuleBroken={openRule}
+          />
           {ruleOpen ? (
             <ConferenceTableRuleBrokenDialog
               key={session.incidents.find((incident) => incident.resumedAt == null)?.id ?? draftIncidentId ?? 'rule'}
@@ -294,6 +449,23 @@ export default function ConferenceTableApp() {
             />
           ) : null}
         </>
+      ) : null}
+      {linkOpen ? (
+        <TableLinkModal
+          settings={settings}
+          events={events}
+          initialPanel={linkPanel}
+          onClose={() => setLinkOpen(false)}
+          onChanged={async () => {
+            const [nextSettings, nextEvents] = await Promise.all([
+              loadConferenceTableSettings(),
+              loadConferenceTableEvents(),
+            ])
+            setSettings(nextSettings)
+            setEvents(nextEvents)
+            setTableKey(isTableSyncActive() ? readTableSyncKeyBase64() : null)
+          }}
+        />
       ) : null}
     </div>
   )

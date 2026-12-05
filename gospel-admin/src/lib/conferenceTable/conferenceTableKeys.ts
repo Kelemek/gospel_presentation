@@ -20,6 +20,14 @@ export function conferenceTableLogKey(deviceId: string, month: string): string {
   return `${CONFERENCE_TABLE_LOG_PREFIX}${deviceId}:${month}`
 }
 
+export function conferenceTableLogDeviceId(key: string): string | null {
+  if (!isConferenceTableLogKey(key)) return null
+  const rest = key.slice(CONFERENCE_TABLE_LOG_PREFIX.length)
+  const split = rest.lastIndexOf(':')
+  if (split <= 0) return null
+  return rest.slice(0, split)
+}
+
 export function conferenceTableMonthKey(iso: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}T/.test(iso)) return null
   return iso.slice(0, 7)

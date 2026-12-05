@@ -79,6 +79,7 @@ export type ConferenceTableEvent = EventBase &
         towardIds: string[]
         ruleId: ConferenceRuleId
         note: string
+        addressedToId?: string
       }
     | { type: 'confessed'; incidentId: string }
     | { type: 'forgiven'; incidentId: string; byId: string }
@@ -86,6 +87,13 @@ export type ConferenceTableEvent = EventBase &
     | { type: 'session_closed' }
     | { type: 'issue_carried_over'; issueId: string }
     | { type: 'item_deleted'; targetId: string }
+    | { type: 'table_created'; name: string }
+    | { type: 'participant_joined'; name: string }
+    | { type: 'participant_renamed'; name: string }
+    | { type: 'owner_transferred'; toDeviceId: string }
+    | { type: 'participant_left'; subjectDeviceId: string }
+    | { type: 'participant_removed'; subjectDeviceId: string }
+    | { type: 'table_rekey' }
   )
 
 export type ConferenceTableEventType = ConferenceTableEvent['type']
@@ -106,7 +114,34 @@ const EVENT_TYPES: readonly ConferenceTableEventType[] = [
   'session_closed',
   'issue_carried_over',
   'item_deleted',
+  'table_created',
+  'participant_joined',
+  'participant_renamed',
+  'owner_transferred',
+  'participant_left',
+  'participant_removed',
+  'table_rekey',
 ]
+
+export const TABLE_SCOPE_EVENT_TYPES = [
+  'table_created',
+  'participant_joined',
+  'participant_renamed',
+  'owner_transferred',
+  'participant_left',
+  'participant_removed',
+  'table_rekey',
+] as const
+
+export type TableScopeEventType = (typeof TABLE_SCOPE_EVENT_TYPES)[number]
+
+export type TableScopeEvent = Extract<ConferenceTableEvent, { type: TableScopeEventType }>
+
+export function isTableScopeEvent(event: ConferenceTableEvent): event is TableScopeEvent {
+  return (TABLE_SCOPE_EVENT_TYPES as readonly string[]).includes(event.type)
+}
+
+export const TABLE_SCOPE_ID = 'table'
 
 export function isMeetingLength(value: number): value is MeetingLengthMinutes {
   return (MEETING_LENGTHS as readonly number[]).includes(value)
@@ -270,7 +305,7 @@ export function parseConferenceTableEvent(value: unknown): ConferenceTableEvent 
       ) {
         return null
       }
-      return {
+      const event: ConferenceTableEvent = {
         ...base,
         type,
         incidentId: value.incidentId,
@@ -279,6 +314,11 @@ export function parseConferenceTableEvent(value: unknown): ConferenceTableEvent 
         ruleId: value.ruleId,
         note: value.note,
       }
+      if (value.addressedToId !== undefined) {
+        if (!isId(value.addressedToId)) return null
+        return { ...event, addressedToId: value.addressedToId }
+      }
+      return event
     }
     case 'confessed':
     case 'resumed':
@@ -295,6 +335,20 @@ export function parseConferenceTableEvent(value: unknown): ConferenceTableEvent 
     case 'item_deleted':
       if (!isId(value.targetId)) return null
       return { ...base, type, targetId: value.targetId }
+    case 'table_created':
+    case 'participant_joined':
+    case 'participant_renamed':
+      if (typeof value.name !== 'string' || !value.name.trim()) return null
+      return { ...base, type, name: value.name.trim() }
+    case 'owner_transferred':
+      if (!isId(value.toDeviceId)) return null
+      return { ...base, type, toDeviceId: value.toDeviceId }
+    case 'participant_left':
+    case 'participant_removed':
+      if (!isId(value.subjectDeviceId)) return null
+      return { ...base, type, subjectDeviceId: value.subjectDeviceId }
+    case 'table_rekey':
+      return { ...base, type }
     default: {
       const neverType: never = type
       return neverType

@@ -152,6 +152,13 @@ export const amberBadgeClass =
 /** Checkbox. Native input, site accent. */
 export const checkboxClass = 'h-5 w-5 accent-blue-600'
 
+/** DeviceSyncModal.tsx pairing code */
+export const pairingCodeClass =
+  'text-4xl font-bold tracking-[0.35em] text-slate-900 dark:text-slate-50 tabular-nums'
+
+/** Plan status dot for Live */
+export const liveDotClass = 'inline-block w-2 h-2 rounded-full bg-green-600 mr-2'
+
 /** Button rows on a phone */
 export const buttonRowClass = 'flex flex-col sm:flex-row gap-3 sm:justify-end'
 

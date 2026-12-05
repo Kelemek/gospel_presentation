@@ -18,6 +18,10 @@ import {
 import { useConferenceTableTimer } from '@/hooks/useConferenceTableTimer'
 import { canSetSessionLength, pausesForSession, type BuiltSession } from '@/lib/conferenceTable/buildSessions'
 import {
+  lengthAuthoritySession,
+  type TableMembership,
+} from '@/lib/conferenceTable/conferenceTableMembership'
+import {
   MEETING_LENGTHS,
   isMeetingLength,
   type MeetingLengthMinutes,
@@ -38,6 +42,7 @@ export default function ConferenceTableTimerCard({
   soundEnabled,
   vibrateEnabled,
   onLength,
+  table = null,
 }: {
   session: BuiltSession
   deviceId: string
@@ -45,6 +50,7 @@ export default function ConferenceTableTimerCard({
   soundEnabled: boolean
   vibrateEnabled: boolean
   onLength: (lengthMinutes: MeetingLengthMinutes) => void
+  table?: TableMembership | null
 }) {
   const timer = useConferenceTableTimer({
     startedAt: session.discussStartedAt,
@@ -54,7 +60,12 @@ export default function ConferenceTableTimerCard({
     soundEnabled,
     vibrateEnabled,
   })
-  const canChange = canSetSessionLength(session, deviceId)
+  const authority = table ? lengthAuthoritySession(session, table) : session
+  const canChange = canSetSessionLength(authority, deviceId)
+  const ownerName =
+    authority.participants.find(
+      (person) => person.deviceId === authority.ownerDeviceId || person.id === authority.ownerDeviceId
+    )?.name || 'The table owner'
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<string>(String(session.lengthMinutes))
   const percent = Math.round(timer.progress * 100)
@@ -87,7 +98,11 @@ export default function ConferenceTableTimerCard({
         >
           Change length
         </button>
-      ) : null}
+      ) : (
+        <p className="text-sm text-slate-600 dark:text-slate-300 mt-3">
+          {ownerName} set {session.lengthMinutes} minutes.
+        </p>
+      )}
       {open ? (
         <ConferenceTableModal
           title="Meeting length"

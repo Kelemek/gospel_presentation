@@ -61,9 +61,16 @@ export default function ConferenceTableRuleBrokenDialog({
   const [ruleId, setRuleId] = useState<ConferenceRuleId>(incident?.ruleId ?? 'not-sure')
   const [note, setNote] = useState(incident?.note ?? '')
   const [help, setHelp] = useState(false)
+  const [addressedToId, setAddressedToId] = useState(incident?.addressedToId ?? '')
 
   const names = people.length > 0 ? people : [{ id: deviceId, name: 'You' }]
-  const raisedById = sinnedAgainst.includes(deviceId) ? deviceId : (sinnedAgainst[0] ?? deviceId)
+  const askTarget = names.length >= 3
+  const handTowardIds = askTarget
+    ? names.map((person) => person.id).filter((id) => id !== addressedToId)
+    : sinnedAgainst
+  const raisedById = (askTarget ? handTowardIds : sinnedAgainst).includes(deviceId)
+    ? deviceId
+    : ((askTarget ? handTowardIds : sinnedAgainst)[0] ?? deviceId)
   const helperName = personName(names, raisedById) || 'The person who raised a hand'
   const confession = note.trim() || '…'
   const active = incident
@@ -80,25 +87,46 @@ export default function ConferenceTableRuleBrokenDialog({
         <div className="space-y-4">
           <p className={infoNoticeClass}>Raise your hand. Do not speak.</p>
           <p className="text-slate-700 dark:text-slate-200">Do not deny or justify. Believe them.</p>
-          <ConferenceTableListbox
-            multiple
-            label="Who was sinned against?"
-            value={sinnedAgainst}
-            options={names.map((person) => ({ value: person.id, label: person.name }))}
-            onChange={(value) => setSinnedAgainst(value.length > 0 ? value : sinnedAgainst)}
-          />
+          {askTarget ? (
+            <div className="space-y-2">
+              <p className={labelClass}>Who is the hand raised toward?</p>
+              <div className="flex flex-col gap-2">
+                {names.map((person) => (
+                  <button
+                    key={person.id}
+                    type="button"
+                    className={addressedToId === person.id ? toggleSelectedClass : toggleIdleClass}
+                    aria-pressed={addressedToId === person.id}
+                    onClick={() => setAddressedToId(person.id)}
+                  >
+                    {person.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <ConferenceTableListbox
+              multiple
+              label="Who was sinned against?"
+              value={sinnedAgainst}
+              options={names.map((person) => ({ value: person.id, label: person.name }))}
+              onChange={(value) => setSinnedAgainst(value.length > 0 ? value : sinnedAgainst)}
+            />
+          )}
           <button
             type="button"
             className={`${primaryButtonClass} w-full sm:w-auto`}
+            disabled={askTarget && !addressedToId}
             onClick={() => {
               void write(
                 {
                   type: 'rule_broken',
                   incidentId,
                   raisedById,
-                  towardIds: sinnedAgainst,
+                  towardIds: handTowardIds,
                   ruleId: 'not-sure',
                   note: '',
+                  ...(askTarget && addressedToId ? { addressedToId } : {}),
                 },
                 openedAt
               ).then((ok) => {
@@ -150,7 +178,8 @@ export default function ConferenceTableRuleBrokenDialog({
                       type: 'rule_broken',
                       incidentId,
                       raisedById: active?.raisedById ?? raisedById,
-                      towardIds: active?.towardIds ?? sinnedAgainst,
+                      towardIds: askTarget ? handTowardIds : (active?.towardIds ?? sinnedAgainst),
+                      ...(addressedToId ? { addressedToId } : {}),
                       ruleId,
                       note,
                     },

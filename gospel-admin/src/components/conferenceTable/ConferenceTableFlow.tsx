@@ -48,6 +48,10 @@ import {
   type CarriedIssue,
 } from '@/lib/conferenceTable/buildSessions'
 import {
+  lengthAuthoritySession,
+  type TableMembership,
+} from '@/lib/conferenceTable/conferenceTableMembership'
+import {
   createConferenceTableId,
   isMeetingLength,
   MEETING_LENGTHS,
@@ -235,11 +239,15 @@ export function ConferenceTableSettings({
   onSettings,
   onBack,
   onRoster,
+  linked = false,
+  onTableLink,
 }: {
   settings: ConferenceTableSettings
   onSettings: (next: ConferenceTableSettings) => Promise<void>
   onBack: () => void
   onRoster: ((people: Person[]) => Promise<void>) | null
+  linked?: boolean
+  onTableLink?: () => void
 }) {
   const [name, setName] = useState(settings.displayName)
   const [added, setAdded] = useState('')
@@ -322,8 +330,15 @@ export function ConferenceTableSettings({
         }}
       />
       <p className={infoNoticeClass}>
-        Phones are not linked yet. Transcription stays off. Sound and vibration stay off until you turn them on.
+        {linked
+          ? 'This phone shares the table log. Transcription stays off. Sound and vibration stay off until you turn them on.'
+          : 'Phones are not linked yet. Transcription stays off. Sound and vibration stay off until you turn them on.'}
       </p>
+      {onTableLink ? (
+        <button type="button" className={`${primaryButtonClass} w-full sm:w-auto`} onClick={onTableLink}>
+          Table link
+        </button>
+      ) : null}
       <button type="button" className={`${secondaryButtonClass} w-full sm:w-auto`} onClick={onBack}>
         Back
       </button>
@@ -360,18 +375,23 @@ export function ConferenceTableSettings({
 export function ConferenceTableGetReady({
   settings,
   session,
+  table = null,
   onSettings,
   onAppend,
 }: {
   settings: ConferenceTableSettings
   session: BuiltSession
+  table?: TableMembership | null
   onSettings: (next: ConferenceTableSettings) => Promise<void>
   onAppend: AppendEvent
 }) {
   const [name, setName] = useState(settings.displayName)
   const [added, setAdded] = useState('')
-  const canLength = canSetSessionLength(session, settings.deviceId)
-  const owner = session.participants.find((person) => person.deviceId === session.ownerDeviceId)
+  const authority = table ? lengthAuthoritySession(session, table) : session
+  const canLength = canSetSessionLength(authority, settings.deviceId)
+  const owner = authority.participants.find(
+    (person) => person.deviceId === authority.ownerDeviceId || person.id === authority.ownerDeviceId
+  )
   const roles = rolesFor(session.participants, session.leaderId, session.recorderId)
   const toggleReady = useChecklistToggle(session.checks, (keys) => {
     void onAppend(
@@ -646,11 +666,13 @@ export function ConferenceTableDiscuss({
   settings,
   session,
   carriedOver,
+  table = null,
   onAppend,
 }: {
   settings: ConferenceTableSettings
   session: BuiltSession
   carriedOver: CarriedIssue[]
+  table?: TableMembership | null
   onAppend: AppendEvent
 }) {
   const recorder = personName(session.participants, session.recorderId) || 'Recorder'
@@ -790,6 +812,7 @@ export function ConferenceTableDiscuss({
       <div className="order-1 lg:order-2">
         <ConferenceTableTimerCard
           session={session}
+          table={table}
           deviceId={settings.deviceId}
           running
           soundEnabled={settings.soundEnabled}
@@ -811,11 +834,13 @@ export function ConferenceTableDiscuss({
 export function ConferenceTableClose({
   settings,
   session,
+  table = null,
   onAppend,
   onSummary,
 }: {
   settings: ConferenceTableSettings
   session: BuiltSession
+  table?: TableMembership | null
   onAppend: AppendEvent
   onSummary: () => void
 }) {
@@ -834,6 +859,7 @@ export function ConferenceTableClose({
     <div className={`${pageContainerClass} ${sessionColumnClass} ${aboveBarClass} space-y-6`}>
       <ConferenceTableTimerCard
         session={session}
+        table={table}
         deviceId={settings.deviceId}
         running
         soundEnabled={settings.soundEnabled}

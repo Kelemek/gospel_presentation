@@ -13,6 +13,27 @@ import {
 } from '@/lib/conferenceTable/conferenceTableStorage'
 import { stampConferenceTableEvent } from '@/lib/conferenceTable/stampConferenceTableEvent'
 import { installTestLocalStorage, resetGospelStorageTestState } from '@/lib/testing/testLocalStorage'
+import { enableDeviceSyncLocal } from '@/lib/gospelDeviceSync/dirty'
+import { sealLiveSignal, type LiveSignal } from '@/lib/conferenceTable/conferenceTableLive'
+import { webcrypto } from 'node:crypto'
+import { TextDecoder, TextEncoder } from 'node:util'
+
+const mockLive: { onCipher: ((ciphertext: string) => void) | null } = { onCipher: null }
+
+jest.mock('@/lib/conferenceTable/conferenceTableLiveTransport', () => ({
+  subscribeConferenceTableLive: (
+    _channelName: string,
+    onCipher: (ciphertext: string) => void,
+    onStatus: (status: 'live' | 'reconnecting') => void
+  ) => {
+    mockLive.onCipher = onCipher
+    onStatus('live')
+    return () => {
+      mockLive.onCipher = null
+    }
+  },
+  publishConferenceTableLive: jest.fn(async () => undefined),
+}))
 
 jest.mock('@/components/ScriptureModal', () => ({
   __esModule: true,
@@ -55,7 +76,14 @@ function expectButtonRecipe(button: HTMLElement) {
 }
 
 describe('Conference Table phase 1', () => {
+  beforeAll(() => {
+    Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
+    Object.defineProperty(globalThis, 'TextEncoder', { value: TextEncoder, configurable: true })
+    Object.defineProperty(globalThis, 'TextDecoder', { value: TextDecoder, configurable: true })
+  })
+
   beforeEach(async () => {
+    mockLive.onCipher = null
     await resetGospelStorageTestState()
     installTestLocalStorage()
     searchParams.__testSearchParams = new URLSearchParams()
@@ -279,5 +307,74 @@ describe('Conference Table phase 1', () => {
     render(<ConferenceTablePrintPage />)
     expect(await screen.findByText(/Raised voices/)).toBeInTheDocument()
     expect(screen.getByText(/Speak the truth in love/)).toBeInTheDocument()
+  })
+
+  it('shows the history disclosure before creating an invite code', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(await screen.findByRole('button', { name: 'Table link' }))
+    await user.click(await screen.findByRole('button', { name: 'Invite someone to this table' }))
+    expect(
+      screen.getByText(
+        'Anyone you invite will see all past and future sessions at this table, including notes and confessions.'
+      )
+    ).toBeInTheDocument()
+    screen.getAllByRole('button').forEach(expectButtonRecipe)
+  })
+
+  it('asks who the hand is toward when three people are present', async () => {
+    const user = userEvent.setup()
+    const settings = await loadConferenceTableSettings()
+    await saveConferenceTableSettings({
+      ...settings,
+      displayName: 'Ada',
+      people: [
+        { id: settings.deviceId, name: 'Ada', deviceId: settings.deviceId },
+        { id: 'person-b', name: 'Bo', deviceId: 'person-b' },
+        { id: 'person-c', name: 'Cy', deviceId: 'person-c' },
+      ],
+    })
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.click(await screen.findByRole('button', { name: 'Rule broken' }))
+    expect(screen.getByText('Who is the hand raised toward?')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'I understand' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Bo' }))
+    expect(screen.getByRole('button', { name: 'I understand' })).toBeEnabled()
+  })
+
+  it('opens Rule broken when another phone raises a hand', async () => {
+    const user = userEvent.setup()
+    const settings = settingsWithDisplayName(await loadConferenceTableSettings(), 'Ada')
+    await saveConferenceTableSettings(settings)
+    enableDeviceSyncLocal('dGVzdC1zeW5jLWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=', 'table')
+    await appendConferenceTableEvent(
+      stampConferenceTableEvent(settings.deviceId, 'session-live', '2026-12-05T15:00:00.000Z', {
+        type: 'session_started',
+        participants: settings.people,
+        leaderId: settings.deviceId,
+        recorderId: settings.deviceId,
+        lengthMinutes: 30,
+      })
+    )
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Resume' }))
+    await waitFor(() => {
+      expect(mockLive.onCipher).not.toBeNull()
+    })
+    const signal: LiveSignal = {
+      eventId: 'hand-live',
+      deviceId: 'other-phone',
+      type: 'rule_broken_raised',
+      sessionId: 'session-live',
+      at: new Date().toISOString(),
+      name: 'Bo',
+      incidentId: 'incident-live',
+    }
+    const box = await sealLiveSignal(signal, 'dGVzdC1zeW5jLWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=')
+    mockLive.onCipher?.(box)
+    expect(await screen.findByRole('button', { name: /Bo raised a hand/ })).toBeInTheDocument()
+    expect(await screen.findByText('Which rule?')).toBeInTheDocument()
   })
 })

@@ -19,9 +19,20 @@ const mockDeriveStorageId = jest.fn(async () => 'storage-id')
 
 jest.mock('@/lib/gospelDeviceSync/dirty', () => ({
   isDeviceSyncActive: () => mockIsDeviceSyncActive(),
+  isTableSyncActive: () => false,
   getDirtyKeys: () => mockGetDirtyKeys(),
   emitDeviceSyncStateChanged: jest.fn(),
+  emitTableSyncStateChanged: jest.fn(),
   readSyncKeyBase64: () => mockReadSyncKeyBase64(),
+  readTableSyncKeyBase64: () => null,
+}))
+
+jest.mock('@/lib/conferenceTable/conferenceTableSyncSession', () => ({
+  isConferenceTableSessionOpen: () => false,
+}))
+
+jest.mock('@/lib/conferenceTable/conferenceTableStorage', () => ({
+  loadConferenceTableSettings: async () => ({ deviceId: 'device-test' }),
 }))
 
 jest.mock('@/lib/gospelDeviceSync/client', () => ({

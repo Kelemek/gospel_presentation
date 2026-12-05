@@ -26,6 +26,7 @@ export type ConferenceTableSettings = {
   soundEnabled: boolean
   vibrateEnabled: boolean
   transcriptionOptIn: false
+  acceptedRekeyEventId?: string
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -64,6 +65,9 @@ export function parseConferenceTableSettings(raw: string | null): ConferenceTabl
     soundEnabled: parsed.soundEnabled === true,
     vibrateEnabled: parsed.vibrateEnabled === true,
     transcriptionOptIn: false,
+    ...(typeof parsed.acceptedRekeyEventId === 'string' && parsed.acceptedRekeyEventId
+      ? { acceptedRekeyEventId: parsed.acceptedRekeyEventId }
+      : {}),
   }
 }
 
@@ -167,6 +171,16 @@ export async function loadConferenceTableEvents(): Promise<ConferenceTableEvent[
     events.push(...parseConferenceTableEventList(await gospelStorageGet(key)))
   }
   return events
+}
+
+export async function readConferenceTableLogMap(): Promise<Record<string, string>> {
+  const keys = await listLogKeys()
+  const entries: Record<string, string> = {}
+  for (const key of keys) {
+    const value = await gospelStorageGet(key)
+    if (value != null && value !== '') entries[key] = value
+  }
+  return entries
 }
 
 export async function appendConferenceTableEvent(event: ConferenceTableEvent): Promise<boolean> {

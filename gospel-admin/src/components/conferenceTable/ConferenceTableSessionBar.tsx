@@ -7,6 +7,7 @@ import {
   buttonRowClass,
   dangerButtonClass,
   infoNoticeClass,
+  liveDotClass,
   primaryButtonClass,
   sessionBarClass,
   sessionColumnClass,
@@ -20,8 +21,10 @@ import {
 import { CONFERENCE_TABLE_PASSAGE_REFERENCE } from '@/lib/conferenceTable/conferenceTableSteps'
 
 export default function ConferenceTableSessionBar({
+  liveStatus = 'off',
   onRuleBroken,
 }: {
+  liveStatus?: 'off' | 'live' | 'reconnecting'
   onRuleBroken: () => void
 }) {
   const short = useShortViewport(500)
@@ -31,6 +34,12 @@ export default function ConferenceTableSessionBar({
   return (
     <div className={sessionBarClass}>
       <div className={`${sessionColumnClass} lg:max-w-5xl space-y-3`}>
+        {liveStatus === 'off' ? null : (
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            {liveStatus === 'live' ? <span className={liveDotClass} aria-hidden /> : null}
+            {liveStatus === 'live' ? 'Live' : 'Reconnecting, changes will still sync'}
+          </p>
+        )}
         {short ? null : (
           <div>
             <button
