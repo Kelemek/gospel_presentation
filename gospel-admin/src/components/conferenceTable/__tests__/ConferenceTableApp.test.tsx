@@ -127,8 +127,11 @@ describe('Conference Table phase 1', () => {
     expect(screen.queryByText('Rule One - Be Honest')).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Your name'), 'Ada')
-    await user.click(screen.getByRole('checkbox', { name: /quiet place/i }))
-    await user.click(screen.getByRole('checkbox', { name: /Four Rules are where/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /quiet place/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Four Rules are where/i }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
+    })
     await user.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(await screen.findByRole('button', { name: 'Skip' })).toBeInTheDocument()
@@ -152,7 +155,10 @@ describe('Conference Table phase 1', () => {
 
     expect(await screen.findByRole('button', { name: 'Finish' })).toBeDisabled()
     expect(screen.getAllByRole('button', { name: 'Rule broken' })).toHaveLength(1)
-    await user.click(screen.getByRole('checkbox', { name: /closing prayer/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /closing prayer/i }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled()
+    })
     await user.click(screen.getByRole('button', { name: 'Finish' }))
     expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Rule broken' })).not.toBeInTheDocument()
