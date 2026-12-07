@@ -33,6 +33,7 @@ import {
 } from '@/lib/conferenceTable/conferenceTableAnalytics'
 import { buildSessions, type BuiltSession } from '@/lib/conferenceTable/buildSessions'
 import { buildTableMembership } from '@/lib/conferenceTable/conferenceTableMembership'
+import { deliverCardSignal } from '@/lib/conferenceTable/conferenceTableCardSync'
 import { publishConferenceTableEvent } from '@/lib/conferenceTable/conferenceTableLink'
 import {
   liveSignalToEvent,
@@ -205,6 +206,7 @@ export default function ConferenceTableApp() {
     deviceId: settings?.deviceId ?? '',
     onStatus: (status) => setLiveStatus(tableKey ? status : 'off'),
     onSignal: (signal) => {
+      deliverCardSignal(signal)
       const event = liveSignalToEvent(signal)
       if (event) {
         setOverlay((current) => (current.some((item) => item.id === event.id) ? current : [...current, event]))

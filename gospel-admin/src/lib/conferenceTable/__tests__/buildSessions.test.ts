@@ -229,4 +229,13 @@ describe('buildSessions', () => {
     expect(session?.step).toBe('discuss')
     expect(session?.discussStartedAt).toBe(at(4))
   })
+
+  it('still loads a log that contains checklist_set', () => {
+    const view = buildSessions([
+      started(),
+      event('checklist_set', { keys: ['quiet-place', 'passage-read'] }, 'checks-1'),
+    ])
+    expect(view.activeSession?.checks).toEqual(['quiet-place', 'passage-read'])
+    expect(view.activeSession?.step).toBe('get-ready')
+  })
 })

@@ -41,6 +41,8 @@ export type LiveSignal = {
   problem?: string
   solution?: string
   step?: SessionStepId
+  cardIndex?: number
+  completedStep?: SessionStepId
   note?: string
 }
 
@@ -98,6 +100,12 @@ export function parseLiveSignal(value: unknown): LiveSignal | null {
   if (typeof value.solution === 'string') signal.solution = value.solution
   if (typeof value.step === 'string' && (SESSION_STEPS as readonly string[]).includes(value.step)) {
     signal.step = value.step as SessionStepId
+  }
+  if (typeof value.cardIndex === 'number' && Number.isInteger(value.cardIndex) && value.cardIndex >= 0) {
+    signal.cardIndex = value.cardIndex
+  }
+  if (typeof value.completedStep === 'string' && (SESSION_STEPS as readonly string[]).includes(value.completedStep)) {
+    signal.completedStep = value.completedStep as SessionStepId
   }
   if (typeof value.note === 'string') signal.note = value.note
   return signal
@@ -186,9 +194,11 @@ export function liveSignalToEvent(signal: LiveSignal): ConferenceTableEvent | nu
     case 'session_length_set':
       if (!signal.lengthMinutes) return null
       return { ...base, type: 'session_length_set', lengthMinutes: signal.lengthMinutes }
-    case 'step_changed':
-      if (!signal.step) return null
-      return { ...base, type: 'step_completed', step: signal.step }
+    case 'step_changed': {
+      const completed = completedStepFromSignal(signal)
+      if (!completed) return null
+      return { ...base, type: 'step_completed', step: completed }
+    }
     case 'issue_added':
       if (!signal.issueId || signal.problem == null || signal.solution == null) return null
       return {
@@ -272,6 +282,36 @@ export function liveSignalsForEvent(event: ConferenceTableEvent, name: string): 
       return neverType
     }
   }
+}
+
+export function buildCardStepSignal(input: {
+  eventId: string
+  deviceId: string
+  sessionId: string
+  at: string
+  name: string
+  step: SessionStepId
+  cardIndex: number
+  issueId?: string
+  completedStep?: SessionStepId | null
+}): LiveSignal {
+  return {
+    eventId: input.eventId,
+    deviceId: input.deviceId,
+    type: 'step_changed',
+    sessionId: input.sessionId,
+    at: input.at,
+    name: input.name,
+    step: input.step,
+    cardIndex: input.cardIndex,
+    ...(input.issueId ? { issueId: input.issueId } : {}),
+    ...(input.completedStep ? { completedStep: input.completedStep } : {}),
+  }
+}
+
+function completedStepFromSignal(signal: LiveSignal): SessionStepId | null {
+  if (signal.cardIndex == null) return signal.step ?? null
+  return signal.completedStep ?? null
 }
 
 export function vibrateForRuleBroken(): void {

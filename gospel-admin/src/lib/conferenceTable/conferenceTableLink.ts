@@ -7,6 +7,7 @@ import {
   conferenceTableLiveChannelName,
   liveSignalsForEvent,
   sealLiveSignal,
+  type LiveSignal,
 } from '@/lib/conferenceTable/conferenceTableLive'
 import { publishConferenceTableLive } from '@/lib/conferenceTable/conferenceTableLiveTransport'
 import {
@@ -42,19 +43,28 @@ async function pushTableNow(): Promise<void> {
   await pushDirtyKeys(syncKey, storageId, 'table', settings.deviceId)
 }
 
+async function publishSealedSignal(signal: LiveSignal): Promise<boolean> {
+  const syncKey = readTableSyncKeyBase64()
+  if (!syncKey) return false
+  try {
+    const channelName = await conferenceTableLiveChannelName(syncKey)
+    await publishConferenceTableLive(channelName, await sealLiveSignal(signal, syncKey))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function publishConferenceTableSignal(signal: LiveSignal): Promise<boolean> {
+  return publishSealedSignal(signal)
+}
+
 export async function publishConferenceTableEvent(
   event: Parameters<typeof liveSignalsForEvent>[0],
   name: string
 ): Promise<void> {
-  const syncKey = readTableSyncKeyBase64()
-  if (!syncKey) return
-  const channelName = await conferenceTableLiveChannelName(syncKey)
   for (const signal of liveSignalsForEvent(event, name)) {
-    try {
-      await publishConferenceTableLive(channelName, await sealLiveSignal(signal, syncKey))
-    } catch {
-      /* the next sync pull still delivers the log */
-    }
+    await publishSealedSignal(signal)
   }
 }
 
