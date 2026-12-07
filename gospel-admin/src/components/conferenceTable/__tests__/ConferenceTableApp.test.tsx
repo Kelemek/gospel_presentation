@@ -129,6 +129,8 @@ function expectButtonRecipe(button: HTMLElement) {
 }
 
 describe('Conference Table phase 1', () => {
+  let mediaPauseSpy: jest.SpiedFunction<HTMLMediaElement['pause']> | undefined
+
   beforeAll(() => {
     Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
     Object.defineProperty(globalThis, 'TextEncoder', { value: TextEncoder, configurable: true })
@@ -158,6 +160,12 @@ describe('Conference Table phase 1', () => {
         cached: false,
       }),
     })) as jest.Mock
+    mediaPauseSpy = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    mediaPauseSpy?.mockRestore()
+    mediaPauseSpy = undefined
   })
 
   it('uses the site button recipes and no native prompts', () => {
@@ -320,10 +328,11 @@ describe('Conference Table phase 1', () => {
     await user.click(goToClose)
     const amenSummary = await screen.findByRole('button', { name: /Amen: see summary/i })
     await user.click(amenSummary)
-    const finish = await screen.findByRole('button', { name: 'Finish' })
-    expect(finish).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Rule broken' })).not.toBeInTheDocument()
-    await user.click(finish)
+    await screen.findByRole('heading', { name: /^Summary$/i })
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Rule broken' })).not.toBeInTheDocument()
+    })
+    await user.click(await screen.findByRole('button', { name: 'Finish' }))
     expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument()
   })
 
