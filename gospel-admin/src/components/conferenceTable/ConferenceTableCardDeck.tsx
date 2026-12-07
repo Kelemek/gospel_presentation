@@ -30,6 +30,7 @@ import {
   sessionHeadingClass,
   sessionInfoNoticeClass,
   sessionListRowClass,
+  sessionNavRowClass,
   sessionPageContainerClass,
   sessionColumnClass,
   smallButtonClass,
@@ -483,14 +484,27 @@ export function ConferenceTableCardDeck({
       </div>
       {card.kind === 'close-summary' ? null : (
         <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-2">
-          <button
-            type="button"
-            className={`${primaryButtonClass} w-full min-h-[44px] min-w-0 max-w-full whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
-            disabled={!deck.nextEnabled}
-            onClick={handleNext}
-          >
-            {nextLabel}
-          </button>
+          <div className={deck.backVisible ? sessionNavRowClass : 'flex w-full min-w-0'}>
+            {deck.backVisible ? (
+              <button
+                type="button"
+                className={`${secondaryButtonClass} shrink-0 min-h-[44px] px-4 py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+                onClick={() => deck.goBack()}
+              >
+                Back
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={`${primaryButtonClass} min-h-[44px] min-w-0 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base ${
+                deck.backVisible ? 'flex-1' : 'w-full max-w-full'
+              }`}
+              disabled={!deck.nextEnabled}
+              onClick={handleNext}
+            >
+              {nextLabel}
+            </button>
+          </div>
           {deck.followLine ? (
             <p className="text-center text-xs text-slate-600 dark:text-slate-300 sm:text-sm">{deck.followLine}</p>
           ) : null}
@@ -498,15 +512,6 @@ export function ConferenceTableCardDeck({
             <p className={errorNoticeClass} role="alert">
               {deck.blockedReason}
             </p>
-          ) : null}
-          {deck.backVisible ? (
-            <button
-              type="button"
-              className={`${secondaryButtonClass} w-full min-h-[44px] min-w-0 max-w-full py-2.5 text-sm sm:mx-auto sm:min-h-[48px] sm:w-auto sm:py-3 sm:text-base`}
-              onClick={() => deck.goBack()}
-            >
-              Back
-            </button>
           ) : null}
         </div>
       )}

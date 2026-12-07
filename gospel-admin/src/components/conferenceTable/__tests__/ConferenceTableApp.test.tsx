@@ -175,6 +175,19 @@ describe('Conference Table phase 1', () => {
     }
   })
 
+  it('places Back and Next on one row at phone width when both show', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.click(await screen.findByRole('button', { name: /Swipe or tap Next|^Next$/i }))
+    await screen.findByRole('heading', { name: /Who is at the table/i })
+    const back = await screen.findByRole('button', { name: 'Back' })
+    const next = await screen.findByRole('button', { name: 'Next' })
+    const row = back.parentElement
+    expect(row).toBe(next.parentElement)
+    expect(row).toHaveClass('flex-row')
+  })
+
   it('prevents horizontal page scroll on narrow viewports', async () => {
     render(<ConferenceTableApp />)
     await screen.findByRole('button', { name: 'Start a Conference Table' })

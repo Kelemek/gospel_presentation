@@ -13,6 +13,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
   sessionColumnClass,
+  sessionNavRowClass,
   toggleIdleClass,
   toggleSelectedClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
@@ -207,71 +208,73 @@ export default function ConferenceTableRuleBrokenDeck({
           </div>
         ) : null}
       </div>
-      <div className="flex flex-col gap-3" {...deck.handlers} style={{ touchAction: deck.touchAction }}>
-        {deck.card < 3 ? (
+      <div {...deck.handlers} style={{ touchAction: deck.touchAction }}>
+        <div className={sessionNavRowClass}>
           <button
             type="button"
-            className={`${primaryButtonClass} w-full`}
-            disabled={deck.card === 0 && askTarget && !addressedToId}
-            onClick={() => {
-              if (deck.card === 0) {
-                void write(
-                  {
+            className={`${secondaryButtonClass} shrink-0 min-h-[44px] px-4 py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+            disabled={!deck.backEnabled}
+            onClick={() => deck.goBack()}
+          >
+            Back
+          </button>
+          {deck.card < 3 ? (
+            <button
+              type="button"
+              className={`${primaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+              disabled={deck.card === 0 && askTarget && !addressedToId}
+              onClick={() => {
+                if (deck.card === 0) {
+                  void write(
+                    {
+                      type: 'rule_broken',
+                      incidentId,
+                      raisedById,
+                      towardIds: handTowardIds,
+                      ruleId: 'not-sure',
+                      note: '',
+                      ...(askTarget && addressedToId ? { addressedToId } : {}),
+                    },
+                    openedAt
+                  ).then((ok) => {
+                    if (ok) deck.goNext()
+                  })
+                  return
+                }
+                if (deck.card === 1) {
+                  deck.goNext()
+                  return
+                }
+                if (deck.card === 2) {
+                  void write({
                     type: 'rule_broken',
                     incidentId,
-                    raisedById,
+                    raisedById: active?.raisedById ?? raisedById,
                     towardIds: handTowardIds,
-                    ruleId: 'not-sure',
-                    note: '',
-                    ...(askTarget && addressedToId ? { addressedToId } : {}),
-                  },
-                  openedAt
-                ).then((ok) => {
-                  if (ok) deck.goNext()
-                })
-                return
-              }
-              if (deck.card === 1) {
+                    ...(addressedToId ? { addressedToId } : {}),
+                    ruleId,
+                    note,
+                  }).then((ok) => {
+                    if (ok) deck.goNext()
+                  })
+                  return
+                }
                 deck.goNext()
-                return
-              }
-              if (deck.card === 2) {
-                void write({
-                  type: 'rule_broken',
-                  incidentId,
-                  raisedById: active?.raisedById ?? raisedById,
-                  towardIds: handTowardIds,
-                  ...(addressedToId ? { addressedToId } : {}),
-                  ruleId,
-                  note,
-                }).then((ok) => {
-                  if (ok) deck.goNext()
-                })
-                return
-              }
-              deck.goNext()
-            }}
-          >
-            {deck.card === 1 ? 'I understand' : 'Next'}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={`${primaryButtonClass} w-full`}
-            disabled={!deck.resumeEnabled}
-            onClick={() => deck.resume()}
-          >
-            {deck.resumeLabel}
-          </button>
-        )}
-        <button
-          type="button"
-          className={`${secondaryButtonClass} w-full sm:w-auto sm:mx-auto`}
-          disabled={!deck.backEnabled}
-          onClick={() => deck.goBack()}
-        >
-          Back
-        </button>
+              }}
+            >
+              {deck.card === 1 ? 'I understand' : 'Next'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`${primaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+              disabled={!deck.resumeEnabled}
+              onClick={() => deck.resume()}
+            >
+              {deck.resumeLabel}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )

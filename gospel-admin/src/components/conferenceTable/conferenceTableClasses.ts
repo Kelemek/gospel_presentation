@@ -161,6 +161,9 @@ export const sessionPageContainerClass =
 
 export const sessionDeckStackClass = 'space-y-2 sm:space-y-4'
 
+/** Back + Next on one row at phone width */
+export const sessionNavRowClass = 'flex w-full min-w-0 flex-row items-stretch gap-2'
+
 export const sessionCardClass =
   'bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-600 p-3 sm:p-6'
 
