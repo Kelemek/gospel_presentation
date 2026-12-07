@@ -12,7 +12,6 @@ import type { ConferenceTableDeck } from '@/components/conferenceTable/useConfer
 import type { AppendEvent } from '@/components/conferenceTable/ConferenceTableFlow'
 import {
   aboveBarClass,
-  avatarClass,
   badgeClass,
   buttonGrowClass,
   cardClass,
@@ -21,10 +20,17 @@ import {
   groupLabelClass,
   infoNoticeClass,
   listPanelClass,
-  listRowClass,
-  pageContainerClass,
   primaryButtonClass,
+  roleToggleIdleClass,
+  roleToggleSelectedClass,
   secondaryButtonClass,
+  sessionAvatarClass,
+  sessionCardClass,
+  sessionDeckStackClass,
+  sessionHeadingClass,
+  sessionInfoNoticeClass,
+  sessionListRowClass,
+  sessionPageContainerClass,
   sessionColumnClass,
   smallButtonClass,
   successNoticeClass,
@@ -235,7 +241,7 @@ export function ConferenceTableCardDeck({
 
   return (
     <div
-      className={`${pageContainerClass} ${sessionColumnClass} ${card.kind === 'close-summary' ? '' : aboveBarClass} space-y-4`}
+      className={`${sessionPageContainerClass} ${sessionColumnClass} ${sessionDeckStackClass} ${card.kind === 'close-summary' ? '' : aboveBarClass}`}
       aria-roledescription="carousel"
     >
       <div className="sr-only" aria-live="polite">
@@ -256,37 +262,37 @@ export function ConferenceTableCardDeck({
           <div
             ref={liveRef}
             tabIndex={-1}
-            className={`${cardClass} p-6`}
+            className={sessionCardClass}
             role="group"
             aria-label={progress}
           >
             {card.kind === 'get-ready-place' ? (
-              <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100 text-center">
+              <h2 className={`${sessionHeadingClass} text-center`}>
                 Find a quiet place, preferably a table you do not usually use.
               </h2>
             ) : null}
             {card.kind === 'get-ready-people' ? (
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Who is at the table?</h2>
+              <div className="space-y-3">
+                <h2 className={sessionHeadingClass}>Who is at the table?</h2>
                 <ul className={listPanelClass}>
                   {session.participants.map((person) => (
                     <li
                       key={person.id}
-                      className={`${listRowClass} flex min-w-0 flex-wrap items-center gap-2 sm:gap-3`}
+                      className={`${sessionListRowClass} flex min-w-0 items-center gap-2`}
                     >
-                      <span className={avatarClass} aria-hidden>
+                      <span className={sessionAvatarClass} aria-hidden>
                         {person.name.slice(0, 1).toUpperCase()}
                       </span>
-                      <span className="min-w-0 flex-1">{person.name}</span>
+                      <span className="min-w-0 flex-1 truncate">{person.name}</span>
                       {(person.deviceId === authority.ownerDeviceId || person.id === authority.ownerDeviceId) &&
                       owner ? (
                         <span className={badgeClass}>Owner</span>
                       ) : null}
-                      <div className="flex w-full min-w-0 gap-2 sm:ml-auto sm:w-auto">
+                      <div className="flex shrink-0 gap-1 sm:gap-2">
                         <button
                           type="button"
                           className={
-                            roles.leaderId === person.id ? toggleSelectedClass : toggleIdleClass
+                            roles.leaderId === person.id ? roleToggleSelectedClass : roleToggleIdleClass
                           }
                           aria-pressed={roles.leaderId === person.id}
                           aria-label={`${person.name}, Leader`}
@@ -299,7 +305,7 @@ export function ConferenceTableCardDeck({
                         <button
                           type="button"
                           className={
-                            roles.recorderId === person.id ? toggleSelectedClass : toggleIdleClass
+                            roles.recorderId === person.id ? roleToggleSelectedClass : roleToggleIdleClass
                           }
                           aria-pressed={roles.recorderId === person.id}
                           aria-label={`${person.name}, Recorder`}
@@ -313,9 +319,9 @@ export function ConferenceTableCardDeck({
                     </li>
                   ))}
                 </ul>
-                <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
                   <input
-                    className={`${fieldClass} min-h-[48px]`}
+                    className={`${fieldClass} min-h-[44px] sm:min-h-[48px]`}
                     aria-label="Add a person"
                     value={added}
                     onChange={(event) => setAdded(event.target.value)}
@@ -334,26 +340,26 @@ export function ConferenceTableCardDeck({
                   </button>
                 </div>
                 {onTableLink ? (
-                  <>
-                    <p className={infoNoticeClass}>
+                  <div className="space-y-2">
+                    <p className={sessionInfoNoticeClass}>
                       {linked
-                        ? 'This phone shares the table log. Transcription stays off.'
-                        : 'Link another phone at this table so everyone shares the same session log.'}
+                        ? 'This phone shares the table log.'
+                        : 'Link another phone so everyone shares this table session log.'}
                     </p>
                     <button
                       type="button"
-                      className={`${primaryButtonClass} w-full sm:w-auto`}
+                      className={`${primaryButtonClass} w-full min-h-[44px] py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base sm:w-auto`}
                       onClick={onTableLink}
                     >
                       Table link
                     </button>
-                  </>
+                  </div>
                 ) : null}
               </div>
             ) : null}
             {card.kind === 'get-ready-length' ? (
-              <div className="space-y-3">
-                <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Meeting length</h2>
+              <div className="space-y-2 sm:space-y-3">
+                <h2 className={sessionHeadingClass}>Meeting length</h2>
                 {canLength ? (
                   <ConferenceTableListbox
                     label="Meeting length"
@@ -382,11 +388,11 @@ export function ConferenceTableCardDeck({
               </div>
             ) : null}
             {card.kind === 'get-ready-see' ? (
-              <div className="space-y-4 text-center">
-                <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+              <div className="space-y-3 text-center sm:space-y-4">
+                <h2 className={sessionHeadingClass}>
                   Have Ephesians 4:25-32 and the Four Rules where everyone can see them.
                 </h2>
-                <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                <div className="flex flex-col justify-center gap-2 sm:flex-row">
                   <button type="button" className={secondaryButtonClass} onClick={() => setScriptureModal(true)}>
                     Eph 4:25-32
                   </button>
@@ -499,29 +505,32 @@ export function ConferenceTableCardDeck({
         </div>
       </div>
       {card.kind === 'close-summary' ? null : (
-        <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-3">
+        <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-2">
           <button
             type="button"
-            className={`${primaryButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center`}
+            className={`${primaryButtonClass} w-full min-h-[44px] min-w-0 max-w-full whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
             disabled={!deck.nextEnabled}
             onClick={handleNext}
           >
             {nextLabel}
           </button>
-          {deck.followLine ? <p className="text-sm text-slate-600 dark:text-slate-300 text-center">{deck.followLine}</p> : null}
+          {deck.followLine ? (
+            <p className="text-center text-xs text-slate-600 dark:text-slate-300 sm:text-sm">{deck.followLine}</p>
+          ) : null}
           {deck.blockedReason ? (
             <p className={errorNoticeClass} role="alert">
               {deck.blockedReason}
             </p>
           ) : null}
-          <button
-            type="button"
-            className={`${secondaryButtonClass} w-full min-w-0 max-w-full sm:mx-auto sm:w-auto`}
-            disabled={!deck.backVisible}
-            onClick={() => deck.goBack()}
-          >
-            Back
-          </button>
+          {deck.backVisible ? (
+            <button
+              type="button"
+              className={`${secondaryButtonClass} w-full min-h-[44px] min-w-0 max-w-full py-2.5 text-sm sm:mx-auto sm:min-h-[48px] sm:w-auto sm:py-3 sm:text-base`}
+              onClick={() => deck.goBack()}
+            >
+              Back
+            </button>
+          ) : null}
         </div>
       )}
       {card.kind === 'close-summary' ? (

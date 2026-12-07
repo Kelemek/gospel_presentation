@@ -3,6 +3,7 @@
 import {
   iconButtonClass,
   secondaryButtonClass,
+  sessionBarButtonClass,
   toolbarClass,
   toolbarInnerClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
@@ -28,9 +29,13 @@ export function ConferenceTableSessionToolbar({
 }) {
   return (
     <header className={`${toolbarClass} print-hide`} data-profile-sticky-header>
-      <div className={`${toolbarInnerClass} flex items-center justify-between gap-3 min-h-[40px]`}>
+      <div className={`${toolbarInnerClass} flex min-h-[40px] items-center justify-between gap-2 px-4 py-2 sm:gap-3 sm:px-5 sm:py-3`}>
         {exitVisible ? (
-          <button type="button" className={secondaryButtonClass} onClick={onExit}>
+          <button
+            type="button"
+            className={`${secondaryButtonClass} ${sessionBarButtonClass}`}
+            onClick={onExit}
+          >
             Exit
           </button>
         ) : (

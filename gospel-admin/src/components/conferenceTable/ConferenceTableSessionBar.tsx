@@ -8,6 +8,7 @@ import {
   dangerButtonClass,
   primaryButtonClass,
   secondaryButtonClass,
+  sessionBarButtonClass,
   sessionBarClass,
   sessionColumnClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
@@ -29,21 +30,21 @@ export default function ConferenceTableSessionBar({
         <div className={`${buttonRowClass} sm:justify-end`}>
           <button
             type="button"
-            className={`${secondaryButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
+            className={`${secondaryButtonClass} ${sessionBarButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
             onClick={() => setRulesOpen(true)}
           >
             Four Rules
           </button>
           <button
             type="button"
-            className={`${primaryButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
+            className={`${primaryButtonClass} ${sessionBarButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
             onClick={() => setScriptureOpen(true)}
           >
             Eph 4:25-32
           </button>
           <button
             type="button"
-            className={`${dangerButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
+            className={`${dangerButtonClass} ${sessionBarButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
             disabled={ruleDisabled}
             onClick={onRuleBroken}
           >

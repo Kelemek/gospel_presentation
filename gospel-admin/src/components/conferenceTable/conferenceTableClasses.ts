@@ -116,10 +116,10 @@ export const modalFooterClass =
 
 /** MemorizationPracticeReciteFooter.tsx made fixed, per the plan */
 export const sessionBarClass =
-  'fixed inset-x-0 bottom-0 z-40 min-w-0 overflow-x-hidden border-t border-slate-200 dark:border-slate-600 px-4 py-3 bg-slate-50 dark:bg-slate-900 print-hide pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+  'fixed inset-x-0 bottom-0 z-40 min-w-0 overflow-x-hidden border-t border-slate-200 dark:border-slate-600 bg-slate-50 px-3 py-2 dark:bg-slate-900 sm:px-4 sm:py-3 print-hide pb-[max(0.5rem,env(safe-area-inset-bottom))]'
 
-/** Plan: room for the bar. Shorter from sm where the buttons sit on one row. */
-export const aboveBarClass = 'pb-56 sm:pb-40'
+/** Plan: room for the fixed session bar. Tighter on phones with stacked bar buttons. */
+export const aboveBarClass = 'pb-48 sm:pb-36'
 
 /** Timer digits. No existing timer, so this is the plan's token-only choice. */
 export const timerDigitsClass = 'text-4xl font-bold tabular-nums text-slate-800 dark:text-slate-100'
@@ -153,6 +153,36 @@ export const pairingCodeClass =
 export const liveDotClass = 'inline-block w-2 h-2 rounded-full bg-green-600 mr-2'
 
 /** Button rows on a phone */
-export const buttonRowClass = 'flex w-full min-w-0 flex-col sm:flex-row gap-3 sm:justify-end'
+export const buttonRowClass = 'flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:gap-3 sm:justify-end'
+
+/** Active session card deck — less vertical scroll on phones */
+export const sessionPageContainerClass =
+  'container mx-auto min-w-0 max-w-full px-4 py-3 sm:px-5 sm:py-5'
+
+export const sessionDeckStackClass = 'space-y-2 sm:space-y-4'
+
+export const sessionCardClass =
+  'bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-600 p-3 sm:p-6'
+
+export const sessionListRowClass =
+  'w-full text-left px-3 py-2 text-sm text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-600 last:border-b-0 min-h-[44px]'
+
+export const sessionAvatarClass =
+  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-800 dark:bg-slate-600 dark:text-slate-100'
+
+export const roleToggleSelectedClass =
+  'min-h-[40px] shrink-0 cursor-pointer rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-100 sm:min-h-[44px] sm:rounded-lg sm:px-3 sm:py-2 sm:text-sm'
+
+export const roleToggleIdleClass =
+  'min-h-[40px] shrink-0 cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 sm:min-h-[44px] sm:rounded-lg sm:border-2 sm:px-3 sm:py-2 sm:text-sm'
+
+export const sessionInfoNoticeClass =
+  'rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs leading-snug text-blue-900 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-100 sm:px-3 sm:py-2 sm:text-sm'
+
+export const sessionHeadingClass =
+  'text-base font-semibold text-slate-800 dark:text-slate-100 sm:text-lg'
+
+export const sessionBarButtonClass =
+  'min-h-[44px] py-2 text-sm sm:min-h-[48px] sm:py-3 sm:text-base'
 
 export const buttonGrowClass = 'w-full sm:w-auto'
