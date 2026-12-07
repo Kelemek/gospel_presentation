@@ -261,12 +261,14 @@ describe('Conference Table phase 1', () => {
     await screen.findByRole('heading', { name: /What is the biblical solution/i })
     await user.click(await screen.findByRole('button', { name: 'Next' }))
     await screen.findByRole('heading', { name: /Is this resolved/i })
-    await user.click(await screen.findByRole('button', { name: 'Go to Close' }))
-
-    await user.click(screen.getByRole('button', { name: /Amen: see summary/ }))
-    expect(await screen.findByRole('button', { name: 'Finish' })).toBeInTheDocument()
+    const goToClose = await screen.findByRole('button', { name: 'Go to Close' })
+    await user.click(goToClose)
+    const amenSummary = await screen.findByRole('button', { name: /Amen: see summary/i })
+    await user.click(amenSummary)
+    const finish = await screen.findByRole('button', { name: 'Finish' })
+    expect(finish).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Rule broken' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    await user.click(finish)
     expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument()
   })
 
@@ -300,9 +302,11 @@ describe('Conference Table phase 1', () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)
     await startDeck(user)
+    await screen.findByRole('heading', { name: /Who is at the table/i })
     await user.click(await screen.findByRole('button', { name: 'Rule broken' }))
     await user.click(await screen.findByRole('button', { name: 'Next' }))
-    await user.click(await screen.findByRole('button', { name: 'I understand' }))
+    const understand = await screen.findByRole('button', { name: 'I understand' })
+    await user.click(understand)
     await user.click(await screen.findByRole('button', { name: 'Next' }))
     await user.click(await screen.findByRole('button', { name: 'I confess' }))
     await waitFor(() => {
@@ -312,12 +316,13 @@ describe('Conference Table phase 1', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Resume/ })).toBeEnabled()
     })
-    await user.click(await screen.findByRole('button', { name: /Resume/ }))
+    const resume = await screen.findByRole('button', { name: /Resume/ })
+    await user.click(resume)
 
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'I confess' })).not.toBeInTheDocument()
     })
-    expect(screen.getByText(/Who is at the table/i)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Who is at the table/i })).toBeInTheDocument()
 
     const events = await loadConferenceTableEvents()
     const types = events.map((event) => event.type)
