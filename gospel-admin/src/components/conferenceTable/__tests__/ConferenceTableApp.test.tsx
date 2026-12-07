@@ -377,6 +377,27 @@ describe('Conference Table phase 1', () => {
     expect(screen.getByText(/Speak the truth in love/)).toBeInTheDocument()
   })
 
+  it('assigns Leader and Recorder from each person row on Get ready', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await startDeck(user)
+    await screen.findByRole('heading', { name: /Who is at the table/i })
+    expect(screen.queryByLabelText('Leader')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Recorder')).not.toBeInTheDocument()
+    const adaLeader = screen.getByRole('button', { name: 'Ada, Leader' })
+    const benRecorder = screen.getByRole('button', { name: 'Ben, Recorder' })
+    expect(adaLeader).toHaveAttribute('aria-pressed', 'true')
+    expect(benRecorder).toHaveAttribute('aria-pressed', 'false')
+    await user.click(benRecorder)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Ben, Recorder' })).toHaveAttribute('aria-pressed', 'true')
+    })
+    await user.click(screen.getByRole('button', { name: 'Ben, Leader' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Ben, Leader' })).toHaveAttribute('aria-pressed', 'true')
+    })
+  })
+
   it('shows the history disclosure before creating an invite code', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)

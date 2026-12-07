@@ -266,15 +266,25 @@ export default function ConferenceTableApp() {
     if (ok) setScreen('session')
   }
 
-  const syncRoster = async (people: Person[]) => {
+  const syncRoster = async (
+    people: Person[],
+    leaderOverride?: string,
+    recorderOverride?: string
+  ) => {
     if (!settings || !view.activeSession) return
     const ids = new Set(people.map((person) => person.id))
-    const leaderId = ids.has(view.activeSession.leaderId)
-      ? view.activeSession.leaderId
-      : (people[0]?.id ?? view.activeSession.leaderId)
-    const recorderId = ids.has(view.activeSession.recorderId)
-      ? view.activeSession.recorderId
-      : (people.find((person) => person.id !== leaderId)?.id ?? leaderId)
+    const leaderId =
+      leaderOverride && ids.has(leaderOverride)
+        ? leaderOverride
+        : ids.has(view.activeSession.leaderId)
+          ? view.activeSession.leaderId
+          : (people[0]?.id ?? view.activeSession.leaderId)
+    const recorderId =
+      recorderOverride && ids.has(recorderOverride)
+        ? recorderOverride
+        : ids.has(view.activeSession.recorderId)
+          ? view.activeSession.recorderId
+          : (people.find((person) => person.id !== leaderId)?.id ?? leaderId)
     await append(
       stampConferenceTableEvent(settings.deviceId, view.activeSession.id, new Date().toISOString(), {
         type: 'roster_set',
@@ -379,7 +389,7 @@ export default function ConferenceTableApp() {
           draftOpenedAt={draftOpenedAt}
           onSettings={persistSettings}
           onAppend={append}
-          onSyncRoster={(people) => syncRoster(people)}
+          onSyncRoster={(people, leaderId, recorderId) => syncRoster(people, leaderId, recorderId)}
           onExit={() => setScreen('home')}
           onRuleBroken={openRule}
           onRuleResume={() => {

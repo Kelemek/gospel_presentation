@@ -270,15 +270,46 @@ export function ConferenceTableCardDeck({
                 <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Who is at the table?</h2>
                 <ul className={listPanelClass}>
                   {session.participants.map((person) => (
-                    <li key={person.id} className={`${listRowClass} flex items-center gap-3`}>
+                    <li
+                      key={person.id}
+                      className={`${listRowClass} flex min-w-0 flex-wrap items-center gap-2 sm:gap-3`}
+                    >
                       <span className={avatarClass} aria-hidden>
                         {person.name.slice(0, 1).toUpperCase()}
                       </span>
-                      <span className="flex-1">{person.name}</span>
+                      <span className="min-w-0 flex-1">{person.name}</span>
                       {(person.deviceId === authority.ownerDeviceId || person.id === authority.ownerDeviceId) &&
                       owner ? (
                         <span className={badgeClass}>Owner</span>
                       ) : null}
+                      <div className="flex w-full min-w-0 gap-2 sm:ml-auto sm:w-auto">
+                        <button
+                          type="button"
+                          className={
+                            roles.leaderId === person.id ? toggleSelectedClass : toggleIdleClass
+                          }
+                          aria-pressed={roles.leaderId === person.id}
+                          aria-label={`${person.name}, Leader`}
+                          onClick={() => {
+                            void writeRoster(session.participants, person.id, roles.recorderId)
+                          }}
+                        >
+                          Leader
+                        </button>
+                        <button
+                          type="button"
+                          className={
+                            roles.recorderId === person.id ? toggleSelectedClass : toggleIdleClass
+                          }
+                          aria-pressed={roles.recorderId === person.id}
+                          aria-label={`${person.name}, Recorder`}
+                          onClick={() => {
+                            void writeRoster(session.participants, roles.leaderId, person.id)
+                          }}
+                        >
+                          Recorder
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -302,24 +333,6 @@ export function ConferenceTableCardDeck({
                     Add a person
                   </button>
                 </div>
-                <ConferenceTableListbox
-                  label="Leader"
-                  value={roles.leaderId}
-                  options={session.participants.map((person) => ({ value: person.id, label: person.name }))}
-                  disabled={session.participants.length === 0}
-                  onChange={(leaderId) => {
-                    void writeRoster(session.participants, leaderId, roles.recorderId)
-                  }}
-                />
-                <ConferenceTableListbox
-                  label="Recorder"
-                  value={roles.recorderId}
-                  options={session.participants.map((person) => ({ value: person.id, label: person.name }))}
-                  disabled={session.participants.length === 0}
-                  onChange={(recorderId) => {
-                    void writeRoster(session.participants, roles.leaderId, recorderId)
-                  }}
-                />
                 {onTableLink ? (
                   <>
                     <p className={infoNoticeClass}>

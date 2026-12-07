@@ -47,7 +47,7 @@ export default function ConferenceTableCardSession({
   draftOpenedAt: string | null
   onSettings: (next: ConferenceTableSettings) => Promise<void>
   onAppend: AppendEvent
-  onSyncRoster: (people: Person[]) => Promise<void>
+  onSyncRoster: (people: Person[], leaderId: string, recorderId: string) => Promise<void>
   onExit: () => void
   onRuleResume: () => void
   onSummary: () => void
@@ -199,7 +199,7 @@ export default function ConferenceTableCardSession({
         ruleOpen={ruleOpen}
         onSettings={onSettings}
         onAppend={onAppend}
-        onSyncRoster={(people) => onSyncRoster(people)}
+        onSyncRoster={onSyncRoster}
         onAddIssue={addIssue}
         onJumpToDiscussIssue={jumpToDiscussIssue}
         onShareNote={onShareNote}
