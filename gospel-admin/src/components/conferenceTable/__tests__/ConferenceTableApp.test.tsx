@@ -420,6 +420,18 @@ describe('Conference Table phase 1', () => {
     })
   })
 
+  it('opens the add-person choice when Add a person is clicked', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.click(await screen.findByRole('button', { name: /Swipe or tap Next|^Next$/i }))
+    await screen.findByRole('heading', { name: /Who is at the table/i })
+    await user.click(await screen.findByRole('button', { name: 'Add a person' }))
+    expect(await screen.findByRole('dialog', { name: 'Add a person' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'On this phone' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'On their own phone' })).toBeInTheDocument()
+  })
+
   it('shows the history disclosure before creating an invite code', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)

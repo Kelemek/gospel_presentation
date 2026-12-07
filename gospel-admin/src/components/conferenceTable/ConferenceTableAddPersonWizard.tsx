@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import ConferenceTableModal from '@/components/conferenceTable/ConferenceTableModal'
 import {
   TableLinkCodePanel,
@@ -100,7 +101,7 @@ export default function ConferenceTableAddPersonWizard({
 
   const back = backStep()
 
-  return (
+  const modal = (
     <ConferenceTableModal title={stepTitle(step)} onClose={handleClose}>
       {error ? <p className={`${errorNoticeClass} mb-3`}>{error}</p> : null}
 
@@ -222,4 +223,7 @@ export default function ConferenceTableAddPersonWizard({
       ) : null}
     </ConferenceTableModal>
   )
+
+  if (typeof document === 'undefined') return modal
+  return createPortal(modal, document.body)
 }

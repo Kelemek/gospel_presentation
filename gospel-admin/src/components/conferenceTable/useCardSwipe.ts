@@ -33,7 +33,11 @@ function isTypingTarget(target: EventTarget | null): boolean {
     return true
   }
   if (target instanceof HTMLElement && target.isContentEditable) return true
-  return Boolean(target.closest('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="dialog"]'))
+  return Boolean(
+    target.closest(
+      'input, textarea, select, button, a, label, [contenteditable="true"], [role="listbox"], [role="dialog"], [role="button"], [data-no-card-swipe]'
+    )
+  )
 }
 
 function useReducedMotion(): boolean {

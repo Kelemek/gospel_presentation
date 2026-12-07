@@ -332,20 +332,6 @@ export function ConferenceTableCardDeck({
                 >
                   Add a person
                 </button>
-                {addPersonOpen ? (
-                  <ConferenceTableAddPersonWizard
-                    settings={settings}
-                    open
-                    onClose={() => setAddPersonOpen(false)}
-                    onTableMembershipChanged={onTableMembershipChanged}
-                    onAddLocal={async (name) => {
-                      const next = settingsWithPersonAdded(settings, name)
-                      if (next === settings) return
-                      await onSettings(next)
-                      await writeRoster(next.people, roles.leaderId, roles.recorderId)
-                    }}
-                  />
-                ) : null}
               </div>
             ) : null}
             {card.kind === 'get-ready-length' ? (
@@ -528,6 +514,20 @@ export function ConferenceTableCardDeck({
         <button type="button" className={`${primaryButtonClass} w-full max-w-2xl mx-auto`} onClick={handleNext}>
           Finish
         </button>
+      ) : null}
+      {card.kind === 'get-ready-people' && addPersonOpen ? (
+        <ConferenceTableAddPersonWizard
+          settings={settings}
+          open
+          onClose={() => setAddPersonOpen(false)}
+          onTableMembershipChanged={onTableMembershipChanged}
+          onAddLocal={async (name) => {
+            const next = settingsWithPersonAdded(settings, name)
+            if (next === settings) return
+            await onSettings(next)
+            await writeRoster(next.people, roles.leaderId, roles.recorderId)
+          }}
+        />
       ) : null}
       <FourRulesModal isOpen={rulesModal} onClose={() => setRulesModal(false)} />
       <ScriptureModal
