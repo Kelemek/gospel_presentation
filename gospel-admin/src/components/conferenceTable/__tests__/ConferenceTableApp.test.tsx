@@ -82,6 +82,28 @@ async function startDeck(user: ReturnType<typeof userEvent.setup>) {
   await addTablePeople(user)
 }
 
+async function finishGetReady(user: ReturnType<typeof userEvent.setup>) {
+  await startDeck(user)
+  await screen.findByRole('heading', { name: /Who is at the table/i })
+  await user.click(await screen.findByRole('button', { name: 'Next' }))
+  await screen.findByRole('heading', { name: /Meeting length/i })
+  await user.click(await screen.findByRole('button', { name: 'Next' }))
+  await screen.findByText(/Have Ephesians 4:25-32 and the Four Rules/i)
+  await user.click(await screen.findByRole('button', { name: 'Start: Open' }))
+  await screen.findByRole('heading', { name: /read Ephesians 4:25-32 aloud/i })
+}
+
+async function openThroughToDiscuss(user: ReturnType<typeof userEvent.setup>) {
+  await finishGetReady(user)
+  await user.click(await screen.findByRole('button', { name: 'Next' }))
+  await screen.findByRole('heading', { name: /Read the Four Rules aloud/i })
+  await user.click(await screen.findByRole('button', { name: 'Next' }))
+  const amen = await screen.findByRole('button', { name: /Amen: start Discuss/i })
+  await user.click(amen)
+  await screen.findByRole('heading', { name: /What is the problem/i })
+  await screen.findByLabelText('Problem')
+}
+
 function expectButtonRecipe(button: HTMLElement) {
   const className = button.className
   expect(className).toMatch(/min-h-\[48px\]|min-h-\[44px\]|min-h-\[40px\]|min-h-\[36px\]|py-1\.5/)
@@ -216,23 +238,30 @@ describe('Conference Table phase 1', () => {
     expect(screen.getByText('Rule One - Be Honest')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close modal' }))
 
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: 'Start: Open' }))
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: /Meeting length/i })
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByText(/Have Ephesians 4:25-32 and the Four Rules/i)
+    await user.click(await screen.findByRole('button', { name: 'Start: Open' }))
+    await screen.findByRole('heading', { name: /read Ephesians 4:25-32 aloud/i })
 
     expect(await screen.findByRole('timer')).toBeInTheDocument()
     const playMedia = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
     await user.click(await screen.findByRole('button', { name: 'Listen' }))
     expect(playMedia).toHaveBeenCalled()
     playMedia.mockRestore()
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: /Amen: start Discuss/ }))
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: /Read the Four Rules aloud/i })
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    const amenDiscuss = await screen.findByRole('button', { name: /Amen: start Discuss/i })
+    await user.click(amenDiscuss)
 
-    expect(await screen.findByLabelText('Problem')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: 'Go to Close' }))
+    await screen.findByRole('heading', { name: /What is the problem/i })
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: /What is the biblical solution/i })
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: /Is this resolved/i })
+    await user.click(await screen.findByRole('button', { name: 'Go to Close' }))
 
     await user.click(screen.getByRole('button', { name: /Amen: see summary/ }))
     expect(await screen.findByRole('button', { name: 'Finish' })).toBeInTheDocument()
@@ -244,19 +273,16 @@ describe('Conference Table phase 1', () => {
   it('lists issues and adds or edits them on discuss cards', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)
-    await startDeck(user)
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: 'Start: Open' }))
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await user.click(screen.getByRole('button', { name: /Amen: start Discuss/ }))
+    await openThroughToDiscuss(user)
 
-    fireEvent.change(screen.getByLabelText('Problem'), { target: { value: 'Raised voices' } })
-    fireEvent.blur(screen.getByLabelText('Problem'))
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    fireEvent.change(screen.getByLabelText('Biblical solution'), { target: { value: 'Speak the truth in love' } })
-    fireEvent.blur(screen.getByLabelText('Biblical solution'))
+    const problem = await screen.findByLabelText('Problem')
+    fireEvent.change(problem, { target: { value: 'Raised voices' } })
+    fireEvent.blur(problem)
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: /What is the biblical solution/i })
+    const solution = await screen.findByLabelText('Biblical solution')
+    fireEvent.change(solution, { target: { value: 'Speak the truth in love' } })
+    fireEvent.blur(solution)
     await user.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Resolved' }))
 
