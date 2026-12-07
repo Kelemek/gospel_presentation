@@ -25,8 +25,12 @@ import {
   roleToggleSelectedClass,
   secondaryButtonClass,
   sessionAvatarClass,
+  sessionCardBodyClass,
   sessionCardClass,
+  sessionDeckCardShellClass,
+  sessionDeckNavShellClass,
   sessionDeckStackClass,
+  sessionDeckSwipeClass,
   sessionHeadingClass,
   sessionInfoNoticeClass,
   sessionListRowClass,
@@ -249,15 +253,15 @@ export function ConferenceTableCardDeck({
       <div className="sr-only" aria-live="polite">
         {progress}
       </div>
-      <p className={groupLabelClass}>{progress}</p>
-      <div className="flex justify-center gap-2" aria-hidden>
+      <p className={`${groupLabelClass} shrink-0`}>{progress}</p>
+      <div className="flex shrink-0 justify-center gap-2" aria-hidden>
         {dotIndexes.map((index) => (
           <span key={index} className={dotClass(index)} />
         ))}
       </div>
-      <div className="relative min-w-0 overflow-x-hidden sm:flex sm:justify-center">
+      <div className={sessionDeckCardShellClass}>
         <div
-          className="relative w-full min-w-0 overflow-hidden sm:max-w-2xl"
+          className={sessionDeckSwipeClass}
           {...deck.handlers}
           style={{ touchAction: deck.touchAction, ...transformStyle }}
         >
@@ -268,6 +272,7 @@ export function ConferenceTableCardDeck({
             role="group"
             aria-label={progress}
           >
+            <div className={sessionCardBodyClass}>
             {card.kind === 'get-ready-place' ? (
               <h2 className={`${sessionHeadingClass} text-center`}>
                 Find a quiet place, preferably a table you do not usually use.
@@ -471,6 +476,7 @@ export function ConferenceTableCardDeck({
                 onShareNote={onShareNote}
               />
             ) : null}
+            </div>
           </div>
           {showPeek ? (
             <div
@@ -483,7 +489,7 @@ export function ConferenceTableCardDeck({
         </div>
       </div>
       {card.kind === 'close-summary' ? null : (
-        <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-2">
+        <div className={sessionDeckNavShellClass}>
           <div className={deck.backVisible ? sessionNavRowClass : 'flex w-full min-w-0'}>
             {deck.backVisible ? (
               <button

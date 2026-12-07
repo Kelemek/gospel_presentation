@@ -1,6 +1,7 @@
 'use client'
 
 import ConferenceTableSessionBar from '@/components/conferenceTable/ConferenceTableSessionBar'
+import { sessionMainShellClass } from '@/components/conferenceTable/conferenceTableClasses'
 import {
   ConferenceTableCardDeck,
   jumpToDiscussProblemIndex,
@@ -153,7 +154,7 @@ export default function ConferenceTableCardSession({
 
   if (ruleOpen) {
     return (
-      <>
+      <div className={sessionMainShellClass}>
         <ConferenceTableSessionToolbar
           session={session}
           timerMode="running"
@@ -175,38 +176,40 @@ export default function ConferenceTableCardSession({
           onResume={onRuleResume}
           linked={linked}
         />
-      </>
+      </div>
     )
   }
 
   return (
     <>
-      <ConferenceTableSessionToolbar
-        session={session}
-        timerMode={showTimer ? timerMode : 'hidden'}
-        rulePaused={false}
-        exitVisible={deck.exitVisible}
-        soundEnabled={settings.soundEnabled}
-        vibrateEnabled={settings.vibrateEnabled}
-        onExit={onExit}
-      />
-      <ConferenceTableCardDeck
-        deck={deck}
-        settings={settings}
-        session={session}
-        table={table}
-        carriedOver={carriedOver}
-        ruleOpen={ruleOpen}
-        onSettings={onSettings}
-        onAppend={onAppend}
-        onSyncRoster={onSyncRoster}
-        onAddIssue={addIssue}
-        onJumpToDiscussIssue={jumpToDiscussIssue}
-        onShareNote={onShareNote}
-        shareNote={shareNote}
-        linked={linked}
-        onTableMembershipChanged={onTableMembershipChanged}
-      />
+      <div className={sessionMainShellClass}>
+        <ConferenceTableSessionToolbar
+          session={session}
+          timerMode={showTimer ? timerMode : 'hidden'}
+          rulePaused={false}
+          exitVisible={deck.exitVisible}
+          soundEnabled={settings.soundEnabled}
+          vibrateEnabled={settings.vibrateEnabled}
+          onExit={onExit}
+        />
+        <ConferenceTableCardDeck
+          deck={deck}
+          settings={settings}
+          session={session}
+          table={table}
+          carriedOver={carriedOver}
+          ruleOpen={ruleOpen}
+          onSettings={onSettings}
+          onAppend={onAppend}
+          onSyncRoster={onSyncRoster}
+          onAddIssue={addIssue}
+          onJumpToDiscussIssue={jumpToDiscussIssue}
+          onShareNote={onShareNote}
+          shareNote={shareNote}
+          linked={linked}
+          onTableMembershipChanged={onTableMembershipChanged}
+        />
+      </div>
       {deck.card.kind !== 'close-summary' ? (
         <ConferenceTableSessionBar ruleDisabled={ruleOpen} onRuleBroken={onRuleBroken} />
       ) : null}

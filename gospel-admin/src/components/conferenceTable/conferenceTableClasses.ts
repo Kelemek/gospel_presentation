@@ -159,13 +159,30 @@ export const buttonRowClass = 'flex w-full min-w-0 flex-col gap-2 sm:flex-row sm
 export const sessionPageContainerClass =
   'container mx-auto min-w-0 max-w-full px-4 py-3 sm:px-5 sm:py-5'
 
-export const sessionDeckStackClass = 'space-y-2 sm:space-y-4'
+/** Active session deck — fills viewport between toolbar and fixed session bar */
+export const sessionMainShellClass =
+  'flex min-h-[calc(100dvh-env(safe-area-inset-top,0px))] min-w-0 flex-col'
+
+export const sessionDeckStackClass = 'flex min-h-0 flex-1 flex-col gap-2 sm:gap-4'
 
 /** Back + Next on one row at phone width */
 export const sessionNavRowClass = 'flex w-full min-w-0 flex-row items-stretch gap-2'
 
+export const sessionDeckCardShellClass =
+  'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden sm:items-center'
+
+export const sessionDeckSwipeClass =
+  'relative flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden sm:max-w-2xl'
+
+export const sessionDeckNavShellClass =
+  'mx-auto flex w-full min-w-0 max-w-2xl shrink-0 flex-col gap-2'
+
 export const sessionCardClass =
-  'bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-600 p-3 sm:p-6'
+  'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-600 p-3 sm:p-6'
+
+/** Vertically centers short card content; grows with scroll when tall */
+export const sessionCardBodyClass =
+  'flex w-full min-w-0 min-h-full flex-col justify-center'
 
 export const sessionListRowClass =
   'w-full text-left px-3 py-2 text-sm text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-600 last:border-b-0 min-h-[44px]'

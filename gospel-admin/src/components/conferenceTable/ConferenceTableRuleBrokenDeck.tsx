@@ -4,16 +4,21 @@ import { useState } from 'react'
 import ConferenceTableListbox from '@/components/conferenceTable/ConferenceTableListbox'
 import { useRuleBrokenDeck } from '@/components/conferenceTable/useRuleBrokenDeck'
 import {
-  cardClass,
   fieldClass,
   groupLabelClass,
   infoNoticeClass,
   labelClass,
-  pageContainerClass,
   primaryButtonClass,
   secondaryButtonClass,
+  sessionCardBodyClass,
+  sessionCardClass,
   sessionColumnClass,
+  sessionDeckCardShellClass,
+  sessionDeckNavShellClass,
+  sessionDeckStackClass,
+  sessionDeckSwipeClass,
   sessionNavRowClass,
+  sessionPageContainerClass,
   toggleIdleClass,
   toggleSelectedClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
@@ -102,14 +107,24 @@ export default function ConferenceTableRuleBrokenDeck({
       : 'w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600'
 
   return (
-    <div className={`${pageContainerClass} ${sessionColumnClass} space-y-4 pb-8`} aria-roledescription="carousel">
-      <p className={`${groupLabelClass} text-red-700 dark:text-red-400`}>{deck.label}</p>
-      <div className="flex justify-center gap-2" aria-hidden>
+    <div
+      className={`${sessionPageContainerClass} ${sessionColumnClass} ${sessionDeckStackClass} pb-8`}
+      aria-roledescription="carousel"
+    >
+      <p className={`${groupLabelClass} shrink-0 text-red-700 dark:text-red-400`}>{deck.label}</p>
+      <div className="flex shrink-0 justify-center gap-2" aria-hidden>
         {Array.from({ length: deck.count }, (_, index) => (
           <span key={index} className={dotClass(index)} />
         ))}
       </div>
-      <div className={cardClass} role="group" aria-label={deck.label}>
+      <div className={sessionDeckCardShellClass}>
+        <div
+          className={sessionDeckSwipeClass}
+          {...deck.handlers}
+          style={{ touchAction: deck.touchAction }}
+        >
+          <div className={sessionCardClass} role="group" aria-label={deck.label}>
+            <div className={sessionCardBodyClass}>
         {deck.card === 0 ? (
           <div className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
@@ -207,8 +222,11 @@ export default function ConferenceTableRuleBrokenDeck({
             </div>
           </div>
         ) : null}
+            </div>
+          </div>
+        </div>
       </div>
-      <div {...deck.handlers} style={{ touchAction: deck.touchAction }}>
+      <div className={sessionDeckNavShellClass}>
         <div className={sessionNavRowClass}>
           <button
             type="button"
