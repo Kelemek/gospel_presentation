@@ -157,6 +157,13 @@ describe('Conference Table phase 1', () => {
     }
   })
 
+  it('prevents horizontal page scroll on narrow viewports', async () => {
+    render(<ConferenceTableApp />)
+    await screen.findByRole('button', { name: 'Start a Conference Table' })
+    const root = document.querySelector('[data-conference-table-root]')
+    expect(root).toHaveClass('overflow-x-hidden')
+  })
+
   it('closes the table home and a session to the gospel presentation', async () => {
     const user = userEvent.setup()
     const push = (globalThis as { __mockNextPush?: jest.Mock }).__mockNextPush

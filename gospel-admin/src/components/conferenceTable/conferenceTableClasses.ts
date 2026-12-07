@@ -1,5 +1,5 @@
 /** ProfileMainContent.tsx */
-export const pageCanvasClass = 'min-h-screen bg-gray-50 dark:bg-gray-900'
+export const pageCanvasClass = 'min-h-screen overflow-x-hidden bg-gray-50 dark:bg-gray-900'
 
 /** ProfileMainContent.tsx */
 export const pageContainerClass = 'container mx-auto min-w-0 max-w-full px-5 py-6'
@@ -116,7 +116,7 @@ export const modalFooterClass =
 
 /** MemorizationPracticeReciteFooter.tsx made fixed, per the plan */
 export const sessionBarClass =
-  'fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 dark:border-slate-600 px-4 py-3 bg-slate-50 dark:bg-slate-900 print-hide pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+  'fixed inset-x-0 bottom-0 z-40 min-w-0 overflow-x-hidden border-t border-slate-200 dark:border-slate-600 px-4 py-3 bg-slate-50 dark:bg-slate-900 print-hide pb-[max(0.75rem,env(safe-area-inset-bottom))]'
 
 /** Plan: room for the bar. Shorter from sm where the buttons sit on one row. */
 export const aboveBarClass = 'pb-56 sm:pb-40'
@@ -153,6 +153,6 @@ export const pairingCodeClass =
 export const liveDotClass = 'inline-block w-2 h-2 rounded-full bg-green-600 mr-2'
 
 /** Button rows on a phone */
-export const buttonRowClass = 'flex flex-col sm:flex-row gap-3 sm:justify-end'
+export const buttonRowClass = 'flex w-full min-w-0 flex-col sm:flex-row gap-3 sm:justify-end'
 
 export const buttonGrowClass = 'w-full sm:w-auto'

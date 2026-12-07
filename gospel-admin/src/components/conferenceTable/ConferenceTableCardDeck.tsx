@@ -247,9 +247,9 @@ export function ConferenceTableCardDeck({
           <span key={index} className={dotClass(index)} />
         ))}
       </div>
-      <div className="relative sm:flex sm:justify-center">
+      <div className="relative min-w-0 overflow-x-hidden sm:flex sm:justify-center">
         <div
-          className="w-full sm:max-w-2xl relative"
+          className="relative w-full min-w-0 overflow-hidden sm:max-w-2xl"
           {...deck.handlers}
           style={{ touchAction: deck.touchAction, ...transformStyle }}
         >
@@ -486,10 +486,10 @@ export function ConferenceTableCardDeck({
         </div>
       </div>
       {card.kind === 'close-summary' ? null : (
-        <div className="flex flex-col gap-3 max-w-2xl mx-auto w-full">
+        <div className="mx-auto flex w-full min-w-0 max-w-2xl flex-col gap-3">
           <button
             type="button"
-            className={`${primaryButtonClass} w-full`}
+            className={`${primaryButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center`}
             disabled={!deck.nextEnabled}
             onClick={handleNext}
           >
@@ -503,7 +503,7 @@ export function ConferenceTableCardDeck({
           ) : null}
           <button
             type="button"
-            className={`${secondaryButtonClass} w-full sm:w-auto sm:mx-auto`}
+            className={`${secondaryButtonClass} w-full min-w-0 max-w-full sm:mx-auto sm:w-auto`}
             disabled={!deck.backVisible}
             onClick={() => deck.goBack()}
           >

@@ -25,25 +25,25 @@ export default function ConferenceTableSessionBar({
 
   return (
     <div className={sessionBarClass}>
-      <div className={`${sessionColumnClass} lg:max-w-5xl`}>
+      <div className={`${sessionColumnClass} min-w-0 lg:max-w-5xl`}>
         <div className={`${buttonRowClass} sm:justify-end`}>
           <button
             type="button"
-            className={`${secondaryButtonClass} flex-1 sm:flex-none sm:min-w-36`}
+            className={`${secondaryButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
             onClick={() => setRulesOpen(true)}
           >
             Four Rules
           </button>
           <button
             type="button"
-            className={`${primaryButtonClass} flex-1 sm:flex-none sm:min-w-36`}
+            className={`${primaryButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
             onClick={() => setScriptureOpen(true)}
           >
             Eph 4:25-32
           </button>
           <button
             type="button"
-            className={`${dangerButtonClass} flex-1 sm:flex-none sm:min-w-36`}
+            className={`${dangerButtonClass} w-full min-w-0 max-w-full whitespace-normal text-center sm:flex-1 sm:max-w-none`}
             disabled={ruleDisabled}
             onClick={onRuleBroken}
           >
