@@ -407,9 +407,14 @@ export default function ConferenceTableApp() {
           }}
           shareNote={sessionShareNote}
           onShareNote={setSessionShareNote}
-          onTableLink={() => {
-            setLinkPanel('menu')
-            setLinkOpen(true)
+          onTableMembershipChanged={async () => {
+            const [nextSettings, nextEvents] = await Promise.all([
+              loadConferenceTableSettings(),
+              loadConferenceTableEvents(),
+            ])
+            setSettings(nextSettings)
+            setEvents(nextEvents)
+            setTableKey(isTableSyncActive() ? readTableSyncKeyBase64() : null)
           }}
         />
       ) : null}

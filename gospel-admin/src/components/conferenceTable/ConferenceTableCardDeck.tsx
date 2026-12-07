@@ -73,6 +73,7 @@ import {
   type ConferenceTableSettings,
 } from '@/lib/conferenceTable/conferenceTableStorage'
 import { stampConferenceTableEvent } from '@/lib/conferenceTable/stampConferenceTableEvent'
+import ConferenceTableAddPersonWizard from '@/components/conferenceTable/ConferenceTableAddPersonWizard'
 import FourRulesModal from '@/components/FourRulesModal'
 import ScriptureModal from '@/components/ScriptureModal'
 
@@ -112,7 +113,7 @@ export function ConferenceTableCardDeck({
   onShareNote,
   shareNote,
   linked = false,
-  onTableLink,
+  onTableMembershipChanged,
 }: {
   deck: ConferenceTableDeck
   settings: ConferenceTableSettings
@@ -128,11 +129,11 @@ export function ConferenceTableCardDeck({
   onShareNote: (note: string | null) => void
   shareNote: string | null
   linked?: boolean
-  onTableLink?: () => void
+  onTableMembershipChanged: () => Promise<void>
 }) {
   const { translation } = useTranslation()
   const listen = useConferenceTableListen()
-  const [added, setAdded] = useState('')
+  const [addPersonOpen, setAddPersonOpen] = useState(false)
   const [passage, setPassage] = useState('')
   const [passageError, setPassageError] = useState<string | null>(null)
   const [rulesModal, setRulesModal] = useState(false)
@@ -319,41 +320,31 @@ export function ConferenceTableCardDeck({
                     </li>
                   ))}
                 </ul>
-                <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
-                  <input
-                    className={`${fieldClass} min-h-[44px] sm:min-h-[48px]`}
-                    aria-label="Add a person"
-                    value={added}
-                    onChange={(event) => setAdded(event.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className={`${secondaryButtonClass} ${buttonGrowClass}`}
-                    onClick={() => {
-                      const next = settingsWithPersonAdded(settings, added)
+                <p className={sessionInfoNoticeClass}>
+                  {linked
+                    ? 'This phone shares the table log.'
+                    : 'Add everyone here. Use their own phone when someone joins on a separate device.'}
+                </p>
+                <button
+                  type="button"
+                  className={`${primaryButtonClass} w-full min-h-[44px] py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base sm:w-auto`}
+                  onClick={() => setAddPersonOpen(true)}
+                >
+                  Add a person
+                </button>
+                {addPersonOpen ? (
+                  <ConferenceTableAddPersonWizard
+                    settings={settings}
+                    open
+                    onClose={() => setAddPersonOpen(false)}
+                    onTableMembershipChanged={onTableMembershipChanged}
+                    onAddLocal={async (name) => {
+                      const next = settingsWithPersonAdded(settings, name)
                       if (next === settings) return
-                      setAdded('')
-                      void onSettings(next).then(() => writeRoster(next.people, roles.leaderId, roles.recorderId))
+                      await onSettings(next)
+                      await writeRoster(next.people, roles.leaderId, roles.recorderId)
                     }}
-                  >
-                    Add a person
-                  </button>
-                </div>
-                {onTableLink ? (
-                  <div className="space-y-2">
-                    <p className={sessionInfoNoticeClass}>
-                      {linked
-                        ? 'This phone shares the table log.'
-                        : 'Link another phone so everyone shares this table session log.'}
-                    </p>
-                    <button
-                      type="button"
-                      className={`${primaryButtonClass} w-full min-h-[44px] py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base sm:w-auto`}
-                      onClick={onTableLink}
-                    >
-                      Table link
-                    </button>
-                  </div>
+                  />
                 ) : null}
               </div>
             ) : null}

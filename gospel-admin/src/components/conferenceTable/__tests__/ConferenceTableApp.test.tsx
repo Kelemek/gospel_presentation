@@ -79,11 +79,19 @@ function rowRoleButton(row: HTMLElement, personName: string, role: 'Leader' | 'R
   return within(row).getByRole('button', { name: `${personName}, ${role}` })
 }
 
+async function addOnePersonOnThisPhone(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole('button', { name: 'Add a person' }))
+  await user.click(await screen.findByRole('button', { name: 'On this phone' }))
+  await user.type(screen.getByLabelText('Name'), name)
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog', { name: 'Add a person' })).not.toBeInTheDocument()
+  })
+}
+
 async function addTablePeople(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Add a person'), 'Ada')
-  await user.click(screen.getByRole('button', { name: 'Add a person' }))
-  await user.type(screen.getByLabelText('Add a person'), 'Ben')
-  await user.click(screen.getByRole('button', { name: 'Add a person' }))
+  await addOnePersonOnThisPhone(user, 'Ada')
+  await addOnePersonOnThisPhone(user, 'Ben')
 }
 
 async function startDeck(user: ReturnType<typeof userEvent.setup>) {
@@ -418,8 +426,9 @@ describe('Conference Table phase 1', () => {
     await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
     await user.click(await screen.findByRole('button', { name: /Swipe or tap Next|^Next$/i }))
     await screen.findByRole('heading', { name: /Who is at the table/i })
-    await user.click(await screen.findByRole('button', { name: 'Table link' }))
-    await user.click(await screen.findByRole('button', { name: 'Invite someone to this table' }))
+    await user.click(await screen.findByRole('button', { name: 'Add a person' }))
+    await user.click(await screen.findByRole('button', { name: 'On their own phone' }))
+    await user.click(await screen.findByRole('button', { name: 'Create a code for them' }))
     expect(
       screen.getByText(
         'Anyone you invite will see all past and future sessions at this table, including notes and confessions.'
