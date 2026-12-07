@@ -1,6 +1,6 @@
 import fs from 'fs'
 import path from 'path'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConferenceTableApp from '@/components/conferenceTable/ConferenceTableApp'
 import ConferenceTablePrintPage from '@/components/conferenceTable/ConferenceTablePrintPage'
@@ -68,6 +68,16 @@ jest.mock('@capacitor/share', () => ({
 }))
 
 const searchParams = globalThis as { __testSearchParams?: URLSearchParams }
+
+function participantRow(name: string): HTMLElement {
+  const row = screen.getByText(name, { selector: 'span' }).closest('li')
+  if (!row) throw new Error(`Expected a people row for ${name}`)
+  return row
+}
+
+function rowRoleButton(row: HTMLElement, personName: string, role: 'Leader' | 'Recorder') {
+  return within(row).getByRole('button', { name: `${personName}, ${role}` })
+}
 
 async function addTablePeople(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Add a person'), 'Ada')
@@ -384,17 +394,21 @@ describe('Conference Table phase 1', () => {
     await screen.findByRole('heading', { name: /Who is at the table/i })
     expect(screen.queryByLabelText('Leader')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Recorder')).not.toBeInTheDocument()
-    const adaLeader = screen.getByRole('button', { name: 'Ada, Leader' })
-    const benRecorder = screen.getByRole('button', { name: 'Ben, Recorder' })
-    expect(adaLeader).toHaveAttribute('aria-pressed', 'true')
+    await screen.findByRole('button', { name: 'Ada, Leader' })
+    await waitFor(() => {
+      expect(screen.getByText('Ben', { selector: 'span' })).toBeInTheDocument()
+    })
+    expect(rowRoleButton(participantRow('Ada'), 'Ada', 'Leader')).toHaveAttribute('aria-pressed', 'true')
+    const benRow = await waitFor(() => participantRow('Ben'))
+    const benRecorder = await within(benRow).findByRole('button', { name: 'Ben, Recorder' })
     expect(benRecorder).toHaveAttribute('aria-pressed', 'false')
     await user.click(benRecorder)
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Ben, Recorder' })).toHaveAttribute('aria-pressed', 'true')
+      expect(rowRoleButton(participantRow('Ben'), 'Ben', 'Recorder')).toHaveAttribute('aria-pressed', 'true')
     })
-    await user.click(screen.getByRole('button', { name: 'Ben, Leader' }))
+    await user.click(rowRoleButton(participantRow('Ben'), 'Ben', 'Leader'))
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Ben, Leader' })).toHaveAttribute('aria-pressed', 'true')
+      expect(rowRoleButton(participantRow('Ben'), 'Ben', 'Leader')).toHaveAttribute('aria-pressed', 'true')
     })
   })
 
