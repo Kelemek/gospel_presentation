@@ -175,6 +175,23 @@ describe('Conference Table phase 1', () => {
     }
   })
 
+  it('places Four Rules and Eph on one row in the session bar', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.click(await screen.findByRole('button', { name: /Swipe or tap Next|^Next$/i }))
+    await addTablePeople(user)
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await user.click(await screen.findByRole('button', { name: 'Start: Open' }))
+    const fourRules = await screen.findByRole('button', { name: 'Four Rules' })
+    const eph = screen.getByRole('button', { name: 'Eph 4:25-32' })
+    const pairRow = fourRules.parentElement
+    expect(pairRow).toBe(eph.parentElement)
+    expect(pairRow).toHaveClass('flex-row')
+    expect(screen.getByRole('button', { name: 'Rule broken' })).toBeInTheDocument()
+  })
+
   it('places Back and Next on one row at phone width when both show', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)

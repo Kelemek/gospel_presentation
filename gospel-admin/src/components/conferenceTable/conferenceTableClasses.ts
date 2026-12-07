@@ -118,8 +118,8 @@ export const modalFooterClass =
 export const sessionBarClass =
   'fixed inset-x-0 bottom-0 z-40 min-w-0 overflow-x-hidden border-t border-slate-200 dark:border-slate-600 bg-slate-50 px-3 py-2 dark:bg-slate-900 sm:px-4 sm:py-3 print-hide pb-[max(0.5rem,env(safe-area-inset-bottom))]'
 
-/** Plan: room for the fixed session bar. Tighter on phones with stacked bar buttons. */
-export const aboveBarClass = 'pb-48 sm:pb-36'
+/** Plan: room for the fixed session bar (two rows on phones: rules row + Rule broken). */
+export const aboveBarClass = 'pb-40 sm:pb-32'
 
 /** Timer digits. No existing timer, so this is the plan's token-only choice. */
 export const timerDigitsClass = 'text-4xl font-bold tabular-nums text-slate-800 dark:text-slate-100'
