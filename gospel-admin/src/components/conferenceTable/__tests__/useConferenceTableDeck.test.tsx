@@ -144,13 +144,14 @@ describe('useConferenceTableDeck', () => {
     render(<DeckProbe peopleCount={1} leaderId="" onCommit={(commit) => commits.push(commit)} />)
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByTestId('kind')).toHaveTextContent('get-ready-people')
+    expect(commits).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByTestId('kind')).toHaveTextContent('get-ready-people')
     const deck = screen.getByTestId('deck')
     width(deck)
     swipe(deck, 180, 20)
     expect(screen.getByTestId('kind')).toHaveTextContent('get-ready-people')
-    expect(commits).toEqual([])
+    expect(commits).toHaveLength(1)
   })
 
   it('sends the leader card index to other phones and ignores that signal on the leader phone', () => {

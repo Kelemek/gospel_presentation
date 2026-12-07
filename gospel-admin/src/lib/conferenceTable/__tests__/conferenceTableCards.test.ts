@@ -151,7 +151,7 @@ describe('conference table cards', () => {
       completedStep: 'open',
     })
     const logged = liveSignalToEvent(signal)
-    expect(logged).toMatchObject({ type: 'step_completed', step: 'open' })
+    expect(logged).toMatchObject({ type: 'session_card_set', cardIndex: index, step: 'discuss' })
     const view = buildSessions([started, ready, logged!])
     expect(view.activeSession?.discussStartedAt).toBe('2026-06-01T00:05:00.000Z')
     expect(view.activeSession?.lengthMinutes).toBe(30)
@@ -167,7 +167,7 @@ describe('conference table cards', () => {
       step: 'get-ready',
       cardIndex: 2,
     })
-    expect(liveSignalToEvent(inside)).toBeNull()
+    expect(liveSignalToEvent(inside)).toMatchObject({ type: 'session_card_set', cardIndex: 2, step: 'get-ready' })
     const key = 'dGVzdC1zeW5jLWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE='
     const opened = await openLiveSignal(await sealLiveSignal(inside, key), key)
     expect(opened?.cardIndex).toBe(2)

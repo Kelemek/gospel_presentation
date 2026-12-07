@@ -230,6 +230,17 @@ describe('buildSessions', () => {
     expect(session?.discussStartedAt).toBe(at(4))
   })
 
+  it('restores cardIndex and starts discuss from session_card_set', () => {
+    const view = buildSessions([
+      started(),
+      event('session_card_set', { cardIndex: 8, step: 'discuss', issueId: 'issue-1' }, 'card-1'),
+    ])
+    expect(view.activeSession?.cardIndex).toBe(8)
+    expect(view.activeSession?.step).toBe('discuss')
+    expect(view.activeSession?.cardIssueId).toBe('issue-1')
+    expect(view.activeSession?.discussStartedAt).toBe(at(1))
+  })
+
   it('still loads a log that contains checklist_set', () => {
     const view = buildSessions([
       started(),

@@ -54,6 +54,7 @@ export type ConferenceTableEvent = EventBase &
         lengthMinutes: MeetingLengthMinutes
       }
     | { type: 'step_completed'; step: SessionStepId }
+    | { type: 'session_card_set'; cardIndex: number; step: SessionStepId; issueId?: string }
     | {
         type: 'roster_set'
         participants: Person[]
@@ -101,6 +102,7 @@ export type ConferenceTableEventType = ConferenceTableEvent['type']
 const EVENT_TYPES: readonly ConferenceTableEventType[] = [
   'session_started',
   'step_completed',
+  'session_card_set',
   'roster_set',
   'session_length_set',
   'checklist_set',
@@ -259,6 +261,18 @@ export function parseConferenceTableEvent(value: unknown): ConferenceTableEvent 
     case 'step_completed':
       if (!isStep(value.step)) return null
       return { ...base, type, step: value.step }
+    case 'session_card_set': {
+      if (typeof value.cardIndex !== 'number' || !Number.isInteger(value.cardIndex) || value.cardIndex < 0) {
+        return null
+      }
+      if (!isStep(value.step)) return null
+      const cardEvent: ConferenceTableEvent = { ...base, type, cardIndex: value.cardIndex, step: value.step }
+      if (value.issueId !== undefined) {
+        if (!isId(value.issueId)) return null
+        return { ...cardEvent, issueId: value.issueId }
+      }
+      return cardEvent
+    }
     case 'session_length_set':
       if (typeof value.lengthMinutes !== 'number' || !isMeetingLength(value.lengthMinutes)) return null
       return { ...base, type, lengthMinutes: value.lengthMinutes }

@@ -2,16 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import ConferenceTableRuleBrokenDialog from '@/components/conferenceTable/ConferenceTableRuleBrokenDialog'
-import ConferenceTableSessionBar from '@/components/conferenceTable/ConferenceTableSessionBar'
+import ConferenceTableCardSession from '@/components/conferenceTable/ConferenceTableCardSession'
 import TableLinkModal from '@/components/conferenceTable/TableLinkModal'
 import { useConferenceTableLive } from '@/components/conferenceTable/useConferenceTableLive'
 import {
-  ConferenceTableClose,
-  ConferenceTableDiscuss,
-  ConferenceTableGetReady,
   ConferenceTableHome,
-  ConferenceTableOpen,
   ConferenceTableSettings as ConferenceTableSettingsScreen,
   ConferenceTableSummary,
 } from '@/components/conferenceTable/ConferenceTableFlow'
@@ -21,7 +16,6 @@ import {
   primaryButtonClass,
   warningNoticeClass,
   pageCanvasClass,
-  stepTabClass,
   toolbarClass,
   toolbarInnerClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
@@ -31,7 +25,7 @@ import {
   captureConferenceTableRuleBroken,
   captureConferenceTableStarted,
 } from '@/lib/conferenceTable/conferenceTableAnalytics'
-import { buildSessions, type BuiltSession } from '@/lib/conferenceTable/buildSessions'
+import { buildSessions } from '@/lib/conferenceTable/buildSessions'
 import { buildTableMembership } from '@/lib/conferenceTable/conferenceTableMembership'
 import { deliverCardSignal } from '@/lib/conferenceTable/conferenceTableCardSync'
 import { publishConferenceTableEvent } from '@/lib/conferenceTable/conferenceTableLink'
@@ -47,7 +41,6 @@ import {
   type ConferenceTableEvent,
   type Person,
 } from '@/lib/conferenceTable/conferenceTableEvents'
-import { SESSION_STEP_LABELS } from '@/lib/conferenceTable/conferenceTableSteps'
 import {
   appendConferenceTableEvent,
   loadConferenceTableEvents,
@@ -88,44 +81,15 @@ function ConferenceTableCloseButton({ onClose }: { onClose: () => void }) {
   )
 }
 
-function ConferenceTableHeader({
-  onClose,
-  step,
-}: {
-  onClose: () => void
-  step?: BuiltSession['step']
-}) {
+function ConferenceTableHeader({ onClose, inSession }: { onClose: () => void; inSession: boolean }) {
+  if (inSession) return null
   return (
     <header className={toolbarClass} data-profile-sticky-header>
       <div className={`${toolbarInnerClass} flex items-center justify-between gap-3`}>
         <p className="font-medium text-slate-800 dark:text-slate-100">Conference Table</p>
         <ConferenceTableCloseButton onClose={onClose} />
       </div>
-      {step ? <StepStrip step={step} /> : null}
     </header>
-  )
-}
-
-function StepStrip({ step }: { step: BuiltSession['step'] }) {
-  const index = SESSION_STEP_LABELS.findIndex((item) => item.id === step)
-  return (
-    <div className="flex border-b border-slate-200 dark:border-slate-600 print-hide" role="list" aria-label="Steps">
-      {SESSION_STEP_LABELS.map((item, itemIndex) => {
-        const active = item.id === step
-        const done = index > itemIndex
-        return (
-          <div
-            key={item.id}
-            role="listitem"
-            className={stepTabClass(active, done)}
-            aria-current={active ? 'step' : undefined}
-          >
-            {done ? '✓ ' : ''}
-            {item.label}
-          </div>
-        )
-      })}
-    </div>
   )
 }
 
@@ -140,13 +104,15 @@ export default function ConferenceTableApp() {
   const [summaryId, setSummaryId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [shareNote, setShareNote] = useState<string | null>(null)
+  const [sessionShareNote, setSessionShareNote] = useState<string | null>(null)
   const [ruleOpen, setRuleOpen] = useState(false)
   const [draftIncidentId, setDraftIncidentId] = useState<string | null>(null)
   const [draftOpenedAt, setDraftOpenedAt] = useState<string | null>(null)
   const [overlay, setOverlay] = useState<ConferenceTableEvent[]>([])
   const [tableKey, setTableKey] = useState<string | null>(null)
-  const [liveStatus, setLiveStatus] = useState<TableLiveStatus | 'off'>('off')
+  const [, setLiveStatus] = useState<TableLiveStatus | 'off'>('off')
   const [handAlert, setHandAlert] = useState<string | null>(null)
+  const [ruleRaisedByName, setRuleRaisedByName] = useState('Someone')
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkPanel, setLinkPanel] = useState<'menu' | 'join'>('menu')
 
@@ -211,6 +177,17 @@ export default function ConferenceTableApp() {
       if (event) {
         setOverlay((current) => (current.some((item) => item.id === event.id) ? current : [...current, event]))
       }
+      if (signal.type === 'step_changed' && signal.completedStep) {
+        const stepEvent = {
+          id: `${signal.eventId}:completed`,
+          at: signal.at,
+          deviceId: signal.deviceId,
+          sessionId: signal.sessionId,
+          type: 'step_completed' as const,
+          step: signal.completedStep,
+        }
+        setOverlay((current) => (current.some((item) => item.id === stepEvent.id) ? current : [...current, stepEvent]))
+      }
       if (signal.type === 'table_rekey') {
         void loadConferenceTableEvents().then(setEvents)
       }
@@ -219,6 +196,7 @@ export default function ConferenceTableApp() {
         (signal.type === 'rule_broken_step' && signal.ruleStep === 'hand')
       ) {
         vibrateForRuleBroken()
+        setRuleRaisedByName(signal.name || 'Someone')
         setHandAlert(`${signal.name || 'Someone'} raised a hand: a rule was broken`)
         setScreen('session')
         setRuleOpen(true)
@@ -325,7 +303,7 @@ export default function ConferenceTableApp() {
 
   return (
     <div className={pageCanvasClass} data-conference-table-root>
-      <ConferenceTableHeader onClose={() => router.push('/')} step={showBar && session ? session.step : undefined} />
+      <ConferenceTableHeader onClose={() => router.push('/')} inSession={showBar} />
       {error ? <p className={`${errorNoticeClass} mx-5 mt-4`}>{error}</p> : null}
       {needsRekey ? (
         <div className="mx-5 mt-4 space-y-3">
@@ -393,39 +371,36 @@ export default function ConferenceTableApp() {
           }}
         />
       ) : null}
-      {showBar && session?.step === 'get-ready' ? (
-        <ConferenceTableGetReady
+      {showBar && session && session.step !== 'summary' ? (
+        <ConferenceTableCardSession
           settings={settings}
           session={session}
           table={view.table}
+          carriedOver={view.carriedOver}
+          ruleOpen={ruleOpen}
+          raisedHandName={ruleRaisedByName || settings.displayName || 'Someone'}
+          draftIncidentId={draftIncidentId}
+          draftOpenedAt={draftOpenedAt}
           onSettings={persistSettings}
           onAppend={append}
-        />
-      ) : null}
-      {showBar && session?.step === 'open' ? (
-        <ConferenceTableOpen settings={settings} session={session} onAppend={append} />
-      ) : null}
-      {showBar && session?.step === 'discuss' ? (
-        <ConferenceTableDiscuss
-          settings={settings}
-          session={session}
-          carriedOver={view.carriedOver}
-          table={view.table}
-          onAppend={append}
-        />
-      ) : null}
-      {showBar && session?.step === 'close' ? (
-        <ConferenceTableClose
-          settings={settings}
-          session={session}
-          table={view.table}
-          onAppend={append}
+          onSyncRoster={(people) => syncRoster(people)}
+          onExit={() => setScreen('home')}
+          onRuleBroken={openRule}
+          onRuleResume={() => {
+            setRuleOpen(false)
+            const pending = session.incidents.some((incident) => incident.resumedAt == null)
+            if (!pending) {
+              setDraftIncidentId(null)
+              setDraftOpenedAt(null)
+            }
+          }}
           onSummary={() => {
-            if (!session) return
             setSummaryId(session.id)
             setShareNote(null)
             setScreen('summary')
           }}
+          shareNote={sessionShareNote}
+          onShareNote={setSessionShareNote}
         />
       ) : null}
       {screen === 'summary' && summary ? (
@@ -435,34 +410,6 @@ export default function ConferenceTableApp() {
           onShareNote={setShareNote}
           onDone={() => setScreen('home')}
         />
-      ) : null}
-      {showBar && session ? (
-        <>
-          <ConferenceTableSessionBar
-            liveStatus={tableKey ? (liveStatus === 'off' ? 'reconnecting' : liveStatus) : 'off'}
-            onRuleBroken={openRule}
-          />
-          {ruleOpen ? (
-            <ConferenceTableRuleBrokenDialog
-              key={session.incidents.find((incident) => incident.resumedAt == null)?.id ?? draftIncidentId ?? 'rule'}
-              deviceId={settings.deviceId}
-              sessionId={session.id}
-              people={session.participants}
-              incident={session.incidents.find((incident) => incident.resumedAt == null) ?? null}
-              draftIncidentId={draftIncidentId}
-              draftOpenedAt={draftOpenedAt}
-              onAppend={append}
-              onClose={() => {
-                setRuleOpen(false)
-                const pending = session.incidents.some((incident) => incident.resumedAt == null)
-                if (!pending) {
-                  setDraftIncidentId(null)
-                  setDraftOpenedAt(null)
-                }
-              }}
-            />
-          ) : null}
-        </>
       ) : null}
       {linkOpen ? (
         <TableLinkModal

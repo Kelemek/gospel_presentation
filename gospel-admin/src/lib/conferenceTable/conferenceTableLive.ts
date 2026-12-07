@@ -195,6 +195,15 @@ export function liveSignalToEvent(signal: LiveSignal): ConferenceTableEvent | nu
       if (!signal.lengthMinutes) return null
       return { ...base, type: 'session_length_set', lengthMinutes: signal.lengthMinutes }
     case 'step_changed': {
+      if (typeof signal.cardIndex === 'number' && signal.step) {
+        return {
+          ...base,
+          type: 'session_card_set',
+          cardIndex: signal.cardIndex,
+          step: signal.step,
+          ...(signal.issueId ? { issueId: signal.issueId } : {}),
+        }
+      }
       const completed = completedStepFromSignal(signal)
       if (!completed) return null
       return { ...base, type: 'step_completed', step: completed }
@@ -251,6 +260,19 @@ export function liveSignalsForEvent(event: ConferenceTableEvent, name: string): 
       return [{ ...base, type: 'session_length_set', lengthMinutes: event.lengthMinutes }]
     case 'step_completed':
       return [{ ...base, type: 'step_changed', step: event.step }]
+    case 'session_card_set':
+      return [
+        buildCardStepSignal({
+          eventId: event.id,
+          deviceId: event.deviceId,
+          sessionId: event.sessionId,
+          at: event.at,
+          name,
+          step: event.step,
+          cardIndex: event.cardIndex,
+          ...(event.issueId ? { issueId: event.issueId } : {}),
+        }),
+      ]
     case 'issue_added':
       return [{
         ...base,

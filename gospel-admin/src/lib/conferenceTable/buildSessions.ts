@@ -57,6 +57,8 @@ export type BuiltSession = {
   issues: BuiltIssue[]
   incidents: BuiltIncident[]
   discussStartedAt: string | null
+  cardIndex: number | null
+  cardIssueId: string | null
 }
 
 export type CarriedIssue = BuiltIssue & { sessionId: string }
@@ -82,6 +84,8 @@ type Draft = {
   issues: BuiltIssue[]
   incidents: BuiltIncident[]
   discussStartedAt: string | null
+  cardIndex: number | null
+  cardIssueId: string | null
   tombstones: Set<string>
 }
 
@@ -135,6 +139,8 @@ function applyEvent(
       issues: [],
       incidents: [],
       discussStartedAt: null,
+      cardIndex: null,
+      cardIssueId: null,
       tombstones: new Set(),
     })
     return
@@ -166,6 +172,14 @@ function applyEvent(
       }
       return
     }
+    case 'session_card_set':
+      session.cardIndex = event.cardIndex
+      session.cardIssueId = event.issueId ?? null
+      session.step = event.step
+      if (event.step === 'discuss' && !session.discussStartedAt) {
+        session.discussStartedAt = event.at
+      }
+      return
     case 'issue_added': {
       if (session.tombstones.has(event.issueId) || issueById(session, event.issueId)) return
       session.issues.push({
@@ -280,6 +294,8 @@ function toBuilt(session: Draft): BuiltSession {
         forgivenByIds: [...incident.forgivenByIds],
       })),
     discussStartedAt: session.discussStartedAt,
+    cardIndex: session.cardIndex,
+    cardIssueId: session.cardIssueId,
   }
 }
 

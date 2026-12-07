@@ -42,6 +42,7 @@ export type ConferenceTableDeck = DeckNavigation & {
   handlers: CardSwipeHandlers
   goNext: () => void
   goBack: () => void
+  goToIndex: (index: number) => void
 }
 
 function issueKeyOf(issues: readonly { id: string }[]): string {
@@ -62,6 +63,7 @@ export function useConferenceTableDeck(options: {
   presentDeviceIds: readonly string[]
   peopleCount: number
   section?: SessionStepId
+  cardIndex?: number | null
   ruleOpen?: boolean
   extraBlock?: (card: SessionCard) => string | null
   onCommit?: (commit: DeckCommit) => void
@@ -74,9 +76,13 @@ export function useConferenceTableDeck(options: {
     key: issueKeyOf(options.issues),
     cards: buildSessionCards(options.issues),
   }))
-  const [index, setIndex] = useState(() =>
-    sectionCardIndex(buildSessionCards(options.issues), options.section ?? 'get-ready')
-  )
+  const [index, setIndex] = useState(() => {
+    const built = buildSessionCards(options.issues)
+    if (options.cardIndex != null) {
+      return Math.min(Math.max(0, options.cardIndex), built.length - 1)
+    }
+    return sectionCardIndex(built, options.section ?? 'get-ready')
+  })
   let cards = stored.cards
   if (stored.key !== issueKey) {
     cards = buildSessionCards(options.issues)
@@ -92,6 +98,14 @@ export function useConferenceTableDeck(options: {
   useEffect(() => {
     indexRef.current = index
   }, [index])
+
+  useEffect(() => {
+    if (options.cardIndex == null) return
+    const next = Math.min(Math.max(0, options.cardIndex), cards.length - 1)
+    if (next === indexRef.current) return
+    indexRef.current = next
+    setIndex(next)
+  }, [options.cardIndex, cards.length])
 
   const block = (card: SessionCard) =>
     cardBlockReason(card, { people: options.peopleCount, leaderId: options.leaderId }) ??
@@ -142,15 +156,52 @@ export function useConferenceTableDeck(options: {
             ...(move.completedStep ? { completedStep: move.completedStep } : {}),
           })
         : null
-    if (!signal && !move.completedStep && !move.closesSession) return
+    commitMove(move.index, move.card, move.completedStep, move.closesSession, signal)
+  }
+
+  const commitMove = (
+    nextIndex: number,
+    nextCard: SessionCard,
+    completedStep: SessionStepId | null,
+    closesSession: boolean,
+    signal: LiveSignal | null
+  ) => {
     options.onCommit?.({
-      index: move.index,
-      card: move.card,
-      completedStep: move.completedStep,
-      closesSession: move.closesSession,
+      index: nextIndex,
+      card: nextCard,
+      completedStep,
+      closesSession,
       signal,
-      timerMode: cardTimerMode(move.card),
+      timerMode: cardTimerMode(nextCard),
     })
+  }
+
+  const goToIndex = (target: number) => {
+    if (finished.current || navigation.role !== 'leader') return
+    const next = Math.min(Math.max(0, target), cards.length - 1)
+    if (next === indexRef.current) return
+    const nextCard = cardAt(cards, next)
+    const blocked = block(nextCard)
+    if (blocked) {
+      options.onBlocked?.(blocked)
+      return
+    }
+    indexRef.current = next
+    setIndex(next)
+    const signal =
+      options.linked
+        ? buildCardStepSignal({
+            eventId: (options.createId ?? createConferenceTableId)(),
+            deviceId: options.deviceId,
+            sessionId: options.sessionId,
+            at: (options.now ?? (() => new Date().toISOString()))(),
+            name: options.speakerName,
+            step: nextCard.section,
+            cardIndex: next,
+            ...(nextCard.issueId ? { issueId: nextCard.issueId } : {}),
+          })
+        : null
+    commitMove(next, nextCard, null, false, signal)
   }
 
   const card = cardAt(cards, index)
@@ -181,5 +232,6 @@ export function useConferenceTableDeck(options: {
     handlers: swipe.handlers,
     goNext: () => go('next'),
     goBack: () => go('back'),
+    goToIndex,
   }
 }
