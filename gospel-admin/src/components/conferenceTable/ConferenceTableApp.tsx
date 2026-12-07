@@ -365,10 +365,6 @@ export default function ConferenceTableApp() {
           onBack={() => setScreen('home')}
           onRoster={session ? syncRoster : null}
           linked={tableKey != null}
-          onTableLink={() => {
-            setLinkPanel('menu')
-            setLinkOpen(true)
-          }}
         />
       ) : null}
       {showBar && session && session.step !== 'summary' ? (
@@ -401,6 +397,10 @@ export default function ConferenceTableApp() {
           }}
           shareNote={sessionShareNote}
           onShareNote={setSessionShareNote}
+          onTableLink={() => {
+            setLinkPanel('menu')
+            setLinkOpen(true)
+          }}
         />
       ) : null}
       {screen === 'summary' && summary ? (

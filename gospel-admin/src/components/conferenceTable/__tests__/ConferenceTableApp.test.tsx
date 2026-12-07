@@ -373,7 +373,9 @@ describe('Conference Table phase 1', () => {
   it('shows the history disclosure before creating an invite code', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)
-    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.click(await screen.findByRole('button', { name: /Swipe or tap Next|^Next$/i }))
+    await screen.findByRole('heading', { name: /Who is at the table/i })
     await user.click(await screen.findByRole('button', { name: 'Table link' }))
     await user.click(await screen.findByRole('button', { name: 'Invite someone to this table' }))
     expect(

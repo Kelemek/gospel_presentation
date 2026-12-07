@@ -240,14 +240,12 @@ export function ConferenceTableSettings({
   onBack,
   onRoster,
   linked = false,
-  onTableLink,
 }: {
   settings: ConferenceTableSettings
   onSettings: (next: ConferenceTableSettings) => Promise<void>
   onBack: () => void
   onRoster: ((people: Person[]) => Promise<void>) | null
   linked?: boolean
-  onTableLink?: () => void
 }) {
   const [name, setName] = useState(settings.displayName)
   const [added, setAdded] = useState('')
@@ -334,11 +332,6 @@ export function ConferenceTableSettings({
           ? 'This phone shares the table log. Transcription stays off. Sound and vibration stay off until you turn them on.'
           : 'Phones are not linked yet. Transcription stays off. Sound and vibration stay off until you turn them on.'}
       </p>
-      {onTableLink ? (
-        <button type="button" className={`${primaryButtonClass} w-full sm:w-auto`} onClick={onTableLink}>
-          Table link
-        </button>
-      ) : null}
       <button type="button" className={`${secondaryButtonClass} w-full sm:w-auto`} onClick={onBack}>
         Back
       </button>

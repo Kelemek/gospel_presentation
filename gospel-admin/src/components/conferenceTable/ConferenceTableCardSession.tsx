@@ -35,6 +35,7 @@ export default function ConferenceTableCardSession({
   onShareNote,
   shareNote,
   onRuleBroken,
+  onTableLink,
 }: {
   settings: ConferenceTableSettings
   session: BuiltSession
@@ -53,6 +54,7 @@ export default function ConferenceTableCardSession({
   onShareNote: (note: string | null) => void
   shareNote: string | null
   onRuleBroken: () => void
+  onTableLink: () => void
 }) {
   const linked = isTableSyncActive()
   const leaderName = personName(session.participants, session.leaderId)
@@ -202,6 +204,8 @@ export default function ConferenceTableCardSession({
         onJumpToDiscussIssue={jumpToDiscussIssue}
         onShareNote={onShareNote}
         shareNote={shareNote}
+        linked={linked}
+        onTableLink={onTableLink}
       />
       {deck.card.kind !== 'close-summary' ? (
         <ConferenceTableSessionBar ruleDisabled={ruleOpen} onRuleBroken={onRuleBroken} />

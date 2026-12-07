@@ -105,6 +105,8 @@ export function ConferenceTableCardDeck({
   onJumpToDiscussIssue,
   onShareNote,
   shareNote,
+  linked = false,
+  onTableLink,
 }: {
   deck: ConferenceTableDeck
   settings: ConferenceTableSettings
@@ -119,6 +121,8 @@ export function ConferenceTableCardDeck({
   onJumpToDiscussIssue: (issueId: string) => void
   onShareNote: (note: string | null) => void
   shareNote: string | null
+  linked?: boolean
+  onTableLink?: () => void
 }) {
   const { translation } = useTranslation()
   const listen = useConferenceTableListen()
@@ -316,6 +320,22 @@ export function ConferenceTableCardDeck({
                     void writeRoster(session.participants, roles.leaderId, recorderId)
                   }}
                 />
+                {onTableLink ? (
+                  <>
+                    <p className={infoNoticeClass}>
+                      {linked
+                        ? 'This phone shares the table log. Transcription stays off.'
+                        : 'Link another phone at this table so everyone shares the same session log.'}
+                    </p>
+                    <button
+                      type="button"
+                      className={`${primaryButtonClass} w-full sm:w-auto`}
+                      onClick={onTableLink}
+                    >
+                      Table link
+                    </button>
+                  </>
+                ) : null}
               </div>
             ) : null}
             {card.kind === 'get-ready-length' ? (
