@@ -19,6 +19,7 @@ import {
   labelClass,
   primaryButtonClass,
   secondaryButtonClass,
+  sessionNavRowClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
 import type { ConferenceTableSettings } from '@/lib/conferenceTable/conferenceTableStorage'
 
@@ -141,21 +142,34 @@ export default function ConferenceTableAddPersonWizard({
             onChange={(event) => setName(event.target.value)}
             autoComplete="name"
           />
-          <button
-            type="button"
-            className={`${primaryButtonClass} w-full sm:w-auto`}
-            disabled={busy || !name.trim()}
-            onClick={() => {
-              const trimmed = name.trim()
-              if (!trimmed) return
-              setBusy(true)
-              void onAddLocal(trimmed)
-                .then(() => handleClose())
-                .catch(fail)
-            }}
-          >
-            Add
-          </button>
+          <div className={sessionNavRowClass}>
+            <button
+              type="button"
+              className={`${secondaryButtonClass} shrink-0 min-h-[44px] px-4 py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+              disabled={busy}
+              onClick={() => {
+                setError(null)
+                setStep('choice')
+              }}
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              className={`${primaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+              disabled={busy || !name.trim()}
+              onClick={() => {
+                const trimmed = name.trim()
+                if (!trimmed) return
+                setBusy(true)
+                void onAddLocal(trimmed)
+                  .then(() => handleClose())
+                  .catch(fail)
+              }}
+            >
+              Add
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -206,11 +220,11 @@ export default function ConferenceTableAddPersonWizard({
 
       {step === 'code' ? <TableLinkCodePanel code={code} claimed={claimed} /> : null}
 
-      {back ? (
+      {back && step !== 'local' ? (
         <div className="pt-2">
           <button
             type="button"
-            className={`${secondaryButtonClass} w-full sm:w-auto`}
+            className={`${secondaryButtonClass} w-full min-h-[44px] sm:min-h-[48px] sm:w-auto`}
             disabled={busy}
             onClick={() => {
               setError(null)

@@ -471,6 +471,23 @@ describe('Conference Table phase 1', () => {
     expect(screen.getByRole('button', { name: 'On their own phone' })).toBeInTheDocument()
   })
 
+  it('places Add and Back on one row in the add-person name step', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.click(await screen.findByRole('button', { name: /Swipe or tap Next|^Next$/i }))
+    await screen.findByRole('heading', { name: /Who is at the table/i })
+    await user.click(await screen.findByRole('button', { name: 'Add a person' }))
+    await user.click(await screen.findByRole('button', { name: 'On this phone' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a person' })
+    const back = within(dialog).getByRole('button', { name: 'Back' })
+    const add = within(dialog).getByRole('button', { name: 'Add' })
+    const row = back.parentElement
+    expect(row).toBe(add.parentElement)
+    expect(row).toHaveClass('flex-row')
+    expect(add).toHaveClass('flex-1')
+  })
+
   it('shows the history disclosure before creating an invite code', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)
