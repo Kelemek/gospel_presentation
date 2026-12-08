@@ -32,7 +32,6 @@ import {
   sessionDeckStackClass,
   sessionDeckSwipeClass,
   sessionHeadingClass,
-  sessionInfoNoticeClass,
   sessionListRowClass,
   sessionNavRowClass,
   sessionPageContainerClass,
@@ -120,7 +119,6 @@ export function ConferenceTableCardDeck({
   onJumpToDiscussIssue,
   onShareNote,
   shareNote,
-  linked = false,
   onTableMembershipChanged,
   onDone,
 }: {
@@ -137,7 +135,6 @@ export function ConferenceTableCardDeck({
   onJumpToDiscussIssue: (issueId: string) => void
   onShareNote: (note: string | null) => void
   shareNote: string | null
-  linked?: boolean
   onTableMembershipChanged: () => Promise<void>
   onDone: () => void
 }) {
@@ -366,11 +363,6 @@ export function ConferenceTableCardDeck({
                     )
                   })}
                 </ul>
-                <p className={sessionInfoNoticeClass}>
-                  {linked
-                    ? 'This phone shares the table log.'
-                    : 'Add everyone here. Use their own phone when someone joins on a separate device.'}
-                </p>
                 <button
                   type="button"
                   className={`${primaryButtonClass} w-full min-h-[44px] py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base sm:w-auto`}

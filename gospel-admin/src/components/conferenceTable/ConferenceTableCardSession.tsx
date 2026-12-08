@@ -213,7 +213,6 @@ export default function ConferenceTableCardSession({
           onJumpToDiscussIssue={jumpToDiscussIssue}
           onShareNote={onShareNote}
           shareNote={shareNote}
-          linked={linked}
           onTableMembershipChanged={onTableMembershipChanged}
           onDone={onDone}
         />
