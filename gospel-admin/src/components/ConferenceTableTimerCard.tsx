@@ -17,7 +17,7 @@ export default function ConferenceTableTimerCard() {
 
   return (
     <section
-      className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-600 px-5 py-6"
+      className="print-hide bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-600 px-5 py-6"
       data-testid="conference-table-timer-card"
       aria-label="Conference table timer"
     >

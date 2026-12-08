@@ -638,7 +638,7 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.queryByRole('switch', { name: /Keep screen awake/i })).not.toBeInTheDocument()
     })
 
-    it('lists Bible Translation, Text size, Print Version, then Keep screen awake', () => {
+    it('lists Bible Translation, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -649,8 +649,8 @@ describe('TableOfContents additional behaviors', () => {
       const items = [
         panel.getByRole('button', { name: /Bible Translation/i }),
         panel.getByRole('button', { name: /Text size/i }),
-        panel.getByRole('button', { name: /Print Version/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
+        panel.getByRole('button', { name: /Print Version/i }),
       ]
       items.slice(1).forEach((item, i) => {
         expect(items[i].compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

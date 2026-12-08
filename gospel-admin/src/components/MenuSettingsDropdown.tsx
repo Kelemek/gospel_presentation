@@ -198,15 +198,6 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
           </div>
 
           <div className={itemClassName}>
-            <button type="button" data-tour="toc-print-version" onClick={handlePrint} className={itemRowClassName}>
-              <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-              </svg>
-              <span className="font-medium">Print Version</span>
-            </button>
-          </div>
-
-          <div className={itemClassName}>
             <button
               type="button"
               role="switch"
@@ -243,6 +234,15 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
                   }`}
                 />
               </span>
+            </button>
+          </div>
+
+          <div className={itemClassName}>
+            <button type="button" data-tour="toc-print-version" onClick={handlePrint} className={itemRowClassName}>
+              <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              <span className="font-medium">Print Version</span>
             </button>
           </div>
         </div>

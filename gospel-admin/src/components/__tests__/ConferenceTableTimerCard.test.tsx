@@ -22,4 +22,9 @@ describe('ConferenceTableTimerCard', () => {
     expect(screen.getByTestId('conference-table-timer-label')).toHaveTextContent('30-minute timer')
     expect(screen.getByTestId('conference-table-timer-elapsed')).toHaveTextContent('00:00')
   })
+
+  it('hides the timer card when the page is printed', () => {
+    render(<ConferenceTableTimerCard />)
+    expect(screen.getByTestId('conference-table-timer-card')).toHaveClass('print-hide')
+  })
 })
