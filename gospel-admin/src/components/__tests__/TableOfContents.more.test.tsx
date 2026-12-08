@@ -1,6 +1,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { TextSizeProvider } from '@/contexts/TextSizeContext'
+import { KeepScreenAwakeProvider } from '@/contexts/KeepScreenAwakeContext'
 import SidebarAuthNav from '@/components/SidebarAuthNav'
 import { gospelStorageSetSync } from '@/lib/gospelClientStorage'
 import {
@@ -13,9 +14,25 @@ import {
   resetPublicResourcesMenuClientForTests,
   writePublicResourcesMenuCache,
 } from '@/lib/publicResourcesMenuClient'
+import { getScreenWakeLockSnapshot, resetScreenWakeLockForTests } from '@/lib/screenWakeLock'
+import { installFakeScreenWakeLock, uninstallFakeScreenWakeLock } from '@/lib/testing/fakeScreenWakeLock'
 
 function renderToc(ui: React.ReactElement) {
-  return render(<TextSizeProvider>{ui}</TextSizeProvider>)
+  return render(
+    <TextSizeProvider>
+      <KeepScreenAwakeProvider>{ui}</KeepScreenAwakeProvider>
+    </TextSizeProvider>
+  )
+}
+
+function openSettings() {
+  fireEvent.click(screen.getByRole('button', { name: /^Settings$/ }))
+}
+
+function settingsPanel(): HTMLElement {
+  const panel = document.querySelector<HTMLElement>('[data-tour="toc-settings-panel"]')
+  if (!panel) throw new Error('Settings panel is not open')
+  return panel
 }
 
 // Mock Next.js router like the primary TableOfContents tests do
@@ -46,6 +63,11 @@ describe('TableOfContents additional behaviors', () => {
     sessionStorage.removeItem(PUBLIC_RESOURCES_MENU_CACHE_KEY)
     resetPublicResourcesMenuClientForTests()
     resetProfileLastOpenNavigationRefsForTests()
+  })
+
+  afterEach(() => {
+    resetScreenWakeLockForTests()
+    uninstallFakeScreenWakeLock()
   })
 
   function mockLoggedOutResourcesFetch() {
@@ -224,8 +246,8 @@ describe('TableOfContents additional behaviors', () => {
     const TableOfContents = require('../TableOfContents').default
     renderToc(<TableOfContents sections={[]} />)
 
-    const printButton = screen.getByText(/Print Version/i)
-    fireEvent.click(printButton)
+    openSettings()
+    fireEvent.click(within(settingsPanel()).getByRole('button', { name: /Print Version/i }))
 
     expect(mockPrint).toHaveBeenCalled()
     printSpy.mockRestore()
@@ -473,9 +495,12 @@ describe('TableOfContents additional behaviors', () => {
     localStorage.removeItem('gospel-profile-text-size')
     renderToc(<TableOfContents sections={[]} />)
 
+    openSettings()
     fireEvent.click(screen.getByRole('button', { name: /Text size/i }))
     fireEvent.click(screen.getByRole('option', { name: /^Larger$/i }))
     expect(localStorage.getItem('gospel-profile-text-size')).toBe('larger')
+    expect(screen.queryByRole('listbox', { name: 'Text size' })).not.toBeInTheDocument()
+    expect(settingsPanel()).toBeInTheDocument()
   })
 
   it('opens M\'Cheyne calendar via button instead of direct link', async () => {
@@ -583,7 +608,7 @@ describe('TableOfContents additional behaviors', () => {
     )
   })
 
-  it('Bible translation list opens and setTranslation is called when an option is chosen', () => {
+  it('Bible translation list opens and setTranslation is called when an option is chosen', async () => {
     const TableOfContents = require('../TableOfContents').default
     const { useTranslation } = require('@/contexts/TranslationContext')
     const setTranslation = useTranslation().setTranslation
@@ -591,8 +616,100 @@ describe('TableOfContents additional behaviors', () => {
 
     renderToc(<TableOfContents sections={[]} />)
 
+    openSettings()
     fireEvent.click(screen.getByRole('button', { name: /Bible Translation/i }))
     fireEvent.click(screen.getByRole('option', { name: /KJV \(King James Version\)/i }))
     expect(setTranslation).toHaveBeenCalledWith('kjv')
+    await waitFor(() =>
+      expect(screen.queryByRole('listbox', { name: /Bible Translation/i })).not.toBeInTheDocument()
+    )
+    expect(settingsPanel()).toBeInTheDocument()
+  })
+
+  describe('Settings group', () => {
+    it('starts collapsed and keeps its items out of the top level until opened', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('button', { name: /Bible Translation/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Text size/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Print Version/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: /Keep screen awake/i })).not.toBeInTheDocument()
+    })
+
+    it('lists Bible Translation, Text size, Keep screen awake, then Print Version', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+
+      expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute('aria-expanded', 'true')
+      const panel = within(settingsPanel())
+      const items = [
+        panel.getByRole('button', { name: /Bible Translation/i }),
+        panel.getByRole('button', { name: /Text size/i }),
+        panel.getByRole('switch', { name: /Keep screen awake/i }),
+        panel.getByRole('button', { name: /Print Version/i }),
+      ]
+      items.slice(1).forEach((item, i) => {
+        expect(items[i].compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      })
+    })
+
+    it('Keep screen awake flips aria-checked and saves without closing the menu', () => {
+      installFakeScreenWakeLock()
+      const onNavigate = jest.fn()
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} onNavigate={onNavigate} />)
+
+      openSettings()
+      const toggle = screen.getByRole('switch', { name: /Keep screen awake/i })
+      expect(toggle).toHaveAttribute('aria-checked', 'false')
+      expect(toggle).toBeEnabled()
+      expect(screen.queryByText(/Stops the screen from sleeping/i)).not.toBeInTheDocument()
+      expect(toggle).not.toHaveAccessibleDescription()
+
+      fireEvent.click(toggle)
+
+      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAttribute('aria-checked', 'true')
+      expect(localStorage.getItem('gospel-keep-screen-awake')).toBe('on')
+      expect(settingsPanel()).toBeInTheDocument()
+      expect(onNavigate).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('switch', { name: /Keep screen awake/i }))
+      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAttribute('aria-checked', 'false')
+      expect(localStorage.getItem('gospel-keep-screen-awake')).toBe('off')
+    })
+
+    it('Keep screen awake is disabled with an explanation when the browser has no wake lock', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      const toggle = screen.getByRole('switch', { name: /Keep screen awake/i })
+
+      expect(toggle).toBeDisabled()
+      expect(toggle).toHaveAccessibleDescription('Not supported on this device or browser.')
+    })
+
+    it('Keep screen awake stays on with no extra message when the lock is refused', async () => {
+      const wakeLock = installFakeScreenWakeLock()
+      wakeLock.request.mockRejectedValue(new DOMException('Not allowed', 'NotAllowedError'))
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      fireEvent.click(screen.getByRole('switch', { name: /Keep screen awake/i }))
+
+      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAttribute('aria-checked', 'true')
+      await waitFor(() => {
+        expect(getScreenWakeLockSnapshot()).toBe('error')
+      })
+      expect(screen.queryByText(/Couldn't keep the screen awake/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Stops the screen from sleeping/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAttribute('aria-checked', 'true')
+      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).not.toHaveAccessibleDescription()
+    })
   })
 })

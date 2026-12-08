@@ -19,7 +19,7 @@ export function runTableOfContentsFeatureTour(options?: ProfileFeatureTourOption
         popover: {
           title: 'Menu',
           description:
-            'Tap the <strong>menu icon</strong> (top-left) to open the slide-out <strong>Menu</strong>. At the top you will find <strong>Resources</strong>, <strong>Text size</strong>, <strong>Print</strong>, and <strong>Bible translation</strong>, with <strong>Memorize</strong> just below <strong>Bible translation</strong>. Below that is <strong>Table of Contents</strong>—open it to jump to sections in this presentation. Use <strong>Next</strong> to open the slide-out for this tour.',
+            'Tap the <strong>menu icon</strong> (top-left) to open the slide-out <strong>Menu</strong>. At the top you will find <strong>Resources</strong> and <strong>Memorize</strong>. Below that is <strong>Table of Contents</strong>—open it to jump to sections in this presentation. <strong>Settings</strong> at the bottom holds <strong>Bible translation</strong>, <strong>Text size</strong>, <strong>Keep screen awake</strong>, and <strong>Print</strong>. Use <strong>Next</strong> to open the slide-out for this tour.',
           side: 'bottom',
           align: 'start',
           onNextClick: (_e, _s, { driver: drv }) => {

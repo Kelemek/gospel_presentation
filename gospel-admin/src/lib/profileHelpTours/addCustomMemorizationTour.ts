@@ -41,7 +41,7 @@ export function runAddCustomMemorizationFeatureTour(options?: ProfileFeatureTour
       popover: {
         title: 'Menu',
         description:
-          'Tap the <strong>menu icon</strong> (top-left) to open the slide-out. <strong>Memorize</strong> sits just below <strong>Bible Translation</strong>. Use <strong>Next</strong> to open the menu for this tour.',
+          'Tap the <strong>menu icon</strong> (top-left) to open the slide-out. <strong>Memorize</strong> sits just above <strong>Table of Contents</strong>. Use <strong>Next</strong> to open the menu for this tour.',
         side: 'bottom',
         align: 'start',
         onNextClick: (_e, _s, { driver: drv }) => {

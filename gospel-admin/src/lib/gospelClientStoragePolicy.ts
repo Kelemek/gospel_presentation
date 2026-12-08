@@ -27,6 +27,7 @@ export const PROFILE_CACHE_INDEX_KEY = 'gospel-profile-cache-index'
 const SMALL_LOCAL_STORAGE_KEYS = new Set([
   'gospel-profile-theme',
   'gospel-profile-text-size',
+  'gospel-keep-screen-awake',
   'gospel-preferred-translation',
   'gospel-admin:memorize-listen-speed',
   'gospel-admin:resource-listen-voice',

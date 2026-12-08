@@ -40,6 +40,7 @@ export const GOSPEL_LOCAL_USER_DATA_SCHEMA_VERSION = 1 as const
 const TRANSLATION_STORAGE_KEY = 'gospel-preferred-translation'
 const THEME_STORAGE_KEY = 'gospel-profile-theme'
 const TEXT_SIZE_STORAGE_KEY = 'gospel-profile-text-size'
+const KEEP_SCREEN_AWAKE_STORAGE_KEY = 'gospel-keep-screen-awake'
 
 /** Keys we always consider for export when present (exact match). */
 export const GOSPEL_LOCAL_USER_DATA_FIXED_KEYS = [
@@ -49,6 +50,7 @@ export const GOSPEL_LOCAL_USER_DATA_FIXED_KEYS = [
   TRANSLATION_STORAGE_KEY,
   THEME_STORAGE_KEY,
   TEXT_SIZE_STORAGE_KEY,
+  KEEP_SCREEN_AWAKE_STORAGE_KEY,
   MEMORIZE_LISTEN_SPEED_STORAGE_KEY,
   PROFILE_READ_ALONG_UNDERLINE_STYLE_STORAGE_KEY,
   PRESENTATION_FIRST_VISIT_WELCOME_KEY,

@@ -4,9 +4,14 @@ import userEvent from '@testing-library/user-event'
 import TableOfContents from '../TableOfContents'
 import { GospelSection } from '@/lib/types'
 import { TextSizeProvider } from '@/contexts/TextSizeContext'
+import { KeepScreenAwakeProvider } from '@/contexts/KeepScreenAwakeContext'
 
 function renderToc(ui: React.ReactElement) {
-  return render(<TextSizeProvider>{ui}</TextSizeProvider>)
+  return render(
+    <TextSizeProvider>
+      <KeepScreenAwakeProvider>{ui}</KeepScreenAwakeProvider>
+    </TextSizeProvider>
+  )
 }
 
 jest.mock('@/lib/scrollToTocAnchor', () => ({
@@ -195,7 +200,18 @@ describe('TableOfContents Component', () => {
     const tocContainer = container.firstChild as HTMLElement
     expect(tocContainer).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Table of Contents$/ })).not.toBeInTheDocument()
-    expect(screen.getByText(/Print/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Settings$/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Print Version/i)).not.toBeInTheDocument()
+  })
+
+  it('renders Settings as the last row, after Table of Contents', () => {
+    const { container } = renderToc(<TableOfContents sections={mockSections} />)
+
+    const tocContainer = container.firstChild as HTMLElement
+    const tocButton = screen.getByRole('button', { name: /^Table of Contents$/ })
+    const settingsButton = screen.getByRole('button', { name: /^Settings$/ })
+    expect(tocButton.compareDocumentPosition(settingsButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tocContainer.lastElementChild).toContainElement(settingsButton)
   })
 
   it('should render subsection links as anchors inside Menu', async () => {

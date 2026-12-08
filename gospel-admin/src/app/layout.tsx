@@ -15,6 +15,7 @@ import { NativeAppInstallBanner } from "@/components/NativeAppInstallBanner";
 import { SplashScreenController } from "@/components/SplashScreenController";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { TextSizeProvider } from "@/contexts/TextSizeContext";
+import { KeepScreenAwakeProvider } from "@/contexts/KeepScreenAwakeContext";
 import { ApplyTextSize } from "@/components/ApplyTextSize";
 import { TranslationProvider } from "@/contexts/TranslationContext";
 import { AlertModalProvider } from "@/contexts/AlertModalContext";
@@ -70,33 +71,35 @@ export default function RootLayout({
           <ThemeProvider>
             <ApplyTheme />
             <TextSizeProvider>
-              <ApplyTextSize />
-              <CapacitorKeepLinksInApp />
-              <GospelClientStorageHydration />
-              <GospelDeviceSyncEngine />
-              <ProfileAppLaunchResume />
-              <CapacitorProfileHelpTourNavigation />
-              <CapacitorBlankPageGuard />
-              <SplashScreenController />
-              <Suspense
-                fallback={
-                  <div
-                    className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center"
-                    data-gospel-surface
-                  >
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-slate-400" />
-                  </div>
-                }
-              >
-                <PostHogPageView />
-              </Suspense>
-              <TranslationProvider>
-                <AlertModalProvider>
-                  <CapacitorDeployNoticeController />
-                  <NativeAppInstallBanner />
-                  {children}
-                </AlertModalProvider>
-              </TranslationProvider>
+              <KeepScreenAwakeProvider>
+                <ApplyTextSize />
+                <CapacitorKeepLinksInApp />
+                <GospelClientStorageHydration />
+                <GospelDeviceSyncEngine />
+                <ProfileAppLaunchResume />
+                <CapacitorProfileHelpTourNavigation />
+                <CapacitorBlankPageGuard />
+                <SplashScreenController />
+                <Suspense
+                  fallback={
+                    <div
+                      className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center"
+                      data-gospel-surface
+                    >
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-slate-400" />
+                    </div>
+                  }
+                >
+                  <PostHogPageView />
+                </Suspense>
+                <TranslationProvider>
+                  <AlertModalProvider>
+                    <CapacitorDeployNoticeController />
+                    <NativeAppInstallBanner />
+                    {children}
+                  </AlertModalProvider>
+                </TranslationProvider>
+              </KeepScreenAwakeProvider>
             </TextSizeProvider>
           </ThemeProvider>
         </PostHogProvider>

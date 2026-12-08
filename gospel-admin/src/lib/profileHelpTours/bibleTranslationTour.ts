@@ -6,6 +6,7 @@ import {
   baseProfileHelpDriverConfig,
   createProfileHelpDriver,
   escapeForPopoverText,
+  expandSettingsIfCollapsed,
   openProfileMenuIfClosed,
   prependSegmentIntroIfAny,
 } from './tourShared'
@@ -52,10 +53,7 @@ async function fetchEnabledTranslationsForBibleTour(): Promise<{ translation_nam
   }
 }
 
-/**
- * Bible translation tour: Menu → **Bible Translation** button (step 2) → opens list on Next → panel (step 3), same pattern as Text size.
- * Prefetches `/api/translations/enabled` so the popover lists the same translations as the menu.
- */
+/** Prefetches `/api/translations/enabled` so the popover lists the same translations as the menu. */
 export function runBibleTranslationFeatureTour(options?: ProfileFeatureTourOptions): void {
   void runBibleTranslationFeatureTourAsync(options)
 }
@@ -72,12 +70,13 @@ async function runBibleTranslationFeatureTourAsync(options?: ProfileFeatureTourO
         popover: {
           title: 'Menu',
           description:
-            'Tap the <strong>menu icon</strong> (top-left) to open the table of contents, where you will find <strong>Bible Translation</strong> (under <strong>Print Version</strong>) and other controls. Use <strong>Next</strong> to open the menu for this tour.',
+            'Tap the <strong>menu icon</strong> (top-left) to open the table of contents, where you will find <strong>Bible Translation</strong> under <strong>Settings</strong> at the bottom. Use <strong>Next</strong> to open the menu and Settings for this tour.',
           side: 'bottom',
           align: 'start',
           onNextClick: (_e, _s, { driver: drv }) => {
             openProfileMenuIfClosed()
             window.setTimeout(() => {
+              expandSettingsIfCollapsed()
               drv.refresh()
               drv.moveNext()
             }, 380)
@@ -89,7 +88,7 @@ async function runBibleTranslationFeatureTourAsync(options?: ProfileFeatureTourO
         popover: {
           title: 'Bible translation',
           description:
-            'Tap <strong>Bible Translation</strong> to show the versions available for scripture (same pattern as <strong>Text size</strong>). Use <strong>Next</strong> to open the list for this tour.',
+            'Under <strong>Settings</strong>, tap <strong>Bible Translation</strong> to show the versions available for scripture (same pattern as <strong>Text size</strong>). Use <strong>Next</strong> to open the list for this tour.',
           side: 'right',
           align: 'start',
           onNextClick: (_e, _s, { driver: drv }) => {

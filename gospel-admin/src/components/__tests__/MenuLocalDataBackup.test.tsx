@@ -8,11 +8,11 @@ describe('MenuLocalDataBackup', () => {
     expect(screen.getByRole('button', { name: /restore my data/i })).toBeInTheDocument()
   })
 
-  it('shows Sync my data with Beta on the sync button', () => {
+  it('labels the sync button Sync my data', () => {
     render(<MenuLocalDataBackup />)
-    const syncButtons = screen.getAllByRole('button', { name: /sync my data/i })
+    const syncButtons = screen.getAllByRole('button', { name: /^sync my data$/i })
     expect(syncButtons).toHaveLength(1)
     expect(syncButtons[0]).toHaveTextContent('Sync my data')
-    expect(syncButtons[0]).toHaveTextContent('Beta')
+    expect(syncButtons[0]).not.toHaveTextContent(/beta/i)
   })
 })

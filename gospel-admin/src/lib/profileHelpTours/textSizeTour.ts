@@ -5,6 +5,7 @@ import {
   TOC_TEXT_SIZE_TOGGLE,
   baseProfileHelpDriverConfig,
   createProfileHelpDriver,
+  expandSettingsIfCollapsed,
   openProfileMenuIfClosed,
   prependSegmentIntroIfAny,
 } from './tourShared'
@@ -18,12 +19,13 @@ export function runTextSizeFeatureTour(options?: ProfileFeatureTourOptions): voi
         popover: {
           title: 'Menu',
           description:
-            'Tap the <strong>menu icon</strong> (top-left) to open the table of contents, where you will find <strong>Text size</strong> and other controls. Use <strong>Next</strong> to open it for this tour.',
+            'Tap the <strong>menu icon</strong> (top-left) to open the table of contents, where you will find <strong>Text size</strong> under <strong>Settings</strong> at the bottom. Use <strong>Next</strong> to open the menu and Settings for this tour.',
           side: 'bottom',
           align: 'start',
           onNextClick: (_e, _s, { driver: drv }) => {
             openProfileMenuIfClosed()
             window.setTimeout(() => {
+              expandSettingsIfCollapsed()
               drv.refresh()
               drv.moveNext()
             }, 380)
@@ -35,7 +37,7 @@ export function runTextSizeFeatureTour(options?: ProfileFeatureTourOptions): voi
         popover: {
           title: 'Text size',
           description:
-            'Tap <strong>Text size</strong> to show reading size options for gospel presentation pages. Use <strong>Next</strong> to open the list for this tour.',
+            'Under <strong>Settings</strong>, tap <strong>Text size</strong> to show reading size options for gospel presentation pages. Use <strong>Next</strong> to open the list for this tour.',
           side: 'right',
           align: 'start',
           onNextClick: (_e, _s, { driver: drv }) => {
