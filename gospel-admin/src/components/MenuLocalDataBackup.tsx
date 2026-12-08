@@ -19,9 +19,6 @@ const iconSlotClass =
   'mr-3 inline-flex h-6 w-6 shrink-0 items-center justify-center text-slate-600 dark:text-slate-300'
 const iconSvgClass = 'h-5 w-5'
 
-const betaBadgeClass =
-  'ml-2 inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-amber-100 text-amber-900 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-100 dark:border-amber-800'
-
 export interface MenuLocalDataBackupProps {
   /**
    * When set, opening the restore file picker or sync modal sets this to `true` so the profile
@@ -205,7 +202,6 @@ export default function MenuLocalDataBackup(props: MenuLocalDataBackupProps = {}
             </svg>
           </span>
           Sync my data
-          <span className={betaBadgeClass}>Beta</span>
         </button>
       </div>
       <input
