@@ -2,7 +2,7 @@
 
 import { useConferenceTableTimer } from '@/hooks/useConferenceTableTimer'
 import { pausesForSession, type BuiltSession } from '@/lib/conferenceTable/buildSessions'
-import { timerMessage, type TimerPhase } from '@/lib/conferenceTable/conferenceTableTimer'
+import type { TimerPhase } from '@/lib/conferenceTable/conferenceTableTimer'
 
 const slatePill =
   'inline-flex items-center rounded-lg border px-3 min-h-[40px] font-semibold tabular-nums whitespace-nowrap bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100'
@@ -20,14 +20,6 @@ function pillClass(phase: TimerPhase | 'not-started' | 'paused'): string {
   if (phase === 'five-left') return amberPill
   if (phase === 'time') return redPill
   return slatePill
-}
-
-function messageClass(phase: TimerPhase | 'not-started' | 'paused'): string {
-  if (phase === 'not-started' || phase === 'paused') return 'text-sm font-medium text-red-800 dark:text-red-200'
-  if (phase === 'wrap-up') return 'text-sm font-medium text-blue-800 dark:text-blue-200'
-  if (phase === 'five-left') return 'text-sm font-medium text-amber-800 dark:text-amber-200'
-  if (phase === 'time') return 'text-sm font-medium text-red-800 dark:text-red-200'
-  return 'text-sm font-medium text-slate-700 dark:text-slate-200'
 }
 
 function useSessionTimer(
@@ -82,32 +74,6 @@ export function ConferenceTableTimerPill({
       ) : (
         clock
       )}
-    </p>
-  )
-}
-
-export function ConferenceTableTimerMessage({
-  session,
-  mode,
-  paused,
-  rulePaused,
-  soundEnabled,
-  vibrateEnabled,
-}: {
-  session: BuiltSession
-  mode: 'not-started' | 'running'
-  paused: boolean
-  rulePaused: boolean
-  soundEnabled: boolean
-  vibrateEnabled: boolean
-}) {
-  const timer = useSessionTimer(session, mode, paused, soundEnabled, vibrateEnabled)
-  if (mode === 'not-started') return null
-  const text = rulePaused ? 'Timer paused for Rule broken' : timerMessage(timer.phase)
-  const phase = rulePaused ? 'paused' : paused ? 'paused' : timer.phase
-  return (
-    <p className={`${messageClass(phase)} px-5 py-1 print-hide`} aria-live="polite">
-      {text}
     </p>
   )
 }

@@ -7,7 +7,7 @@ import {
   toolbarClass,
   toolbarInnerClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
-import { ConferenceTableTimerMessage, ConferenceTableTimerPill } from '@/components/conferenceTable/ConferenceTableTimerPill'
+import { ConferenceTableTimerPill } from '@/components/conferenceTable/ConferenceTableTimerPill'
 import type { BuiltSession } from '@/lib/conferenceTable/buildSessions'
 
 export function ConferenceTableSessionToolbar({
@@ -53,16 +53,6 @@ export function ConferenceTableSessionToolbar({
           />
         )}
       </div>
-      {timerMode === 'running' ? (
-        <ConferenceTableTimerMessage
-          session={session}
-          mode="running"
-          paused={rulePaused}
-          rulePaused={rulePaused}
-          soundEnabled={soundEnabled}
-          vibrateEnabled={vibrateEnabled}
-        />
-      ) : null}
     </header>
   )
 }
