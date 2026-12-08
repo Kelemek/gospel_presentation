@@ -81,7 +81,6 @@ import ScriptureModal from '@/components/ScriptureModal'
 function leaderNextLabel(card: SessionCard, index: number, cards: readonly SessionCard[]): string {
   if (card.kind === 'get-ready-see') return 'Start: Open'
   if (card.kind === 'open-prayer') return 'Amen: start Discuss'
-  if (card.kind === 'close-prayer') return 'Amen: see summary'
   if (card.kind === 'close-summary') return 'Finish'
   if (card.kind === 'discuss-resolved') {
     const issueIndex = card.issueNumber ?? 1
@@ -115,6 +114,7 @@ export function ConferenceTableCardDeck({
   shareNote,
   linked = false,
   onTableMembershipChanged,
+  onDone,
 }: {
   deck: ConferenceTableDeck
   settings: ConferenceTableSettings
@@ -131,6 +131,7 @@ export function ConferenceTableCardDeck({
   shareNote: string | null
   linked?: boolean
   onTableMembershipChanged: () => Promise<void>
+  onDone: () => void
 }) {
   const { translation } = useTranslation()
   const listen = useConferenceTableListen()
@@ -456,17 +457,10 @@ export function ConferenceTableCardDeck({
                 }}
               />
             ) : null}
-            {card.kind === 'close-prayer' ? (
-              <div className="space-y-4 text-center">
-                <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
-                  {closingPrayerLabel(leader)}
-                </h2>
-                <p className={successNoticeClass}>{CLOSE_REMINDER}</p>
-              </div>
-            ) : null}
             {card.kind === 'close-summary' ? (
               <CloseSummaryCard
                 session={session}
+                leader={leader}
                 shareNote={shareNote}
                 onShareNote={onShareNote}
               />
@@ -517,9 +511,26 @@ export function ConferenceTableCardDeck({
         </div>
       )}
       {card.kind === 'close-summary' ? (
-        <button type="button" className={`${primaryButtonClass} w-full max-w-2xl mx-auto`} onClick={handleNext}>
-          Finish
-        </button>
+        <div className={sessionDeckNavShellClass}>
+          <div className={sessionNavRowClass}>
+            <button
+              type="button"
+              className={`${primaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+              disabled={Boolean(session.closedAt)}
+              onClick={handleNext}
+            >
+              Finish
+            </button>
+            <button
+              type="button"
+              className={`${secondaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+              disabled={!session.closedAt}
+              onClick={onDone}
+            >
+              Done
+            </button>
+          </div>
+        </div>
       ) : null}
       {card.kind === 'get-ready-people' && addPersonOpen ? (
         <ConferenceTableAddPersonWizard
@@ -674,10 +685,12 @@ function DiscussResolvedCard({
 
 function CloseSummaryCard({
   session,
+  leader,
   shareNote,
   onShareNote,
 }: {
   session: BuiltSession
+  leader: string
   shareNote: string | null
   onShareNote: (note: string | null) => void
 }) {
@@ -686,6 +699,12 @@ function CloseSummaryCard({
   const duration = formatClock(sessionDurationMs(session, endMs))
   return (
     <div className="space-y-4">
+      <div className="space-y-2 text-center">
+        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+          {closingPrayerLabel(leader)}
+        </h2>
+        <p className={successNoticeClass}>{CLOSE_REMINDER}</p>
+      </div>
       <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Summary</h2>
       <p className="text-slate-700 dark:text-slate-200">{session.startedAt.slice(0, 10)} · Duration {duration}</p>
       <pre className="whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{text}</pre>

@@ -102,6 +102,7 @@ export default function ConferenceTableApp() {
   const [ready, setReady] = useState(false)
   const [screen, setScreen] = useState<Screen>('home')
   const [summaryId, setSummaryId] = useState<string | null>(null)
+  const [finishingSessionId, setFinishingSessionId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [shareNote, setShareNote] = useState<string | null>(null)
   const [sessionShareNote, setSessionShareNote] = useState<string | null>(null)
@@ -137,7 +138,7 @@ export default function ConferenceTableApp() {
     const ids = new Set(events.map((event) => event.id))
     return buildSessions([...events, ...overlay.filter((event) => !ids.has(event.id))])
   }, [events, overlay])
-  const inSession = screen === 'session' && view.activeSession != null
+  const inSession = screen === 'session' && (view.activeSession != null || finishingSessionId != null)
   useConferenceTableWakeLock(inSession)
 
   useEffect(() => {
@@ -263,7 +264,10 @@ export default function ConferenceTableApp() {
         lengthMinutes: DEFAULT_MEETING_LENGTH,
       })
     )
-    if (ok) setScreen('session')
+    if (ok) {
+      setFinishingSessionId(null)
+      setScreen('session')
+    }
   }
 
   const syncRoster = async (
@@ -304,8 +308,11 @@ export default function ConferenceTableApp() {
   }
 
   const session = view.activeSession
+  const finishingSession =
+    finishingSessionId != null ? view.sessions.find((item) => item.id === finishingSessionId) ?? null : null
+  const sessionDeck = session ?? finishingSession
   const summary = view.sessions.find((item) => item.id === summaryId) ?? null
-  const showBar = inSession && session != null
+  const showBar = screen === 'session' && sessionDeck != null
   const needsRekey =
     tableKey != null &&
     view.table.rekeyEventId != null &&
@@ -377,10 +384,10 @@ export default function ConferenceTableApp() {
           linked={tableKey != null}
         />
       ) : null}
-      {showBar && session && session.step !== 'summary' ? (
+      {showBar && sessionDeck && (!sessionDeck.closedAt || finishingSessionId === sessionDeck.id) ? (
         <ConferenceTableCardSession
           settings={settings}
-          session={session}
+          session={sessionDeck}
           table={view.table}
           carriedOver={view.carriedOver}
           ruleOpen={ruleOpen}
@@ -390,20 +397,26 @@ export default function ConferenceTableApp() {
           onSettings={persistSettings}
           onAppend={append}
           onSyncRoster={(people, leaderId, recorderId) => syncRoster(people, leaderId, recorderId)}
-          onExit={() => setScreen('home')}
+          onExit={() => {
+            setFinishingSessionId(null)
+            setScreen('home')
+          }}
           onRuleBroken={openRule}
           onRuleResume={() => {
             setRuleOpen(false)
-            const pending = session.incidents.some((incident) => incident.resumedAt == null)
+            const pending = sessionDeck.incidents.some((incident) => incident.resumedAt == null)
             if (!pending) {
               setDraftIncidentId(null)
               setDraftOpenedAt(null)
             }
           }}
-          onSummary={() => {
-            setSummaryId(session.id)
-            setShareNote(null)
-            setScreen('summary')
+          onSessionClosed={(sessionId) => {
+            setFinishingSessionId(sessionId)
+          }}
+          onDone={() => {
+            setFinishingSessionId(null)
+            setSessionShareNote(null)
+            setScreen('home')
           }}
           shareNote={sessionShareNote}
           onShareNote={setSessionShareNote}

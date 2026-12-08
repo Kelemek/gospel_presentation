@@ -10,7 +10,6 @@ export type SessionCardKind =
   | 'open-prayer'
   | 'discuss-problem'
   | 'discuss-resolved'
-  | 'close-prayer'
   | 'close-summary'
 
 export type SessionCard = {
@@ -66,10 +65,7 @@ const PREP: readonly CardSeed[] = [
 
 const DISCUSS_KINDS = ['discuss-problem', 'discuss-resolved'] as const
 
-const CLOSE: readonly CardSeed[] = [
-  { kind: 'close-prayer', section: 'close' },
-  { kind: 'close-summary', section: 'close' },
-]
+const CLOSE: readonly CardSeed[] = [{ kind: 'close-summary', section: 'close' }]
 
 const SECTION_LABEL: Record<SessionStepId, string> = {
   'get-ready': 'Get ready',

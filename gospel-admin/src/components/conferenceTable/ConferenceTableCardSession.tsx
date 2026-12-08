@@ -32,7 +32,8 @@ export default function ConferenceTableCardSession({
   onSyncRoster,
   onExit,
   onRuleResume,
-  onSummary,
+  onSessionClosed,
+  onDone,
   onShareNote,
   shareNote,
   onRuleBroken,
@@ -51,7 +52,8 @@ export default function ConferenceTableCardSession({
   onSyncRoster: (people: Person[], leaderId: string, recorderId: string) => Promise<void>
   onExit: () => void
   onRuleResume: () => void
-  onSummary: () => void
+  onSessionClosed: (sessionId: string) => void
+  onDone: () => void
   onShareNote: (note: string | null) => void
   shareNote: string | null
   onRuleBroken: () => void
@@ -91,7 +93,7 @@ export default function ConferenceTableCardSession({
       await onAppend(
         stampConferenceTableEvent(settings.deviceId, session.id, at, { type: 'session_closed' })
       )
-      onSummary()
+      onSessionClosed(session.id)
     }
     if (commit.signal && linked) {
       void publishConferenceTableSignal(commit.signal)
@@ -111,7 +113,12 @@ export default function ConferenceTableCardSession({
     ownerDeviceId: session.ownerDeviceId,
     presentDeviceIds,
     peopleCount: session.participants.length,
-    section: session.step === 'summary' ? 'get-ready' : session.step,
+    section:
+      session.closedAt || session.step === 'close'
+        ? 'close'
+        : session.step === 'summary'
+          ? 'get-ready'
+          : session.step,
     cardIndex: session.cardIndex,
     ruleOpen,
     onCommit: (commit) => {
@@ -208,6 +215,7 @@ export default function ConferenceTableCardSession({
           shareNote={shareNote}
           linked={linked}
           onTableMembershipChanged={onTableMembershipChanged}
+          onDone={onDone}
         />
       </div>
       {deck.card.kind !== 'close-summary' ? (

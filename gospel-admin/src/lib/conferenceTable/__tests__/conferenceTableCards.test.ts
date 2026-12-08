@@ -59,7 +59,6 @@ describe('conference table cards', () => {
       'discuss-resolved',
       'discuss-problem',
       'discuss-resolved',
-      'close-prayer',
       'close-summary',
     ])
     expect(cards.map(cardProgressLabel)).toEqual([
@@ -74,8 +73,7 @@ describe('conference table cards', () => {
       'Issue 1 · 2 of 2',
       'Issue 2 · 1 of 2',
       'Issue 2 · 2 of 2',
-      'Close · 1 of 2',
-      'Close · 2 of 2',
+      'Close · 1 of 1',
     ])
     expect(cards[7]?.issueId).toBe('i1')
     expect(cards[9]?.issueId).toBe('i2')
@@ -167,7 +165,7 @@ describe('conference table cards', () => {
     const key = 'dGVzdC1zeW5jLWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE='
     const opened = await openLiveSignal(await sealLiveSignal(inside, key), key)
     expect(opened?.cardIndex).toBe(2)
-    expect(cardIndexFromSignal(opened!, 'session-1', 13)).toBe(2)
+    expect(cardIndexFromSignal(opened!, 'session-1', 12)).toBe(2)
 
     const fromStepCompleted = liveSignalToEvent({
       eventId: 'old-step',

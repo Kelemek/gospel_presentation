@@ -235,7 +235,7 @@ describe('useConferenceTableDeck', () => {
       timerMode: string
     }[] = []
     render(<DeckProbe linked presentDeviceIds={['ada', 'ben']} onCommit={(commit) => commits.push(commit)} />)
-    for (let step = 0; step < 20; step += 1) {
+    for (let step = 0; step < 19; step += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     }
     expect(screen.getByTestId('kind')).toHaveTextContent('close-summary')

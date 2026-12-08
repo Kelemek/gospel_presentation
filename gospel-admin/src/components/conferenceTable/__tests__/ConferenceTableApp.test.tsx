@@ -327,14 +327,22 @@ describe('Conference Table phase 1', () => {
     await screen.findByRole('heading', { name: /Is this resolved/i })
     const goToClose = await screen.findByRole('button', { name: 'Go to Close' })
     await user.click(goToClose)
-    const amenSummary = await screen.findByRole('button', { name: /Amen: see summary/i })
-    await user.click(amenSummary)
     await screen.findByRole('heading', { name: /^Summary$/i })
+    expect(screen.getByRole('link', { name: 'Print' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Rule broken' })).not.toBeInTheDocument()
     })
-    await user.click(await screen.findByRole('button', { name: 'Finish' }))
-    expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument()
+    const finish = await screen.findByRole('button', { name: 'Finish' })
+    const done = await screen.findByRole('button', { name: 'Done' })
+    expect(done).toBeDisabled()
+    await user.click(finish)
+    await waitFor(() => {
+      expect(done).toBeEnabled()
+    })
+    expect(finish).toBeDisabled()
+    await user.click(done)
+    expect(await screen.findByRole('button', { name: 'Start a Conference Table' })).toBeInTheDocument()
   })
 
   it('lists issues and adds or edits them on discuss cards', async () => {
