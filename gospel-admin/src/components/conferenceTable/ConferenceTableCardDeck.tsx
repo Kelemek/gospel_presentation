@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import ConferenceTableListbox from '@/components/conferenceTable/ConferenceTableListbox'
+import ConferenceTableMeetingLengthGrid from '@/components/conferenceTable/ConferenceTableMeetingLengthGrid'
 import { useConferenceTableListen } from '@/components/conferenceTable/useConferenceTableListen'
 import { ConferenceTablePassageListen } from '@/components/conferenceTable/useConferenceTablePassageAudio'
 import ScripturePassageText from '@/components/ScripturePassageText'
@@ -54,11 +54,7 @@ import {
   type CarriedIssue,
 } from '@/lib/conferenceTable/buildSessions'
 import { lengthAuthoritySession, type TableMembership } from '@/lib/conferenceTable/conferenceTableMembership'
-import {
-  isMeetingLength,
-  MEETING_LENGTHS,
-  type Person,
-} from '@/lib/conferenceTable/conferenceTableEvents'
+import type { Person } from '@/lib/conferenceTable/conferenceTableEvents'
 import { fetchConferenceTablePassage, scripturePlainTextToHtml } from '@/lib/conferenceTable/conferenceTablePassage'
 import {
   CHURCH_LENGTH_NOTE,
@@ -71,7 +67,7 @@ import {
 } from '@/lib/conferenceTable/conferenceTableSteps'
 import { FOUR_RULES_HEADERS } from '@/lib/conferenceTable/fourRulesHeaders'
 import { formatConferenceTableSummary, sessionDurationMs } from '@/lib/conferenceTable/formatConferenceTableSummary'
-import { formatClock, lengthLabel } from '@/lib/conferenceTable/conferenceTableTimer'
+import { formatClock } from '@/lib/conferenceTable/conferenceTableTimer'
 import { shareConferenceTableSummary } from '@/lib/conferenceTable/conferenceTableShare'
 import {
   settingsWithPersonAdded,
@@ -344,16 +340,10 @@ export function ConferenceTableCardDeck({
               <div className="space-y-2 sm:space-y-3">
                 <h2 className={sessionHeadingClass}>Meeting length</h2>
                 {canLength ? (
-                  <ConferenceTableListbox
-                    label="Meeting length"
-                    value={String(session.lengthMinutes)}
-                    options={MEETING_LENGTHS.map((minutes) => ({
-                      value: String(minutes),
-                      label: lengthLabel(minutes),
-                    }))}
-                    onChange={(value) => {
-                      const minutes = Number(value)
-                      if (!isMeetingLength(minutes) || minutes === session.lengthMinutes) return
+                  <ConferenceTableMeetingLengthGrid
+                    value={session.lengthMinutes}
+                    onChange={(minutes) => {
+                      if (minutes === session.lengthMinutes) return
                       void onAppend(
                         stampConferenceTableEvent(settings.deviceId, session.id, new Date().toISOString(), {
                           type: 'session_length_set',

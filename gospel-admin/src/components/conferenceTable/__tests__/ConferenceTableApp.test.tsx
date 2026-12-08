@@ -471,6 +471,23 @@ describe('Conference Table phase 1', () => {
     expect(screen.getByRole('button', { name: 'On their own phone' })).toBeInTheDocument()
   })
 
+  it('shows meeting length as a button grid and updates on tap', async () => {
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.click(await screen.findByRole('button', { name: /Swipe or tap Next|^Next$/i }))
+    await addTablePeople(user)
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: /Meeting length/i })
+    expect(screen.getByTestId('meeting-length-grid')).toBeInTheDocument()
+    const thirty = screen.getByRole('button', { name: '30 minutes' })
+    expect(thirty).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: '45 minutes' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '45 minutes' })).toHaveAttribute('aria-pressed', 'true')
+    })
+  })
+
   it('places Add and Back on one row in the add-person name step', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)
