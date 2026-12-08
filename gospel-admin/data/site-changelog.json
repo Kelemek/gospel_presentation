@@ -1613,5 +1613,10 @@
     "releasedAt": "2026-11-29",
     "committedAt": "2026-11-29T21:52:56.768Z",
     "message": "Grok voices can underline the word or line being read. Listen no longer stutters on a long section and keeps your speed when a passage or section changes. This device keeps the line centered, and faster speeds are closer to a Grok voice."
+  },
+  {
+    "releasedAt": "2026-12-08",
+    "committedAt": "2026-12-08T03:25:30.278Z",
+    "message": "The Conference Table page now has a 30-minute timer. Start begins a large count-up clock. At 30:00 it stops, chimes, vibrates, and says Stop. Stop also ends the meeting early. The screen stays awake while it runs."
   }
 ]
