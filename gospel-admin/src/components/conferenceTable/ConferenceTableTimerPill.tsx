@@ -2,7 +2,7 @@
 
 import { useConferenceTableTimer } from '@/hooks/useConferenceTableTimer'
 import { pausesForSession, type BuiltSession } from '@/lib/conferenceTable/buildSessions'
-import { timerMessage, type TimerPhase } from '@/lib/conferenceTable/conferenceTableTimer'
+import type { TimerPhase } from '@/lib/conferenceTable/conferenceTableTimer'
 
 const slatePill =
   'inline-flex items-center rounded-lg border px-3 min-h-[40px] font-semibold tabular-nums whitespace-nowrap bg-slate-100 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100'
@@ -20,14 +20,6 @@ function pillClass(phase: TimerPhase | 'not-started' | 'paused'): string {
   if (phase === 'five-left') return amberPill
   if (phase === 'time') return redPill
   return slatePill
-}
-
-function messageClass(phase: TimerPhase | 'not-started' | 'paused'): string {
-  if (phase === 'not-started' || phase === 'paused') return 'text-red-800 dark:text-red-200'
-  if (phase === 'wrap-up') return 'text-blue-800 dark:text-blue-200'
-  if (phase === 'five-left') return 'text-amber-800 dark:text-amber-200'
-  if (phase === 'time') return 'text-red-800 dark:text-red-200'
-  return 'text-slate-700 dark:text-slate-200'
 }
 
 function useSessionTimer(
@@ -64,7 +56,7 @@ export function ConferenceTableTimerPill({
 
   if (mode === 'not-started') {
     return (
-      <p className={`${slatePill} shrink-0 text-base sm:text-xl`} role="timer">
+      <p className={`${slatePill} text-base sm:text-xl`} role="timer">
         Not started · {session.lengthMinutes} min
       </p>
     )
@@ -73,7 +65,7 @@ export function ConferenceTableTimerPill({
   const phase = paused ? 'paused' : timer.phase
   const clock = `${timer.overtime ?? timer.clock} / ${session.lengthMinutes}`
   return (
-    <p className={`${pillClass(phase)} shrink-0 text-lg sm:text-2xl`} role="timer">
+    <p className={`${pillClass(phase)} text-xl sm:text-2xl`} role="timer">
       {paused ? (
         <>
           <span className="text-xs font-bold uppercase tracking-wide mr-2">Paused</span>
@@ -82,36 +74,6 @@ export function ConferenceTableTimerPill({
       ) : (
         clock
       )}
-    </p>
-  )
-}
-
-export function ConferenceTableTimerMessage({
-  session,
-  mode,
-  paused,
-  rulePaused,
-  soundEnabled,
-  vibrateEnabled,
-}: {
-  session: BuiltSession
-  mode: 'not-started' | 'running'
-  paused: boolean
-  rulePaused: boolean
-  soundEnabled: boolean
-  vibrateEnabled: boolean
-}) {
-  const timer = useSessionTimer(session, mode, paused, soundEnabled, vibrateEnabled)
-  if (mode === 'not-started') return null
-  const text = rulePaused ? 'Timer paused for Rule broken' : timerMessage(timer.phase)
-  const phase = rulePaused ? 'paused' : paused ? 'paused' : timer.phase
-  return (
-    <p
-      className={`${messageClass(phase)} min-w-0 flex-1 truncate text-center text-[11px] font-medium leading-tight sm:text-sm`}
-      aria-live="polite"
-      title={text}
-    >
-      {text}
     </p>
   )
 }
