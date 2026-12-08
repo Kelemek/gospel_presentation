@@ -110,6 +110,25 @@ describe('AlertModalContext', () => {
     expect(scrollRegion).toHaveTextContent('Release note 12.')
   })
 
+  it('showConfirm uses a custom confirm label when provided', async () => {
+    const Harness = () => {
+      const { showConfirm } = useAlertModal()
+      return (
+        <button type="button" onClick={() => showConfirm('Remove Ada?', 'Remove')}>
+          Show remove
+        </button>
+      )
+    }
+    render(
+      <AlertModalProvider>
+        <Harness />
+      </AlertModalProvider>
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Show remove' }))
+    expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+  })
+
   it('showConfirm opens modal with Cancel and Confirm', async () => {
     const user = userEvent.setup({ delay: null })
     render(

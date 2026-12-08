@@ -28,11 +28,12 @@ interface AlertModalState {
   isOpen: boolean
   message: AlertModalContent
   variant: AlertModalVariant
+  confirmLabel: string
 }
 
 interface AlertModalContextType {
   showAlert: (message: AlertModalContent) => void
-  showConfirm: (message: string) => Promise<boolean>
+  showConfirm: (message: string, confirmLabel?: string) => Promise<boolean>
 }
 
 const AlertModalContext = createContext<AlertModalContextType | null>(null)
@@ -62,7 +63,8 @@ export function AlertModalProvider({ children }: { children: React.ReactNode }) 
   const [state, setState] = useState<AlertModalState>({
     isOpen: false,
     message: '',
-    variant: 'alert'
+    variant: 'alert',
+    confirmLabel: 'Confirm',
   })
   const [theme, setTheme] = useState<Theme>('light')
   const resolveRef = useRef<(value: boolean) => void | null>(null)
@@ -86,13 +88,13 @@ export function AlertModalProvider({ children }: { children: React.ReactNode }) 
   }, [state.isOpen, pathname])
 
   const showAlert = useCallback((message: AlertModalContent) => {
-    setState({ isOpen: true, message, variant: 'alert' })
+    setState({ isOpen: true, message, variant: 'alert', confirmLabel: 'Confirm' })
   }, [])
 
-  const showConfirm = useCallback((message: string): Promise<boolean> => {
+  const showConfirm = useCallback((message: string, confirmLabel = 'Confirm'): Promise<boolean> => {
     return new Promise((resolve) => {
       resolveRef.current = resolve
-      setState({ isOpen: true, message, variant: 'confirm' })
+      setState({ isOpen: true, message, variant: 'confirm', confirmLabel })
     })
   }, [])
 
@@ -181,7 +183,7 @@ export function AlertModalProvider({ children }: { children: React.ReactNode }) 
                 onClick={state.variant === 'alert' ? handleClose : handleConfirm}
                 className="cursor-pointer px-4 py-2 rounded-lg bg-slate-500 hover:bg-slate-600 active:bg-slate-700 text-white dark:bg-slate-600 dark:hover:bg-slate-500 dark:active:bg-slate-400 font-medium transition-colors"
               >
-                {state.variant === 'alert' ? 'OK' : 'Confirm'}
+                {state.variant === 'alert' ? 'OK' : state.confirmLabel}
               </button>
             </div>
           </div>

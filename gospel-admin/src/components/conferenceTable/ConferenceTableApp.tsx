@@ -278,13 +278,13 @@ export default function ConferenceTableApp() {
     if (!settings || !view.activeSession) return
     const ids = new Set(people.map((person) => person.id))
     const leaderId =
-      leaderOverride && ids.has(leaderOverride)
+      leaderOverride !== undefined
         ? leaderOverride
         : ids.has(view.activeSession.leaderId)
           ? view.activeSession.leaderId
-          : (people[0]?.id ?? view.activeSession.leaderId)
+          : (people[0]?.id ?? '')
     const recorderId =
-      recorderOverride && ids.has(recorderOverride)
+      recorderOverride !== undefined
         ? recorderOverride
         : ids.has(view.activeSession.recorderId)
           ? view.activeSession.recorderId

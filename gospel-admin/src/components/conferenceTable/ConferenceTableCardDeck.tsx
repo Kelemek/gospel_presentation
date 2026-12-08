@@ -71,12 +71,14 @@ import { formatClock } from '@/lib/conferenceTable/conferenceTableTimer'
 import { shareConferenceTableSummary } from '@/lib/conferenceTable/conferenceTableShare'
 import {
   settingsWithPersonAdded,
+  settingsWithPersonRemoved,
   type ConferenceTableSettings,
 } from '@/lib/conferenceTable/conferenceTableStorage'
 import { stampConferenceTableEvent } from '@/lib/conferenceTable/stampConferenceTableEvent'
 import ConferenceTableAddPersonWizard from '@/components/conferenceTable/ConferenceTableAddPersonWizard'
 import FourRulesModal from '@/components/FourRulesModal'
 import ScriptureModal from '@/components/ScriptureModal'
+import { useAlertModal } from '@/contexts/AlertModalContext'
 
 function leaderNextLabel(card: SessionCard, index: number, cards: readonly SessionCard[]): string {
   if (card.kind === 'get-ready-see') return 'Start: Open'
@@ -93,8 +95,14 @@ function leaderNextLabel(card: SessionCard, index: number, cards: readonly Sessi
 function rolesFor(people: readonly Person[], leaderId: string, recorderId: string) {
   if (people.length === 0) return { leaderId, recorderId }
   const ids = new Set(people.map((person) => person.id))
-  const leader = ids.has(leaderId) ? leaderId : people[0].id
-  const recorder = ids.has(recorderId) ? recorderId : (people.find((person) => person.id !== leader)?.id ?? leader)
+  const leader =
+    leaderId === '' ? '' : ids.has(leaderId) ? leaderId : (people[0]?.id ?? '')
+  const recorder =
+    recorderId === ''
+      ? ''
+      : ids.has(recorderId)
+        ? recorderId
+        : (people.find((person) => person.id !== leader && leader !== '')?.id ?? leader)
   return { leaderId: leader, recorderId: recorder }
 }
 
@@ -134,6 +142,7 @@ export function ConferenceTableCardDeck({
   onDone: () => void
 }) {
   const { translation } = useTranslation()
+  const { showConfirm } = useAlertModal()
   const listen = useConferenceTableListen()
   const [addPersonOpen, setAddPersonOpen] = useState(false)
   const [passage, setPassage] = useState('')
@@ -186,6 +195,21 @@ export function ConferenceTableCardDeck({
   const writeRoster = (people: Person[], leaderId: string, recorderId: string) => {
     const nextRoles = rolesFor(people, leaderId, recorderId)
     return onSyncRoster(people, nextRoles.leaderId, nextRoles.recorderId)
+  }
+
+  const removePersonFromTable = async (personId: string, personName: string) => {
+    const confirmed = await showConfirm(`Remove ${personName} from the table?`, 'Remove')
+    if (!confirmed) return
+    const nextPeople = session.participants.filter((person) => person.id !== personId)
+    let nextLeaderId = roles.leaderId
+    let nextRecorderId = roles.recorderId
+    if (personId === nextLeaderId) nextLeaderId = ''
+    if (personId === nextRecorderId) nextRecorderId = ''
+    if (nextLeaderId && !nextPeople.some((person) => person.id === nextLeaderId)) nextLeaderId = ''
+    if (nextRecorderId && !nextPeople.some((person) => person.id === nextRecorderId)) nextRecorderId = ''
+    await onSyncRoster(nextPeople, nextLeaderId, nextRecorderId)
+    const nextSettings = settingsWithPersonRemoved(settings, personId)
+    if (nextSettings !== settings) await onSettings(nextSettings)
   }
 
   const saveIssueField = (issueId: string, problem: string, solution: string) => {
@@ -283,49 +307,64 @@ export function ConferenceTableCardDeck({
               <div className="space-y-3">
                 <h2 className={sessionHeadingClass}>Who is at the table?</h2>
                 <ul className={listPanelClass}>
-                  {session.participants.map((person) => (
-                    <li
-                      key={person.id}
-                      className={`${sessionListRowClass} flex min-w-0 items-center gap-2`}
-                    >
-                      <span className={sessionAvatarClass} aria-hidden>
-                        {person.name.slice(0, 1).toUpperCase()}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">{person.name}</span>
-                      {(person.deviceId === authority.ownerDeviceId || person.id === authority.ownerDeviceId) &&
-                      owner ? (
-                        <span className={badgeClass}>Owner</span>
-                      ) : null}
-                      <div className="flex shrink-0 gap-1 sm:gap-2">
-                        <button
-                          type="button"
-                          className={
-                            roles.leaderId === person.id ? roleToggleSelectedClass : roleToggleIdleClass
-                          }
-                          aria-pressed={roles.leaderId === person.id}
-                          aria-label={`${person.name}, Leader`}
-                          onClick={() => {
-                            void writeRoster(session.participants, person.id, roles.recorderId)
-                          }}
-                        >
-                          Leader
-                        </button>
-                        <button
-                          type="button"
-                          className={
-                            roles.recorderId === person.id ? roleToggleSelectedClass : roleToggleIdleClass
-                          }
-                          aria-pressed={roles.recorderId === person.id}
-                          aria-label={`${person.name}, Recorder`}
-                          onClick={() => {
-                            void writeRoster(session.participants, roles.leaderId, person.id)
-                          }}
-                        >
-                          Recorder
-                        </button>
-                      </div>
-                    </li>
-                  ))}
+                  {session.participants.map((person) => {
+                    const isThisPhone =
+                      person.deviceId === settings.deviceId || person.id === settings.deviceId
+                    return (
+                      <li
+                        key={person.id}
+                        className={`${sessionListRowClass} flex min-w-0 items-center gap-2`}
+                      >
+                        <span className={sessionAvatarClass} aria-hidden>
+                          {person.name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{person.name}</span>
+                        {(person.deviceId === authority.ownerDeviceId || person.id === authority.ownerDeviceId) &&
+                        owner ? (
+                          <span className={badgeClass}>Owner</span>
+                        ) : null}
+                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
+                          <button
+                            type="button"
+                            className={
+                              roles.leaderId === person.id ? roleToggleSelectedClass : roleToggleIdleClass
+                            }
+                            aria-pressed={roles.leaderId === person.id}
+                            aria-label={`${person.name}, Leader`}
+                            onClick={() => {
+                              void writeRoster(session.participants, person.id, roles.recorderId)
+                            }}
+                          >
+                            Leader
+                          </button>
+                          <button
+                            type="button"
+                            className={
+                              roles.recorderId === person.id ? roleToggleSelectedClass : roleToggleIdleClass
+                            }
+                            aria-pressed={roles.recorderId === person.id}
+                            aria-label={`${person.name}, Recorder`}
+                            onClick={() => {
+                              void writeRoster(session.participants, roles.leaderId, person.id)
+                            }}
+                          >
+                            Recorder
+                          </button>
+                          {isThisPhone ? null : (
+                            <button
+                              type="button"
+                              className={smallButtonClass}
+                              onClick={() => {
+                                void removePersonFromTable(person.id, person.name)
+                              }}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
                 <p className={sessionInfoNoticeClass}>
                   {linked

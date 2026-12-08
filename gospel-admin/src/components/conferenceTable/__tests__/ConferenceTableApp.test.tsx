@@ -202,6 +202,35 @@ describe('Conference Table phase 1', () => {
     expect(screen.getByRole('button', { name: 'Rule broken' })).toBeInTheDocument()
   })
 
+  it('removes a person from Who is at the table after the site confirm modal', async () => {
+    const confirm = (
+      global as typeof globalThis & { __alertModalMocks: { showConfirm: jest.Mock } }
+    ).__alertModalMocks.showConfirm
+    confirm.mockReset()
+    confirm.mockImplementationOnce(() => Promise.resolve(false))
+    confirm.mockImplementationOnce(() => Promise.resolve(true))
+
+    const user = userEvent.setup()
+    render(<ConferenceTableApp />)
+    await user.click(await screen.findByRole('button', { name: 'Start a Conference Table' }))
+    await user.click(await screen.findByRole('button', { name: /Swipe or tap Next|^Next$/i }))
+    await addTablePeople(user)
+    await screen.findByRole('heading', { name: /Who is at the table/i })
+
+    const benRow = participantRow('Ben')
+    await user.click(within(benRow).getByRole('button', { name: 'Remove' }))
+    expect(confirm).toHaveBeenCalledWith('Remove Ben from the table?', 'Remove')
+    expect(screen.getByText('Ben')).toBeInTheDocument()
+
+    await user.click(within(benRow).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => {
+      expect(screen.queryByText('Ben', { selector: 'span' })).not.toBeInTheDocument()
+    })
+    const next = screen.getByRole('button', { name: 'Next' })
+    await user.click(next)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Add at least two people and choose a Leader/)
+  })
+
   it('places Back and Next on one row at phone width when both show', async () => {
     const user = userEvent.setup()
     render(<ConferenceTableApp />)

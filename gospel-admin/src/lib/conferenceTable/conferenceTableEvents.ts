@@ -244,17 +244,24 @@ export function parseConferenceTableEvent(value: unknown): ConferenceTableEvent 
     case 'session_started':
     case 'roster_set': {
       const participants = parsePeople(value.participants)
-      if (!participants || !isId(value.leaderId) || !isId(value.recorderId)) return null
+      const leaderId =
+        typeof value.leaderId === 'string' && (value.leaderId === '' || isId(value.leaderId)) ? value.leaderId : null
+      const recorderId =
+        typeof value.recorderId === 'string' && (value.recorderId === '' || isId(value.recorderId))
+          ? value.recorderId
+          : null
+      if (!participants || leaderId === null || recorderId === null) return null
       if (type === 'roster_set') {
-        return { ...base, type, participants, leaderId: value.leaderId, recorderId: value.recorderId }
+        return { ...base, type, participants, leaderId, recorderId }
       }
+      if (!isId(leaderId) || !isId(recorderId)) return null
       if (typeof value.lengthMinutes !== 'number' || !isMeetingLength(value.lengthMinutes)) return null
       return {
         ...base,
         type,
         participants,
-        leaderId: value.leaderId,
-        recorderId: value.recorderId,
+        leaderId,
+        recorderId,
         lengthMinutes: value.lengthMinutes,
       }
     }
