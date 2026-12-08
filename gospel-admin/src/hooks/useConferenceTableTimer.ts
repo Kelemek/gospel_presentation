@@ -23,8 +23,10 @@ export type UseConferenceTableTimerResult = {
   phase: ConferenceTableTimerPhase
   elapsedLabel: string
   showStopState: boolean
+  showStopButton: boolean
   showStart: boolean
   start: () => void
+  stop: () => void
 }
 
 const TICK_MS = 250
@@ -125,7 +127,15 @@ export function useConferenceTableTimer(): UseConferenceTableTimerResult {
     })()
   }, [storageKey])
 
+  const stop = useCallback(() => {
+    clearConferenceTableTimerStartedAt(storageKey)
+    setStartedAt(null)
+    setNow(Date.now())
+    void releaseWakeLock()
+  }, [releaseWakeLock, storageKey])
+
   const showStopState = phase === 'finished'
+  const showStopButton = phase === 'running'
   const showStart = phase === 'idle' || phase === 'finished'
   const elapsedLabel =
     phase === 'idle' ? '00:00' : formatConferenceTableElapsed(elapsedMs)
@@ -134,8 +144,10 @@ export function useConferenceTableTimer(): UseConferenceTableTimerResult {
     phase,
     elapsedLabel,
     showStopState,
+    showStopButton,
     showStart,
     start,
+    stop,
   }
 }
 

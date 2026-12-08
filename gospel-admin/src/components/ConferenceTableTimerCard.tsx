@@ -8,8 +8,12 @@ const START_BUTTON_CLASS =
 const STOP_DISPLAY_CLASS =
   'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-700'
 
+const STOP_BUTTON_CLASS =
+  'bg-red-100 dark:bg-red-900/40 hover:bg-red-200 dark:hover:bg-red-900/60 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-700 rounded-lg px-4 py-3 min-h-[48px]'
+
 export default function ConferenceTableTimerCard() {
-  const { elapsedLabel, showStopState, showStart, start } = useConferenceTableTimer()
+  const { elapsedLabel, showStopState, showStopButton, showStart, start, stop } =
+    useConferenceTableTimer()
 
   return (
     <section
@@ -43,6 +47,16 @@ export default function ConferenceTableTimerCard() {
             onClick={start}
           >
             Start
+          </button>
+        ) : null}
+        {showStopButton ? (
+          <button
+            type="button"
+            className={`w-full sm:w-auto font-medium transition-colors ${STOP_BUTTON_CLASS}`}
+            data-testid="conference-table-timer-stop"
+            onClick={stop}
+          >
+            Stop
           </button>
         ) : null}
       </div>

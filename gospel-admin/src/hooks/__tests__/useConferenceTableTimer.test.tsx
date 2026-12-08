@@ -18,9 +18,11 @@ jest.mock('@/lib/conferenceTable/conferenceTableChime', () => ({
   vibrateConferenceTableTimerComplete: jest.fn(),
 }))
 
+const mockWakeLockRelease = jest.fn().mockResolvedValue(undefined)
+
 jest.mock('@/lib/conferenceTable/conferenceTableWakeLock', () => ({
   requestConferenceTableWakeLock: jest.fn().mockResolvedValue({
-    release: jest.fn().mockResolvedValue(undefined),
+    release: (...args: unknown[]) => mockWakeLockRelease(...args),
   }),
 }))
 
@@ -34,6 +36,7 @@ describe('useConferenceTableTimer', () => {
     resetConferenceTableTimerStorageForTests()
     playConferenceTableTimerChime.mockClear()
     vibrateConferenceTableTimerComplete.mockClear()
+    mockWakeLockRelease.mockClear()
     let now = 2_000_000_000_000
     jest.spyOn(Date, 'now').mockImplementation(() => now)
     ;(global as { advanceNow?: (ms: number) => void }).advanceNow = (ms: number) => {
@@ -89,6 +92,36 @@ describe('useConferenceTableTimer', () => {
     expect(result.current.showStopState).toBe(true)
     expect(playConferenceTableTimerChime).not.toHaveBeenCalled()
     expect(vibrateConferenceTableTimerComplete).not.toHaveBeenCalled()
+  })
+
+  it('manual stop resets to 00:00 with Start and no chime or vibration', async () => {
+    const { result } = renderHook(() => useConferenceTableTimer())
+
+    await act(async () => {
+      result.current.start()
+      await Promise.resolve()
+    })
+
+    act(() => {
+      ;(global as { advanceNow?: (ms: number) => void }).advanceNow?.(90_000)
+      jest.advanceTimersByTime(250)
+    })
+
+    expect(result.current.showStopButton).toBe(true)
+    expect(result.current.elapsedLabel).toBe('01:30')
+
+    await act(async () => {
+      result.current.stop()
+    })
+
+    expect(result.current.phase).toBe('idle')
+    expect(result.current.elapsedLabel).toBe('00:00')
+    expect(result.current.showStart).toBe(true)
+    expect(result.current.showStopButton).toBe(false)
+    expect(playConferenceTableTimerChime).not.toHaveBeenCalled()
+    expect(vibrateConferenceTableTimerComplete).not.toHaveBeenCalled()
+    expect(mockWakeLockRelease).toHaveBeenCalled()
+    expect(localStorage.getItem(CONFERENCE_TABLE_TIMER_START_STORAGE_KEY)).toBeNull()
   })
 
   it('resumes mid-run after remount', () => {
