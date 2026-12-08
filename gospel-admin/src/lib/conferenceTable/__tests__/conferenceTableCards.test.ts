@@ -56,10 +56,8 @@ describe('conference table cards', () => {
       'open-rules',
       'open-prayer',
       'discuss-problem',
-      'discuss-solution',
       'discuss-resolved',
       'discuss-problem',
-      'discuss-solution',
       'discuss-resolved',
       'close-prayer',
       'close-summary',
@@ -72,17 +70,15 @@ describe('conference table cards', () => {
       'Open · 1 of 3',
       'Open · 2 of 3',
       'Open · 3 of 3',
-      'Issue 1 · 1 of 3',
-      'Issue 1 · 2 of 3',
-      'Issue 1 · 3 of 3',
-      'Issue 2 · 1 of 3',
-      'Issue 2 · 2 of 3',
-      'Issue 2 · 3 of 3',
+      'Issue 1 · 1 of 2',
+      'Issue 1 · 2 of 2',
+      'Issue 2 · 1 of 2',
+      'Issue 2 · 2 of 2',
       'Close · 1 of 2',
       'Close · 2 of 2',
     ])
     expect(cards[7]?.issueId).toBe('i1')
-    expect(cards[10]?.issueId).toBe('i2')
+    expect(cards[9]?.issueId).toBe('i2')
   })
 
   it('moves one card at a time and refuses Back at the start of a section', () => {
@@ -171,7 +167,7 @@ describe('conference table cards', () => {
     const key = 'dGVzdC1zeW5jLWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE='
     const opened = await openLiveSignal(await sealLiveSignal(inside, key), key)
     expect(opened?.cardIndex).toBe(2)
-    expect(cardIndexFromSignal(opened!, 'session-1', 15)).toBe(2)
+    expect(cardIndexFromSignal(opened!, 'session-1', 13)).toBe(2)
 
     const fromStepCompleted = liveSignalToEvent({
       eventId: 'old-step',

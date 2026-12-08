@@ -119,7 +119,9 @@ async function openThroughToDiscuss(user: ReturnType<typeof userEvent.setup>) {
   const amen = await screen.findByRole('button', { name: /Amen: start Discuss/i })
   await user.click(amen)
   await screen.findByRole('heading', { name: /What is the problem/i })
+  await screen.findByRole('heading', { name: /What is the biblical solution/i })
   await screen.findByLabelText('Problem')
+  await screen.findByLabelText('Biblical solution')
 }
 
 function expectButtonRecipe(button: HTMLElement) {
@@ -320,7 +322,6 @@ describe('Conference Table phase 1', () => {
     await user.click(amenDiscuss)
 
     await screen.findByRole('heading', { name: /What is the problem/i })
-    await user.click(await screen.findByRole('button', { name: 'Next' }))
     await screen.findByRole('heading', { name: /What is the biblical solution/i })
     await user.click(await screen.findByRole('button', { name: 'Next' }))
     await screen.findByRole('heading', { name: /Is this resolved/i })
@@ -342,20 +343,24 @@ describe('Conference Table phase 1', () => {
     await openThroughToDiscuss(user)
 
     const problem = await screen.findByLabelText('Problem')
-    fireEvent.change(problem, { target: { value: 'Raised voices' } })
-    fireEvent.blur(problem)
-    await user.click(await screen.findByRole('button', { name: 'Next' }))
-    await screen.findByRole('heading', { name: /What is the biblical solution/i })
+    await user.clear(problem)
+    await user.type(problem, 'Raised voices')
+    await user.tab()
     const solution = await screen.findByLabelText('Biblical solution')
-    fireEvent.change(solution, { target: { value: 'Speak the truth in love' } })
-    fireEvent.blur(solution)
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Resolved' }))
+    await user.clear(solution)
+    await user.type(solution, 'Speak the truth in love')
+    await user.tab()
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await screen.findByRole('heading', { name: /Is this resolved/i })
+    await user.click(screen.getByRole('button', { name: 'Resolved' }))
 
     await waitFor(async () => {
       const stored = await loadConferenceTableEvents()
-      const updated = stored.find((event) => event.type === 'issue_updated' && event.problem === 'Raised voices')
-      expect(updated).toMatchObject({ solution: 'Speak the truth in love' })
+      const saved = stored.filter(
+        (event) =>
+          (event.type === 'issue_added' || event.type === 'issue_updated') && event.problem === 'Raised voices'
+      )
+      expect(saved.some((event) => event.solution === 'Speak the truth in love')).toBe(true)
     })
     const stored = await loadConferenceTableEvents()
     expect(stored.some((event) => event.type === 'issue_added')).toBe(true)

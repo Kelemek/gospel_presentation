@@ -9,7 +9,6 @@ export type SessionCardKind =
   | 'open-rules'
   | 'open-prayer'
   | 'discuss-problem'
-  | 'discuss-solution'
   | 'discuss-resolved'
   | 'close-prayer'
   | 'close-summary'
@@ -65,7 +64,7 @@ const PREP: readonly CardSeed[] = [
   { kind: 'open-prayer', section: 'open' },
 ]
 
-const DISCUSS_KINDS = ['discuss-problem', 'discuss-solution', 'discuss-resolved'] as const
+const DISCUSS_KINDS = ['discuss-problem', 'discuss-resolved'] as const
 
 const CLOSE: readonly CardSeed[] = [
   { kind: 'close-prayer', section: 'close' },

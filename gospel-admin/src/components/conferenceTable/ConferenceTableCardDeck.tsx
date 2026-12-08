@@ -140,6 +140,8 @@ export function ConferenceTableCardDeck({
   const [rulesModal, setRulesModal] = useState(false)
   const [scriptureModal, setScriptureModal] = useState(false)
   const liveRef = useRef<HTMLDivElement>(null)
+  const draftIssueIdRef = useRef<string | null>(null)
+  const creatingIssueRef = useRef<Promise<string | null> | null>(null)
   const card = deck.card
   const progress = cardProgressLabel(card)
   const leader = personName(session.participants, session.leaderId) || 'The Leader'
@@ -151,6 +153,9 @@ export function ConferenceTableCardDeck({
     (person) => person.deviceId === authority.ownerDeviceId || person.id === authority.ownerDeviceId
   )
   const issue = card.issueId ? session.issues.find((item) => item.id === card.issueId) : undefined
+  useEffect(() => {
+    draftIssueIdRef.current = issue?.id ?? null
+  }, [issue?.id, card.issueId, deck.index])
   const taken = new Set(session.issues.map((item) => item.carriedFromIssueId).filter(Boolean))
   const reducedMotion =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -409,26 +414,27 @@ export function ConferenceTableCardDeck({
               </h2>
             ) : null}
             {card.kind === 'discuss-problem' ? (
-              <DiscussProblemCard
-                key={issue?.id ?? card.issueId ?? 'new-problem'}
+              <DiscussIssueCard
+                key={issue?.id ?? card.issueId ?? 'new-issue'}
                 recorder={recorder}
                 carriedOver={carriedOver}
                 taken={taken}
                 issue={issue}
                 onAddCarried={(id) => void onAddIssue(carriedOver.find((c) => c.id === id)?.problem ?? '', carriedOver.find((c) => c.id === id)?.solution ?? '', id)}
-                onField={async (problem) => {
-                  let id = issue?.id ?? null
-                  if (!id) id = await onAddIssue(problem, '')
-                  else saveIssueField(id, problem, issue?.solution ?? '')
-                }}
-              />
-            ) : null}
-            {card.kind === 'discuss-solution' ? (
-              <DiscussSolutionCard
-                key={issue?.id ?? card.issueId ?? 'new-solution'}
-                issue={issue}
-                onField={(solution) => {
-                  if (issue) saveIssueField(issue.id, issue.problem, solution)
+                onFields={async (problem, solution) => {
+                  let id = issue?.id ?? draftIssueIdRef.current
+                  if (!id && creatingIssueRef.current) {
+                    id = await creatingIssueRef.current
+                  }
+                  if (!id) {
+                    const promise = onAddIssue(problem, solution)
+                    creatingIssueRef.current = promise
+                    id = await promise
+                    creatingIssueRef.current = null
+                    if (id) draftIssueIdRef.current = id
+                    return
+                  }
+                  saveIssueField(id, problem, solution)
                 }}
               />
             ) : null}
@@ -571,22 +577,26 @@ function OpenPassageCard({
   )
 }
 
-function DiscussProblemCard({
+function DiscussIssueCard({
   recorder,
   carriedOver,
   taken,
   issue,
   onAddCarried,
-  onField,
+  onFields,
 }: {
   recorder: string
   carriedOver: CarriedIssue[]
   taken: Set<string | null>
   issue: BuiltSession['issues'][number] | undefined
   onAddCarried: (id: string) => void
-  onField: (problem: string) => void | Promise<void>
+  onFields: (problem: string, solution: string) => void | Promise<void>
 }) {
   const [problem, setProblem] = useState(issue?.problem ?? '')
+  const [solution, setSolution] = useState(issue?.solution ?? '')
+  const persist = () => {
+    void onFields(problem, solution)
+  }
   return (
     <div className="space-y-4">
       <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">What is the problem?</h2>
@@ -611,36 +621,15 @@ function DiscussProblemCard({
         aria-label="Problem"
         value={problem}
         onChange={(event) => setProblem(event.target.value)}
-        onBlur={() => {
-          void onField(problem)
-        }}
+        onBlur={persist}
       />
-    </div>
-  )
-}
-
-function DiscussSolutionCard({
-  issue,
-  onField,
-}: {
-  issue: BuiltSession['issues'][number] | undefined
-  onField: (solution: string) => void
-}) {
-  const [solution, setSolution] = useState(issue?.solution ?? '')
-  return (
-    <div className="space-y-4">
       <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">What is the biblical solution?</h2>
-      {issue?.problem ? (
-        <p className="text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-600 pb-3">
-          {issue.problem}
-        </p>
-      ) : null}
       <textarea
         className={`${fieldClass} min-h-[96px]`}
         aria-label="Biblical solution"
         value={solution}
         onChange={(event) => setSolution(event.target.value)}
-        onBlur={() => onField(solution)}
+        onBlur={persist}
       />
     </div>
   )
