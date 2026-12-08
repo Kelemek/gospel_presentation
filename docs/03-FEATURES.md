@@ -184,7 +184,7 @@ The full interactive site (React, modals, sync) is unlikely to work in the Kindl
 
 - **Settings** in the slide-out menu has a **Keep screen awake** switch (`data-tour="toc-keep-awake"` in [`MenuSettingsDropdown.tsx`](gospel-admin/src/components/MenuSettingsDropdown.tsx)). It stays off until the reader turns it on. The choice is saved on this device as `gospel-keep-screen-awake` (`on` or `off`).
 - While the switch is on, the screen stays awake on every page while the app is open and visible. The Conference Table timer holds the same lock while it runs. Stopping or finishing the timer does not turn the switch off.
-- If the browser cannot keep the screen awake, the switch is disabled and the row says it is not supported. If a request fails, the switch stays on and the row says it could not keep the screen awake right now.
+- If the browser cannot keep the screen awake, the switch is disabled and the row says it is not supported. If a request is refused, the switch stays on and the row shows no extra message.
 
 ## Local data backup (slide-out menu)
 

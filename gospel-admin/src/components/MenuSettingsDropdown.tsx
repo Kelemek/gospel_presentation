@@ -97,7 +97,6 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
   )
   const keepAwakeLabelId = useId()
   const keepAwakeHelperId = useId()
-  const keepAwakeErrorId = useId()
 
   const handlePrint = async () => {
     if (Capacitor.isNativePlatform()) {
@@ -118,7 +117,6 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
   }))
 
   const keepAwakeUnsupported = wakeLockStatus === 'unsupported'
-  const showKeepAwakeError = keepScreenAwake && wakeLockStatus === 'error'
 
   return (
     <div>
@@ -214,7 +212,7 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
               role="switch"
               aria-checked={keepScreenAwake}
               aria-labelledby={keepAwakeLabelId}
-              aria-describedby={showKeepAwakeError ? `${keepAwakeHelperId} ${keepAwakeErrorId}` : keepAwakeHelperId}
+              aria-describedby={keepAwakeHelperId}
               data-tour="toc-keep-awake"
               disabled={keepAwakeUnsupported}
               onClick={() => setKeepScreenAwake(!keepScreenAwake)}
@@ -232,11 +230,6 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
                     ? 'Not supported on this device or browser.'
                     : 'Stops the screen from sleeping while this app is open. Uses more battery.'}
                 </span>
-                {showKeepAwakeError ? (
-                  <span id={keepAwakeErrorId} className="mt-1 block text-xs text-amber-700 dark:text-amber-300">
-                    Couldn&apos;t keep the screen awake right now.
-                  </span>
-                ) : null}
               </span>
               <span
                 aria-hidden

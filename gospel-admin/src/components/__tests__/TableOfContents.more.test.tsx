@@ -14,7 +14,7 @@ import {
   resetPublicResourcesMenuClientForTests,
   writePublicResourcesMenuCache,
 } from '@/lib/publicResourcesMenuClient'
-import { resetScreenWakeLockForTests } from '@/lib/screenWakeLock'
+import { getScreenWakeLockSnapshot, resetScreenWakeLockForTests } from '@/lib/screenWakeLock'
 import { installFakeScreenWakeLock, uninstallFakeScreenWakeLock } from '@/lib/testing/fakeScreenWakeLock'
 
 function renderToc(ui: React.ReactElement) {
@@ -694,7 +694,7 @@ describe('TableOfContents additional behaviors', () => {
       expect(toggle).toHaveAccessibleDescription('Not supported on this device or browser.')
     })
 
-    it('Keep screen awake stays on and explains when the screen cannot be kept awake', async () => {
+    it('Keep screen awake stays on with no extra message when the lock is refused', async () => {
       const wakeLock = installFakeScreenWakeLock()
       wakeLock.request.mockRejectedValue(new DOMException('Not allowed', 'NotAllowedError'))
       const TableOfContents = require('../TableOfContents').default
@@ -703,8 +703,15 @@ describe('TableOfContents additional behaviors', () => {
       openSettings()
       fireEvent.click(screen.getByRole('switch', { name: /Keep screen awake/i }))
 
-      expect(await screen.findByText("Couldn't keep the screen awake right now.")).toBeInTheDocument()
       expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAttribute('aria-checked', 'true')
+      await waitFor(() => {
+        expect(getScreenWakeLockSnapshot()).toBe('error')
+      })
+      expect(screen.queryByText(/Couldn't keep the screen awake/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAttribute('aria-checked', 'true')
+      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAccessibleDescription(
+        'Stops the screen from sleeping while this app is open. Uses more battery.'
+      )
     })
   })
 })
