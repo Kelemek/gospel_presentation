@@ -22,24 +22,24 @@ export default function ConferenceTableTimerCard() {
       aria-label="Conference table timer"
     >
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-between sm:items-center">
-        <div className="w-full sm:flex-1 flex flex-col items-center gap-2">
+        <div className="w-full sm:flex-1 flex flex-col items-center gap-3">
           <p
-            className="text-sm font-medium text-slate-600 dark:text-slate-400"
+            className="text-xl sm:text-2xl font-medium text-slate-600 dark:text-slate-400"
             data-testid="conference-table-timer-label"
           >
             30-minute timer
           </p>
           <div
-            className={`w-full flex items-center justify-center rounded-lg border px-4 py-6 min-h-[5rem] ${
+            className={`w-full flex items-center justify-center rounded-lg border px-4 py-8 min-h-[8rem] sm:min-h-[9rem] ${
               showStopState ? STOP_DISPLAY_CLASS : 'border-transparent'
             }`}
             data-testid="conference-table-timer-display"
           >
             {showStopState ? (
-              <span className="text-3xl sm:text-4xl font-semibold tracking-wide">Stop</span>
+              <span className="text-4xl sm:text-5xl font-semibold tracking-wide">Stop</span>
             ) : (
               <span
-                className="text-4xl sm:text-5xl font-mono tabular-nums tracking-wide text-slate-900 dark:text-slate-100"
+                className="text-6xl sm:text-7xl md:text-8xl font-mono tabular-nums tracking-wide leading-none text-slate-900 dark:text-slate-100"
                 data-testid="conference-table-timer-elapsed"
               >
                 {elapsedLabel}
