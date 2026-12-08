@@ -189,8 +189,7 @@ export function ConferenceTableCardDeck({
 
   const saveIssueField = (issueId: string, problem: string, solution: string) => {
     const existing = session.issues.find((item) => item.id === issueId)
-    if (!existing) return
-    if (existing.problem === problem && existing.solution === solution) return
+    if (existing && existing.problem === problem && existing.solution === solution) return
     void onAppend(
       stampConferenceTableEvent(settings.deviceId, session.id, new Date().toISOString(), {
         type: 'issue_updated',
