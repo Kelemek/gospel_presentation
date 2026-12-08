@@ -58,7 +58,7 @@ const FULL_WALKTHROUGH_SEGMENTS_FROM_RESOURCES: FullProfileWalkthroughSegment[] 
     intro: {
       title: 'Bible translation',
       description:
-        'Use the Bible Translation control in the menu (under Print Version), then pick a version from the list—the same button-and-list pattern as Text size.',
+        'Use the Bible Translation control under Settings at the bottom of the menu, then pick a version from the list—the same button-and-list pattern as Text size.',
     },
   },
   {

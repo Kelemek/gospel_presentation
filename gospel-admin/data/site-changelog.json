@@ -1618,5 +1618,10 @@
     "releasedAt": "2026-12-08",
     "committedAt": "2026-12-08T03:25:30.278Z",
     "message": "The Conference Table page now has a 30-minute timer. Start begins a large count-up clock. At 30:00 it stops, chimes, vibrates, and says Stop. Stop also ends the meeting early. The screen stays awake while it runs."
+  },
+  {
+    "releasedAt": "2026-12-08",
+    "committedAt": "2026-12-08T04:08:14.793Z",
+    "message": "The menu has a new Settings group at the bottom. Bible Translation, Text size and Print Version moved there, and a new Keep screen awake switch stops the screen from sleeping while the app is open."
   }
 ]

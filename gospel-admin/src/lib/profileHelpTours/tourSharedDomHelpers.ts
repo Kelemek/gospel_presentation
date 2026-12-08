@@ -44,6 +44,11 @@ export function openProfileMenuIfClosed(): void {
   document.querySelector<HTMLElement>(tourSelectors.PROFILE_MENU_BUTTON)?.click()
 }
 
+export function expandSettingsIfCollapsed(): void {
+  if (document.querySelector(tourSelectors.TOC_SETTINGS_PANEL)) return
+  document.querySelector<HTMLElement>(tourSelectors.TOC_SETTINGS_TOGGLE)?.click()
+}
+
 export function openMemorizePanelIfCollapsed(): void {
   if (document.querySelector(tourSelectors.MEMORIZE_PANEL)) return
   document.querySelector<HTMLElement>(tourSelectors.TOC_MEMORIZE_TOGGLE)?.click()

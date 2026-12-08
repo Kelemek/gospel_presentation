@@ -12,31 +12,41 @@ import {
   CONFERENCE_TABLE_TIMER_START_STORAGE_KEY,
 } from '@/lib/conferenceTable/conferenceTableTimerConstants'
 import { writeConferenceTableTimerStartedAt } from '@/lib/conferenceTable/conferenceTableTimerLogic'
+import {
+  acquireScreenWakeLock,
+  releaseScreenWakeLock,
+  resetScreenWakeLockForTests,
+} from '@/lib/screenWakeLock'
+import {
+  installFakeScreenWakeLock,
+  uninstallFakeScreenWakeLock,
+  type FakeScreenWakeLock,
+} from '@/lib/testing/fakeScreenWakeLock'
 
 jest.mock('@/lib/conferenceTable/conferenceTableChime', () => ({
   playConferenceTableTimerChime: jest.fn(),
   vibrateConferenceTableTimerComplete: jest.fn(),
 }))
 
-const mockWakeLockRelease = jest.fn().mockResolvedValue(undefined)
-
-jest.mock('@/lib/conferenceTable/conferenceTableWakeLock', () => ({
-  requestConferenceTableWakeLock: jest.fn().mockResolvedValue({
-    release: (...args: unknown[]) => mockWakeLockRelease(...args),
-  }),
-}))
-
 const { playConferenceTableTimerChime, vibrateConferenceTableTimerComplete } = jest.requireMock(
   '@/lib/conferenceTable/conferenceTableChime'
 )
 
+async function flushWakeLockRequests() {
+  await act(async () => {
+    for (let i = 0; i < 5; i += 1) await Promise.resolve()
+  })
+}
+
 describe('useConferenceTableTimer', () => {
+  let wakeLock: FakeScreenWakeLock
+
   beforeEach(() => {
     jest.useFakeTimers()
     resetConferenceTableTimerStorageForTests()
     playConferenceTableTimerChime.mockClear()
     vibrateConferenceTableTimerComplete.mockClear()
-    mockWakeLockRelease.mockClear()
+    wakeLock = installFakeScreenWakeLock()
     let now = 2_000_000_000_000
     jest.spyOn(Date, 'now').mockImplementation(() => now)
     ;(global as { advanceNow?: (ms: number) => void }).advanceNow = (ms: number) => {
@@ -48,6 +58,8 @@ describe('useConferenceTableTimer', () => {
     jest.useRealTimers()
     jest.restoreAllMocks()
     resetConferenceTableTimerStorageForTests()
+    resetScreenWakeLockForTests()
+    uninstallFakeScreenWakeLock()
   })
 
   it('counts up after start and reaches Stop at 30:00 with chime', () => {
@@ -120,11 +132,79 @@ describe('useConferenceTableTimer', () => {
     expect(result.current.showStopButton).toBe(false)
     expect(playConferenceTableTimerChime).not.toHaveBeenCalled()
     expect(vibrateConferenceTableTimerComplete).not.toHaveBeenCalled()
-    expect(mockWakeLockRelease).toHaveBeenCalled()
+    expect(wakeLock.sentinels[0].release).toHaveBeenCalledTimes(1)
     expect(localStorage.getItem(CONFERENCE_TABLE_TIMER_START_STORAGE_KEY)).toBeNull()
   })
 
-  it('resumes mid-run after remount', () => {
+  it('start() makes one screen wake lock request', async () => {
+    const { result } = renderHook(() => useConferenceTableTimer())
+
+    act(() => {
+      result.current.start()
+    })
+    await flushWakeLockRequests()
+
+    expect(wakeLock.request).toHaveBeenCalledTimes(1)
+    expect(wakeLock.request).toHaveBeenCalledWith('screen')
+  })
+
+  it('reaching 30:00 releases the wake lock', async () => {
+    const { result } = renderHook(() => useConferenceTableTimer())
+
+    act(() => {
+      result.current.start()
+    })
+    await flushWakeLockRequests()
+
+    act(() => {
+      ;(global as { advanceNow?: (ms: number) => void }).advanceNow?.(CONFERENCE_TABLE_TIMER_MAX_MS)
+      jest.advanceTimersByTime(250)
+    })
+    await flushWakeLockRequests()
+
+    expect(result.current.phase).toBe('finished')
+    expect(wakeLock.sentinels[0].release).toHaveBeenCalledTimes(1)
+  })
+
+  it('stopping the timer keeps the lock while Keep screen awake still holds it', async () => {
+    await act(async () => {
+      await acquireScreenWakeLock('keep-awake-setting')
+    })
+    const { result } = renderHook(() => useConferenceTableTimer())
+
+    act(() => {
+      result.current.start()
+    })
+    await flushWakeLockRequests()
+    act(() => {
+      result.current.stop()
+    })
+    await flushWakeLockRequests()
+
+    expect(wakeLock.request).toHaveBeenCalledTimes(1)
+    expect(wakeLock.sentinels[0].release).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await releaseScreenWakeLock('keep-awake-setting')
+    })
+
+    expect(wakeLock.sentinels[0].release).toHaveBeenCalledTimes(1)
+  })
+
+  it('unmounting a running timer releases the wake lock', async () => {
+    const { result, unmount } = renderHook(() => useConferenceTableTimer())
+
+    act(() => {
+      result.current.start()
+    })
+    await flushWakeLockRequests()
+    unmount()
+    await flushWakeLockRequests()
+
+    expect(wakeLock.sentinels[0].release).toHaveBeenCalledTimes(1)
+  })
+
+  it('resumes mid-run after remount', async () => {
     const startedAt = 4_000_000_000_000
     jest.spyOn(Date, 'now').mockImplementation(() => startedAt + 60_000)
     writeConferenceTableTimerStartedAt(CONFERENCE_TABLE_TIMER_START_STORAGE_KEY, startedAt)
@@ -132,12 +212,17 @@ describe('useConferenceTableTimer', () => {
     const { result, unmount } = renderHook(() => useConferenceTableTimer())
     expect(result.current.phase).toBe('running')
     expect(result.current.elapsedLabel).toBe('01:00')
+    await flushWakeLockRequests()
+    expect(wakeLock.request).toHaveBeenCalledTimes(1)
 
     unmount()
+    await flushWakeLockRequests()
 
     jest.spyOn(Date, 'now').mockImplementation(() => startedAt + 120_000)
     const resumed = renderHook(() => useConferenceTableTimer())
     expect(resumed.result.current.elapsedLabel).toBe('02:00')
     expect(resumed.result.current.phase).toBe('running')
+    await flushWakeLockRequests()
+    expect(wakeLock.request).toHaveBeenCalledTimes(2)
   })
 })

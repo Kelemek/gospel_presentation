@@ -10,10 +10,7 @@ import {
   PRESENTATION_READ_COMPLETE_STORAGE_KEY,
 } from '@/lib/presentationReadCompleteStorage'
 import { createClient } from '@/lib/supabase/client'
-import { useTranslation, BibleTranslation } from '@/contexts/TranslationContext'
-import { useTextSize } from '@/contexts/TextSizeContext'
 import { Capacitor } from '@capacitor/core'
-import { Printer } from '@capgo/capacitor-printer'
 import {
   BIBLE_READER_DEFAULT_MENU_TITLE,
   groupPublicResourceItems,
@@ -42,6 +39,7 @@ import {
   shouldLoadPublicResourcesMenu,
 } from '@/lib/publicResourcesMenuClient'
 import PresentationTocDropdown from '@/components/PresentationTocDropdown'
+import MenuSettingsDropdown from '@/components/MenuSettingsDropdown'
 
 interface TableOfContentsProps {
   sections: GospelSection[]
@@ -62,7 +60,7 @@ interface TableOfContentsProps {
   onOpenHenryLibrary?: (menuTitle?: string) => void
   /** Opens the unified study library modal (Resources row type edwardsLibrary). */
   onOpenEdwardsLibrary?: (menuTitle?: string) => void
-  /** Opens the Bible passage picker (main menu, same row style as Text size / Print). */
+  /** Opens the Bible passage picker. */
   onOpenBibleReader?: () => void
 }
 
@@ -151,11 +149,7 @@ export default function TableOfContents({
   )
   const [isLastOpenOpen, setIsLastOpenOpen] = useState(false)
   const [isResourcesOpen, setIsResourcesOpen] = useState(false)
-  const [isTextSizeOpen, setIsTextSizeOpen] = useState(false)
-  const [isTranslationOpen, setIsTranslationOpen] = useState(false)
-  const { textSize, setTextSize } = useTextSize()
   const [expandedCategoryIds, setExpandedCategoryIds] = useState<Set<string>>(new Set())
-  const { translation, setTranslation, enabledTranslationOptions } = useTranslation()
 
   const [readCompleteSlugs, setReadCompleteSlugs] = useState<Set<string>>(() =>
     new Set(loadPresentationReadCompleteSlugs())
@@ -247,19 +241,6 @@ export default function TableOfContents({
       cancelled = true
     }
   }, [isLoggedIn])
-
-  const handlePrint = async () => {
-    if (Capacitor.isNativePlatform()) {
-      await Printer.printWebView({ name: 'Gospel Presentation' })
-    } else {
-      window.print()
-    }
-  }
-
-  const handlePickTranslation = async (code: BibleTranslation) => {
-    await setTranslation(code)
-    setIsTranslationOpen(false)
-  }
 
   const isNative = Capacitor.isNativePlatform()
 
@@ -703,141 +684,17 @@ export default function TableOfContents({
         </button>
       ) : null}
 
-      {/* Bible Translation — same button + listbox panel as Text size (OS select menus cannot be themed) */}
-      <div data-tour="toc-bible-translation">
-        <button
-          type="button"
-          id="bible-translation"
-          data-tour="toc-bible-translation-toggle"
-          onClick={() => setIsTranslationOpen(!isTranslationOpen)}
-          className={resourcesRowClassName}
-          aria-expanded={isTranslationOpen}
-          aria-haspopup="listbox"
-        >
-          <svg className="w-5 h-5 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-          </svg>
-          Bible Translation
-          <span className={`ml-auto transition-transform ${isTranslationOpen ? 'rotate-180' : ''}`}>
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </span>
-        </button>
-        {isTranslationOpen && (
-          <div
-            data-tour="bible-translation-panel"
-            className="mt-2 border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 shadow-sm overflow-hidden"
-            role="listbox"
-            aria-labelledby="bible-translation"
-          >
-            {enabledTranslationOptions.map(({ translation_code, translation_name }) => (
-              <button
-                key={translation_code}
-                type="button"
-                role="option"
-                aria-selected={translation === translation_code}
-                onClick={() => void handlePickTranslation(translation_code as BibleTranslation)}
-                className={`flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-sm text-left transition-colors border-b border-slate-100 dark:border-slate-600 last:border-b-0 ${
-                  translation === translation_code
-                    ? 'bg-slate-100 dark:bg-slate-700 font-semibold text-slate-900 dark:text-slate-50'
-                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
-                {translation === translation_code && (
-                  <svg className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                )}
-                <span className={translation === translation_code ? '' : 'pl-6'}>{translation_name}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
       <MemorizeDropdown
         onNavigate={onNavigate}
         onMemorizationPracticeStart={onMemorizationPracticeStart}
       />
 
-      {/* Text size dropdown — same design as Resources */}
-      <div>
-        <button
-          type="button"
-          data-tour="toc-text-size-toggle"
-          onClick={() => setIsTextSizeOpen(!isTextSizeOpen)}
-          className={resourcesRowClassName}
-          aria-expanded={isTextSizeOpen}
-          aria-haspopup="listbox"
-        >
-          <span className="mr-2 font-serif font-semibold text-lg leading-none" aria-hidden>
-            Aa
-          </span>
-          Text size
-          <span className={`ml-auto transition-transform ${isTextSizeOpen ? 'rotate-180' : ''}`}>
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </span>
-        </button>
-        {isTextSizeOpen && (
-          <div
-            data-tour="text-size-panel"
-            className="mt-2 border border-slate-200 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 shadow-sm overflow-hidden"
-            role="listbox"
-            aria-label="Text size"
-          >
-            {(
-              [
-                { value: 'normal' as const, label: 'Normal' },
-                { value: 'larger' as const, label: 'Larger' },
-                { value: 'largest' as const, label: 'Largest' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="option"
-                aria-selected={textSize === opt.value}
-                onClick={() => {
-                  setTextSize(opt.value)
-                  setIsTextSizeOpen(false)
-                }}
-                className={`flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-sm text-left transition-colors border-b border-slate-100 dark:border-slate-600 last:border-b-0 ${
-                  textSize === opt.value
-                    ? 'bg-slate-100 dark:bg-slate-700 font-semibold text-slate-900 dark:text-slate-50'
-                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
-                {textSize === opt.value && (
-                  <svg className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                )}
-                <span className={textSize === opt.value ? '' : 'pl-6'}>{opt.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <button
-        type="button"
-        data-tour="toc-print-version"
-        onClick={handlePrint}
-        className={resourcesRowClassName}
-      >
-        <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-        </svg>
-        Print Version
-      </button>
       <PresentationTocDropdown
         sections={sections}
         rowClassName={resourcesRowClassName}
         onNavigate={onNavigate}
       />
+      <MenuSettingsDropdown rowClassName={resourcesRowClassName} />
     </div>
   )
 }

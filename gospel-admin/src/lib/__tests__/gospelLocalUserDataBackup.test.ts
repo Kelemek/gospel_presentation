@@ -264,6 +264,24 @@ describe('gospelLocalUserDataBackup', () => {
     expect(target.getItem('gospel-preferred-translation')).toBe('kjv')
   })
 
+  it('exports and restores the Keep screen awake setting', async () => {
+    const map = collectGospelLocalUserDataForExport(createMemoryStorage({ 'gospel-keep-screen-awake': 'on' }))
+    expect(map['gospel-keep-screen-awake']).toBe('on')
+
+    const target = createMemoryStorage()
+    const payload = parseGospelLocalUserDataImport(
+      JSON.stringify({
+        kind: GOSPEL_LOCAL_USER_DATA_KIND,
+        schemaVersion: GOSPEL_LOCAL_USER_DATA_SCHEMA_VERSION,
+        exportedAt: '2026-01-01T00:00:00.000Z',
+        origin: '',
+        localStorage: map,
+      })
+    )
+    await applyGospelLocalUserDataImport(payload, target)
+    expect(target.getItem('gospel-keep-screen-awake')).toBe('on')
+  })
+
   it('applyGospelLocalUserDataImport restores deploy changelog acknowledgement keys', async () => {
     const target = createMemoryStorage()
     const payload = parseGospelLocalUserDataImport(
