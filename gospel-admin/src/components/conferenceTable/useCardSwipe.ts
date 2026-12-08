@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { prefersReducedMotion } from '@/lib/conferenceTable/conferenceTableTimer'
 
 const AXIS_LOCK_PX = 10
-const FLICK_PX = 48
-const FLICK_MS = 250
-const SWIPE_FRACTION = 0.25
+const FLICK_PX = 24
+const FLICK_MS = 450
+const SWIPE_FRACTION = 0.12
 
 export type CardSwipeHandlers = {
   onPointerDown: (event: PointerEvent<HTMLElement>) => void

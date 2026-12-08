@@ -112,6 +112,11 @@ describe('useConferenceTableDeck', () => {
     expect(screen.getByTestId('index')).toHaveTextContent('1')
     swipe(deck, 20, 180)
     expect(screen.getByTestId('index')).toHaveTextContent('0')
+
+    swipe(deck, 80, 52)
+    expect(screen.getByTestId('index')).toHaveTextContent('1')
+    swipe(deck, 40, 48)
+    expect(screen.getByTestId('index')).toHaveTextContent('1')
   })
 
   it('ignores a swipe or arrow key while a field is focused, and a vertical drag', () => {
