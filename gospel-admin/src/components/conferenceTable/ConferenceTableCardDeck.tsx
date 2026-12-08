@@ -12,6 +12,7 @@ import type { ConferenceTableDeck } from '@/components/conferenceTable/useConfer
 import type { AppendEvent } from '@/components/conferenceTable/ConferenceTableFlow'
 import {
   aboveBarClass,
+  closeSummaryFinishBarClass,
   badgeClass,
   buttonGrowClass,
   cardClass,
@@ -120,7 +121,6 @@ export function ConferenceTableCardDeck({
   onShareNote,
   shareNote,
   onTableMembershipChanged,
-  onDone,
 }: {
   deck: ConferenceTableDeck
   settings: ConferenceTableSettings
@@ -136,7 +136,6 @@ export function ConferenceTableCardDeck({
   onShareNote: (note: string | null) => void
   shareNote: string | null
   onTableMembershipChanged: () => Promise<void>
-  onDone: () => void
 }) {
   const { translation } = useTranslation()
   const { showConfirm } = useAlertModal()
@@ -239,23 +238,23 @@ export function ConferenceTableCardDeck({
 
   const nextLabel = deck.waitingLabel ?? leaderNextLabel(card, deck.index, deck.cards)
 
+  const handleCloseFinish = () => {
+    void (async () => {
+      for (const item of session.issues) {
+        if (item.status === 'resolved') continue
+        const ok = await onAppend(
+          stampConferenceTableEvent(settings.deviceId, session.id, new Date().toISOString(), {
+            type: 'issue_carried_over',
+            issueId: item.id,
+          })
+        )
+        if (!ok) return
+      }
+      deck.goNext()
+    })()
+  }
+
   const handleNext = () => {
-    if (card.kind === 'close-summary') {
-      void (async () => {
-        for (const item of session.issues) {
-          if (item.status === 'resolved') continue
-          const ok = await onAppend(
-            stampConferenceTableEvent(settings.deviceId, session.id, new Date().toISOString(), {
-              type: 'issue_carried_over',
-              issueId: item.id,
-            })
-          )
-          if (!ok) return
-        }
-        deck.goNext()
-      })()
-      return
-    }
     deck.goNext()
   }
 
@@ -269,7 +268,7 @@ export function ConferenceTableCardDeck({
 
   return (
     <div
-      className={`${sessionPageContainerClass} ${sessionColumnClass} ${sessionDeckStackClass} ${card.kind === 'close-summary' ? '' : aboveBarClass}`}
+      className={`${sessionPageContainerClass} ${sessionColumnClass} ${sessionDeckStackClass} ${card.kind === 'close-summary' ? 'pb-24 sm:pb-28' : aboveBarClass}`}
       aria-roledescription="carousel"
     >
       <div className="sr-only" aria-live="polite">
@@ -542,23 +541,14 @@ export function ConferenceTableCardDeck({
         </div>
       )}
       {card.kind === 'close-summary' ? (
-        <div className={sessionDeckNavShellClass}>
-          <div className={sessionNavRowClass}>
+        <div className={closeSummaryFinishBarClass}>
+          <div className={sessionColumnClass}>
             <button
               type="button"
-              className={`${primaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
-              disabled={Boolean(session.closedAt)}
-              onClick={handleNext}
+              className={`${primaryButtonClass} min-h-[44px] w-full whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+              onClick={handleCloseFinish}
             >
               Finish
-            </button>
-            <button
-              type="button"
-              className={`${secondaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
-              disabled={!session.closedAt}
-              onClick={onDone}
-            >
-              Done
             </button>
           </div>
         </div>

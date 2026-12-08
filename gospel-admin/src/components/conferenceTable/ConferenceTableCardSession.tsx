@@ -94,6 +94,7 @@ export default function ConferenceTableCardSession({
         stampConferenceTableEvent(settings.deviceId, session.id, at, { type: 'session_closed' })
       )
       onSessionClosed(session.id)
+      onDone()
     }
     if (commit.signal && linked) {
       void publishConferenceTableSignal(commit.signal)
@@ -214,7 +215,6 @@ export default function ConferenceTableCardSession({
           onShareNote={onShareNote}
           shareNote={shareNote}
           onTableMembershipChanged={onTableMembershipChanged}
-          onDone={onDone}
         />
       </div>
       {deck.card.kind !== 'close-summary' ? (

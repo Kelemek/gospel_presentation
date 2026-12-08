@@ -362,15 +362,7 @@ describe('Conference Table phase 1', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Rule broken' })).not.toBeInTheDocument()
     })
-    const finish = await screen.findByRole('button', { name: 'Finish' })
-    const done = await screen.findByRole('button', { name: 'Done' })
-    expect(done).toBeDisabled()
-    await user.click(finish)
-    await waitFor(() => {
-      expect(done).toBeEnabled()
-    })
-    expect(finish).toBeDisabled()
-    await user.click(done)
+    await user.click(await screen.findByRole('button', { name: 'Finish' }))
     expect(await screen.findByRole('button', { name: 'Start a Conference Table' })).toBeInTheDocument()
   })
 

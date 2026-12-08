@@ -121,6 +121,10 @@ export const sessionBarClass =
 /** Plan: room for the fixed session bar (two rows on phones: rules row + Rule broken). */
 export const aboveBarClass = 'pb-40 sm:pb-32'
 
+/** Close summary: fixed Finish footer (no Rule broken bar). */
+export const closeSummaryFinishBarClass =
+  'fixed inset-x-0 bottom-0 z-40 min-w-0 border-t border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-600 dark:bg-slate-900 print-hide pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5'
+
 /** Timer digits. No existing timer, so this is the plan's token-only choice. */
 export const timerDigitsClass = 'text-4xl font-bold tabular-nums text-slate-800 dark:text-slate-100'
 
