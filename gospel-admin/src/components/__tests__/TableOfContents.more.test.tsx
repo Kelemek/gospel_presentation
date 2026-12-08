@@ -667,9 +667,8 @@ describe('TableOfContents additional behaviors', () => {
       const toggle = screen.getByRole('switch', { name: /Keep screen awake/i })
       expect(toggle).toHaveAttribute('aria-checked', 'false')
       expect(toggle).toBeEnabled()
-      expect(toggle).toHaveAccessibleDescription(
-        'Stops the screen from sleeping while this app is open. Uses more battery.'
-      )
+      expect(screen.queryByText(/Stops the screen from sleeping/i)).not.toBeInTheDocument()
+      expect(toggle).not.toHaveAccessibleDescription()
 
       fireEvent.click(toggle)
 
@@ -708,10 +707,9 @@ describe('TableOfContents additional behaviors', () => {
         expect(getScreenWakeLockSnapshot()).toBe('error')
       })
       expect(screen.queryByText(/Couldn't keep the screen awake/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Stops the screen from sleeping/i)).not.toBeInTheDocument()
       expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAttribute('aria-checked', 'true')
-      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).toHaveAccessibleDescription(
-        'Stops the screen from sleeping while this app is open. Uses more battery.'
-      )
+      expect(screen.getByRole('switch', { name: /Keep screen awake/i })).not.toHaveAccessibleDescription()
     })
   })
 })

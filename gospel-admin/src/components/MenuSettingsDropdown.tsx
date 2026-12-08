@@ -212,7 +212,7 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
               role="switch"
               aria-checked={keepScreenAwake}
               aria-labelledby={keepAwakeLabelId}
-              aria-describedby={keepAwakeHelperId}
+              aria-describedby={keepAwakeUnsupported ? keepAwakeHelperId : undefined}
               data-tour="toc-keep-awake"
               disabled={keepAwakeUnsupported}
               onClick={() => setKeepScreenAwake(!keepScreenAwake)}
@@ -225,11 +225,11 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
                 <span id={keepAwakeLabelId} className="block font-medium">
                   Keep screen awake
                 </span>
-                <span id={keepAwakeHelperId} className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
-                  {keepAwakeUnsupported
-                    ? 'Not supported on this device or browser.'
-                    : 'Stops the screen from sleeping while this app is open. Uses more battery.'}
-                </span>
+                {keepAwakeUnsupported ? (
+                  <span id={keepAwakeHelperId} className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+                    Not supported on this device or browser.
+                  </span>
+                ) : null}
               </span>
               <span
                 aria-hidden
