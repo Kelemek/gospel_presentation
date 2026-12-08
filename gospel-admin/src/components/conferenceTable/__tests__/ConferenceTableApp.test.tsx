@@ -480,12 +480,18 @@ describe('Conference Table phase 1', () => {
     await user.click(await screen.findByRole('button', { name: 'Add a person' }))
     await user.click(await screen.findByRole('button', { name: 'On this phone' }))
     const dialog = await screen.findByRole('dialog', { name: 'Add a person' })
-    const back = within(dialog).getByRole('button', { name: 'Back' })
-    const add = within(dialog).getByRole('button', { name: 'Add' })
-    const row = back.parentElement
-    expect(row).toBe(add.parentElement)
+    await user.type(within(dialog).getByLabelText('Name'), 'Ada')
+    expect(within(dialog).getAllByRole('button', { name: 'Back' })).toHaveLength(1)
+    const row = within(dialog).getByTestId('add-person-local-actions')
+    const back = within(row).getByRole('button', { name: 'Back' })
+    const add = within(row).getByRole('button', { name: 'Add' })
     expect(row).toHaveClass('flex-row')
     expect(add).toHaveClass('flex-1')
+    expect(back).not.toHaveClass('w-full')
+    const backBox = back.getBoundingClientRect()
+    const addBox = add.getBoundingClientRect()
+    expect(backBox.top).toBeCloseTo(addBox.top, 0)
+    expect(backBox.right).toBeLessThanOrEqual(addBox.left + 2)
   })
 
   it('shows the history disclosure before creating an invite code', async () => {

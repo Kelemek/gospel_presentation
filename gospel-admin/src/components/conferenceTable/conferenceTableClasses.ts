@@ -168,6 +168,9 @@ export const sessionDeckStackClass = 'flex min-h-0 flex-1 flex-col gap-2 sm:gap-
 /** Back + Next on one row at phone width */
 export const sessionNavRowClass = 'flex w-full min-w-0 flex-row items-stretch gap-2'
 
+/** Modal wizards: primary + Back on one row at phone width (never flex-col) */
+export const wizardModalNavRowClass = sessionNavRowClass
+
 export const sessionDeckCardShellClass =
   'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden sm:items-center'
 

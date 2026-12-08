@@ -19,7 +19,7 @@ import {
   labelClass,
   primaryButtonClass,
   secondaryButtonClass,
-  sessionNavRowClass,
+  wizardModalNavRowClass,
 } from '@/components/conferenceTable/conferenceTableClasses'
 import type { ConferenceTableSettings } from '@/lib/conferenceTable/conferenceTableStorage'
 
@@ -102,8 +102,61 @@ export default function ConferenceTableAddPersonWizard({
 
   const back = backStep()
 
+  const goBack = () => {
+    if (!back) return
+    setError(null)
+    setStep(back)
+  }
+
+  const localFooter = (
+    <div className={wizardModalNavRowClass} data-testid="add-person-local-actions">
+      <button
+        type="button"
+        className={`${secondaryButtonClass} min-h-[44px] shrink-0 px-4 py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+        disabled={busy}
+        onClick={() => {
+          setError(null)
+          setStep('choice')
+        }}
+      >
+        Back
+      </button>
+      <button
+        type="button"
+        className={`${primaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
+        disabled={busy || !name.trim()}
+        onClick={() => {
+          const trimmed = name.trim()
+          if (!trimmed) return
+          setBusy(true)
+          void onAddLocal(trimmed)
+            .then(() => handleClose())
+            .catch(fail)
+        }}
+      >
+        Add
+      </button>
+    </div>
+  )
+
+  const backOnlyFooter =
+    back && step !== 'local' ? (
+      <button
+        type="button"
+        className={`${secondaryButtonClass} w-full min-h-[44px] sm:min-h-[48px] sm:w-auto`}
+        disabled={busy}
+        onClick={goBack}
+      >
+        Back
+      </button>
+    ) : null
+
   const modal = (
-    <ConferenceTableModal title={stepTitle(step)} onClose={handleClose}>
+    <ConferenceTableModal
+      title={stepTitle(step)}
+      onClose={handleClose}
+      footer={step === 'local' ? localFooter : backOnlyFooter}
+    >
       {error ? <p className={`${errorNoticeClass} mb-3`}>{error}</p> : null}
 
       {step === 'choice' ? (
@@ -142,34 +195,6 @@ export default function ConferenceTableAddPersonWizard({
             onChange={(event) => setName(event.target.value)}
             autoComplete="name"
           />
-          <div className={sessionNavRowClass}>
-            <button
-              type="button"
-              className={`${secondaryButtonClass} shrink-0 min-h-[44px] px-4 py-2.5 text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
-              disabled={busy}
-              onClick={() => {
-                setError(null)
-                setStep('choice')
-              }}
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              className={`${primaryButtonClass} min-h-[44px] min-w-0 flex-1 whitespace-normal py-2.5 text-center text-sm sm:min-h-[48px] sm:py-3 sm:text-base`}
-              disabled={busy || !name.trim()}
-              onClick={() => {
-                const trimmed = name.trim()
-                if (!trimmed) return
-                setBusy(true)
-                void onAddLocal(trimmed)
-                  .then(() => handleClose())
-                  .catch(fail)
-              }}
-            >
-              Add
-            </button>
-          </div>
         </div>
       ) : null}
 
@@ -219,22 +244,6 @@ export default function ConferenceTableAddPersonWizard({
       ) : null}
 
       {step === 'code' ? <TableLinkCodePanel code={code} claimed={claimed} /> : null}
-
-      {back && step !== 'local' ? (
-        <div className="pt-2">
-          <button
-            type="button"
-            className={`${secondaryButtonClass} w-full min-h-[44px] sm:min-h-[48px] sm:w-auto`}
-            disabled={busy}
-            onClick={() => {
-              setError(null)
-              setStep(back)
-            }}
-          >
-            Back
-          </button>
-        </div>
-      ) : null}
     </ConferenceTableModal>
   )
 
