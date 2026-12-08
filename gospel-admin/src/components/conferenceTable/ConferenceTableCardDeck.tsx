@@ -80,7 +80,7 @@ import ScriptureModal from '@/components/ScriptureModal'
 import { useAlertModal } from '@/contexts/AlertModalContext'
 
 function leaderNextLabel(card: SessionCard, index: number, cards: readonly SessionCard[]): string {
-  if (card.kind === 'get-ready-see') return 'Start: Open'
+  if (card.kind === 'get-ready-see') return 'Start Conference'
   if (card.kind === 'open-prayer') return 'Amen: start Discuss'
   if (card.kind === 'close-summary') return 'Finish'
   if (card.kind === 'discuss-resolved') {

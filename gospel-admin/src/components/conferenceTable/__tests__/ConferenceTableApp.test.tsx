@@ -107,7 +107,7 @@ async function finishGetReady(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('heading', { name: /Meeting length/i })
   await user.click(await screen.findByRole('button', { name: 'Next' }))
   await screen.findByText(/Have Ephesians 4:25-32 and the Four Rules/i)
-  await user.click(await screen.findByRole('button', { name: 'Start: Open' }))
+  await user.click(await screen.findByRole('button', { name: 'Start Conference' }))
   await screen.findByRole('heading', { name: /read Ephesians 4:25-32 aloud/i })
 }
 
@@ -193,7 +193,7 @@ describe('Conference Table phase 1', () => {
     await addTablePeople(user)
     await user.click(await screen.findByRole('button', { name: 'Next' }))
     await user.click(await screen.findByRole('button', { name: 'Next' }))
-    await user.click(await screen.findByRole('button', { name: 'Start: Open' }))
+    await user.click(await screen.findByRole('button', { name: 'Start Conference' }))
     const fourRules = await screen.findByRole('button', { name: 'Four Rules' })
     const eph = screen.getByRole('button', { name: 'Eph 4:25-32' })
     const pairRow = fourRules.parentElement
@@ -336,7 +336,7 @@ describe('Conference Table phase 1', () => {
     await screen.findByRole('heading', { name: /Meeting length/i })
     await user.click(await screen.findByRole('button', { name: 'Next' }))
     await screen.findByText(/Have Ephesians 4:25-32 and the Four Rules/i)
-    await user.click(await screen.findByRole('button', { name: 'Start: Open' }))
+    await user.click(await screen.findByRole('button', { name: 'Start Conference' }))
     await screen.findByRole('heading', { name: /read Ephesians 4:25-32 aloud/i })
 
     expect(await screen.findByRole('timer')).toBeInTheDocument()
