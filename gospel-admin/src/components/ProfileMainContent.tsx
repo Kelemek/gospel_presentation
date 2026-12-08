@@ -1,7 +1,9 @@
 'use client'
 
 import { type ComponentProps, type RefObject } from 'react'
+import ConferenceTableTimerCard from '@/components/ConferenceTableTimerCard'
 import GospelSection from '@/components/GospelSection'
+import { isConferenceTableProfileSlug } from '@/lib/conferenceTable/conferenceTableSlug'
 import type { GospelSection as GospelSectionType, SavedAnswer } from '@/lib/types'
 import type { VersePinAnchoredEntry } from '@/lib/versePinStorage'
 
@@ -43,6 +45,7 @@ export default function ProfileMainContent({
     >
       <main ref={mainContentRef} className="container mx-auto min-w-0 max-w-full px-5 py-10">
         <div className="space-y-12">
+          {isConferenceTableProfileSlug(profileSlug) ? <ConferenceTableTimerCard /> : null}
           {sections.map((section) => (
             <div key={section.section} className="print-section">
               <GospelSection

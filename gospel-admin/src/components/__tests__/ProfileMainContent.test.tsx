@@ -5,6 +5,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import ProfileMainContent from '@/components/ProfileMainContent'
 
+jest.mock('@/components/ConferenceTableTimerCard', () => ({
+  __esModule: true,
+  default: () => <div data-testid="conference-table-timer-card" />,
+}))
+
 jest.mock('@/components/GospelSection', () => ({
   __esModule: true,
   default: ({
@@ -79,6 +84,27 @@ describe('ProfileMainContent', () => {
 
     fireEvent.click(container.firstElementChild!)
     expect(onCloseMenu).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders the conference table timer card only on the conference table resource', () => {
+    const props = {
+      mainContentRef: { current: null },
+      sections,
+      onScriptureClick: jest.fn(),
+      versePinsList: [],
+      onRemoveVersePin: jest.fn(),
+      highlightsByScopeId: {},
+      activeHighlightId: null,
+      onHighlightMarkClick: jest.fn(),
+      isMenuOpen: false,
+      onCloseMenu: jest.fn(),
+    }
+
+    const { rerender } = render(<ProfileMainContent {...props} profileSlug="default" />)
+    expect(screen.queryByTestId('conference-table-timer-card')).not.toBeInTheDocument()
+
+    rerender(<ProfileMainContent {...props} profileSlug="1fe940d6" />)
+    expect(screen.getByTestId('conference-table-timer-card')).toBeInTheDocument()
   })
 
   it('forwards highlight mark clicks to the parent handler', () => {
