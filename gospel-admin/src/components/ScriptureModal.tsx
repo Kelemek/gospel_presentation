@@ -10,7 +10,6 @@ import {
   useCallback,
   useSyncExternalStore,
 } from 'react'
-import ScriptureModalHeaderBookReveal from '@/components/ScriptureModalHeaderBookReveal'
 import { createPortal } from 'react-dom'
 import BiblePassagePickerModal from '@/components/BiblePassagePickerModal'
 import { useTranslation, type BibleTranslation } from '@/contexts/TranslationContext'
@@ -25,10 +24,7 @@ import {
   scriptureReferenceForPassageQuery,
 } from '@/lib/parse-scripture-reference'
 import { splitScriptureReferenceForHeader } from '@/lib/splitScriptureReferenceForHeader'
-import {
-  formatScriptureApiError,
-  scriptureLookupErrorHint,
-} from '@/lib/format-scripture-api-error'
+import { formatScriptureApiError } from '@/lib/format-scripture-api-error'
 import {
   memorizeAddBookFromReference,
   writeMemorizeAddTestament,
@@ -44,24 +40,15 @@ import {
   tryAddMemorizedVerse,
 } from '@/lib/verseMemorizationStorage'
 import type { VerseBookmarkColorId, VersePinColorId } from '@/lib/versePinStorage'
-import ScriptureModalPinPick from '@/components/ScriptureModalPinPick'
-import ScriptureModalHighlightPick from '@/components/ScriptureModalHighlightPick'
+import ScriptureModalHeaderNav from '@/components/ScriptureModalHeaderNav'
+import ScriptureModalPassageBody from '@/components/ScriptureModalPassageBody'
 import ScriptureModalTabs from '@/components/ScriptureModalTabs'
-import ScriptureModalToolbarMenu from '@/components/ScriptureModalToolbarMenu'
-import ScriptureWordStudyModal from '@/components/ScriptureWordStudyModal'
+import ScriptureModalToolbarControls from '@/components/ScriptureModalToolbarControls'
 import BibleSearchModal from '@/components/BibleSearchModal'
-import ScriptureModalChapterListen from '@/components/ScriptureModalChapterListen'
 import type { BibleSearchPage } from '@/lib/bible-search-api'
-import ScripturePassageText from '@/components/ScripturePassageText'
 import ScriptureChapterVersePickerDialog from '@/components/ScriptureChapterVersePickerDialog'
 import ScripturePassageSwipeLayer from '@/components/ScripturePassageSwipeLayer'
 import { usePassageAnchorKey } from '@/hooks/usePassageAnchorKey'
-import {
-  scriptureModalHeaderCloseButtonClass,
-  scriptureModalHeaderIconButtonClass,
-  scriptureModalHeaderNavButtonClass,
-  scriptureModalHeaderNavIconClass,
-} from '@/components/scriptureModalHeaderButtons'
 import {
   wordStudyAvailableFromReference,
   wordStudyLanguageLabelFromReference,
@@ -79,7 +66,6 @@ import { studyResourcesAvailableFromPayload } from '@/lib/studyResourcesAvailabi
 import {
   formatScriptureChapterHtml,
   formatScripturePassageHtml,
-  SCRIPTURE_READER_PROSE_CLASS,
   type ScripturePassageSavedHighlight,
 } from '@/lib/scripturePassageHtml'
 import {
@@ -118,30 +104,6 @@ import {
 export type { ScriptureModalPresentationLocation }
 
 const EMPTY_SCRIPTURE_MODAL_TABS: ProfileRecentScriptureEntry[] = []
-
-/** Same 36px row height as prev/next (`scriptureModalHeaderNavButtonClass`). */
-const scriptureModalHeaderTitleClass =
-  'text-base md:text-lg font-semibold text-slate-800 dark:text-slate-100 leading-tight px-1 min-w-0 flex-1 max-w-full overflow-hidden flex items-center justify-center h-9 min-h-[36px] box-border'
-
-function ScriptureModalHeaderReference({
-  reference,
-  book,
-  suffix,
-}: {
-  reference: string
-  book: string
-  suffix: string
-}) {
-  if (!suffix) {
-    return <ScriptureModalHeaderBookReveal book={book} revealKey={reference} />
-  }
-  return (
-    <span className="min-w-0 max-w-full inline-flex items-baseline gap-1 overflow-hidden">
-      <ScriptureModalHeaderBookReveal book={book} revealKey={reference} />
-      <span className="shrink-0 whitespace-nowrap">{suffix}</span>
-    </span>
-  )
-}
 
 type SpurgeonStudyMatch = 'unset' | 'loading' | 'yes' | 'no'
 
@@ -822,24 +784,7 @@ export default function ScriptureModal({
     ? 'w-[84px] max-w-[84px] shrink-0 !px-1.5'
     : undefined
 
-  /** Slightly smaller labels so Verse / Chapter / Memorize / Study stay on one row on narrow phones. */
-  const scriptureToolbarControlTextClass = 'text-xs font-medium leading-none'
-
-  /** Verse ↔ chapter toggle: fixed width so label does not shift (Chapter / Verse / Loading…). */
-  const verseChapterToggleWidthClass = 'w-[88px] min-w-[88px] max-w-[88px] shrink-0'
-
-  /** Word-study toggle (Greek / Hebrew / Aramaic / Words): fixed width so the toolbar does not shift. */
-  const wordStudyButtonWidthClass =
-    'flex-none w-[60px] min-w-[60px] max-w-[60px] shrink-0 grow-0'
-
   const wordStudyToolbarLabel = wordStudyLanguageLabel ?? 'Words'
-
-  /** Active toolbar control (Chapter/Verse toggle after user switched view, Words when open). */
-  const scriptureToolbarActiveClass =
-    'bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-100 border-blue-500 dark:border-blue-400'
-
-  const scriptureToolbarInactiveClass =
-    'text-slate-700 dark:text-slate-200 border-slate-400 dark:border-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600'
 
   const compareMenuOptions = useMemo(
     () => [
@@ -1346,75 +1291,64 @@ export default function ScriptureModal({
   const { book: headerBook, referenceSuffix: headerSuffix } =
     splitScriptureReferenceForHeader(reference)
 
-  const renderAttribution = (trans: string) => {
-    if (trans === 'esv') {
-      return (
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission.{' '}
-          <a href="https://www.esv.org" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">
-            www.esv.org
-          </a>
-        </p>
-      )
+  const onHeaderPreviousClick = () => {
+    if (hasPrevious && onPrevious) {
+      onPrevious()
     }
-    if (trans === 'kjv') {
-      return (
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          Scripture quotations are from the King James Version (KJV), which is in the public domain.
-        </p>
-      )
+  }
+
+  const onHeaderNextClick = () => {
+    if (hasNext && onNext) {
+      onNext()
     }
-    if (trans === 'nasb') {
-      return (
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          Scripture quotations taken from the New American Standard Bible® (NASB), Copyright © 1960, 1962, 1963, 1968, 1971, 1972, 1973, 1975, 1977, 1995 by The Lockman Foundation. Used by permission.{' '}
-          <a href="https://www.lockman.org" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">
-            www.lockman.org
-          </a>
-        </p>
-      )
+  }
+
+  const onHeaderPassagePickerClick = () => {
+    onPassagePickerOpen?.()
+    setPassagePickerOpen(true)
+  }
+
+  const onHeaderBibleSearchClick = () => setBibleSearchOpen(true)
+
+  const onHeaderShareClick = () => {
+    void handleSharePassage()
+  }
+
+  const onCompareSelect = (val: string) => {
+    setCompareTranslation(val === '' ? null : val)
+  }
+
+  const onTranslationSelect = async (val: string) => {
+    await setTranslation(val as BibleTranslation)
+    setChapterView(null)
+    setChapterContextError(null)
+    if (compareTranslation === val) {
+      setCompareTranslation(null)
     }
-    if (trans === 'lsb') {
-      return (
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          Legacy Standard Bible Copyright ©2021 by The Lockman Foundation. All rights reserved. Managed in partnership with Three Sixteen Publishing Inc.{' '}
-          <a href="https://www.LSBible.org" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">LSBible.org</a>
-          {' '}For Permission to Quote Information visit{' '}
-          <a href="https://www.LSBible.org" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">www.LSBible.org</a>
-        </p>
-      )
+  }
+
+  const onVerseChapterToggleClick = () => {
+    if (showingContext) {
+      setChapterView(null)
+      setChapterContextError(null)
+      closeChapterVersePicker()
+    } else {
+      setWordStudyEnabled(false)
+      void fetchChapterContext()
     }
-    if (trans === 'niv') {
-      return (
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          Scripture quotations taken from THE HOLY BIBLE, NEW INTERNATIONAL VERSION®, NIV® Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.® Used by permission.{' '}
-          <a href="https://www.biblica.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">
-            Biblica.com
-          </a>
-        </p>
-      )
-    }
-    if (trans === 'nlt') {
-      return (
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          Scripture quotations marked NLT are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Inc.{' '}
-          <a href="https://www.tyndale.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">
-            Tyndale.com
-          </a>
-        </p>
-      )
-    }
-    if (trans === 'csb') {
-      return (
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          Scripture quotations taken from the Christian Standard Bible®, Copyright © 2017 by Holman Bible Publishers. Used by permission.{' '}
-          <a href="https://csbible.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">
-            CSBible.com
-          </a>
-        </p>
-      )
-    }
-    return null
+  }
+
+  const onWordStudyClick = () => setWordStudyEnabled((v) => !v)
+
+  const onStudyClick = () => {
+    if (!onOpenSpurgeonStudy) return
+    const ref = reference.trim()
+    if (!ref || spurgeonStudyMatch !== 'yes') return
+    onOpenSpurgeonStudy(ref)
+  }
+
+  const onMemorizeClick = () => {
+    void handleMemorize()
   }
 
   const passageSwipeNavProps = {
@@ -1451,410 +1385,70 @@ export default function ScriptureModal({
           className="bg-slate-100 dark:bg-slate-700 px-4 pt-2 pb-2 border-b dark:border-slate-600 shrink-0 relative z-20 overflow-visible lg:rounded-t-lg"
           data-tour="scripture-modal-toolbar"
         >
-          {/* Navigation Controls - Always at Top */}
-          <div className="flex items-center gap-1.5 min-w-0 mb-2">
-            <div className="flex items-center gap-1 min-w-0 flex-1 justify-center md:gap-1.5">
-              <span data-scripture-modal-chrome className="shrink-0 inline-flex">
-              <button
-                type="button"
-                data-tour="scripture-modal-prev"
-                onClick={() => {
-                  if (hasPrevious && onPrevious) {
-                    onPrevious()
-                  }
-                }}
-                disabled={!hasPrevious}
-                className={scriptureModalHeaderNavButtonClass}
-                title="Previous Scripture"
-                aria-label="Previous Scripture"
-              >
-                <svg
-                  className={scriptureModalHeaderNavIconClass}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M15 19l-7-7 7-7"
-                  />
-                </svg>
-              </button>
-              </span>
-              {onNavigateReference ? (
-                <button
-                  type="button"
-                  id={scriptureModalTitleId}
-                  data-tour="scripture-modal-reference-picker"
-                  onClick={() => {
-                    onPassagePickerOpen?.()
-                    setPassagePickerOpen(true)
-                  }}
-                  className={`${scriptureModalHeaderTitleClass} cursor-pointer rounded-md hover:bg-slate-200/80 dark:hover:bg-slate-600/80 active:bg-slate-300/80 dark:active:bg-slate-500/80 transition-colors`}
-                  title={`${reference} — choose another passage`}
-                  aria-label={`${reference}. Choose another passage`}
-                >
-                  <ScriptureModalHeaderReference
-                    reference={reference}
-                    book={headerBook}
-                    suffix={headerSuffix}
-                  />
-                </button>
-              ) : (
-                <h3
-                  id={scriptureModalTitleId}
-                  className={scriptureModalHeaderTitleClass}
-                  title={reference}
-                  aria-label={reference}
-                >
-                  <ScriptureModalHeaderReference
-                    reference={reference}
-                    book={headerBook}
-                    suffix={headerSuffix}
-                  />
-                </h3>
-              )}
-              <span data-scripture-modal-chrome className="shrink-0 inline-flex">
-              <button
-                type="button"
-                data-tour="scripture-modal-next"
-                onClick={() => {
-                  if (hasNext && onNext) {
-                    onNext()
-                  }
-                }}
-                disabled={!hasNext}
-                className={scriptureModalHeaderNavButtonClass}
-                title="Next Scripture"
-                aria-label="Next Scripture"
-              >
-                <svg
-                  className={scriptureModalHeaderNavIconClass}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 5l7 7-7 7"
-                  />
-                </svg>
-              </button>
-              </span>
-            </div>
-            <div
-              data-scripture-modal-chrome
-              className="flex shrink-0 items-center gap-1.5"
-            >
-              {onNavigateReference ? (
-                <button
-                  type="button"
-                  data-tour="scripture-modal-bible-search"
-                  onClick={() => setBibleSearchOpen(true)}
-                  className={scriptureModalHeaderIconButtonClass}
-                  aria-label="Search Bible"
-                  title="Search Bible"
-                >
-                  <svg
-                    className="w-5 h-5 shrink-0"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
-                    />
-                  </svg>
-                </button>
-              ) : null}
-              <ScriptureModalChapterListen
-                passageReference={passageAudioReference}
-                chapterReference={
-                  isMcheyneDayPlaylist ? reference.trim() : getChapterReference(reference)
-                }
-                translation={translation}
-                enabled={showScriptureListen}
-                playbackReady={
-                  isMcheyneDayPlaylist
-                    ? passageSwipeContentReady && !passageSwipeLoading
-                    : undefined
-                }
-                dayChapterReferences={mcheyneDayChapterReferences}
-                onPlaylistChapterSync={
-                  isMcheyneDayPlaylist ? onMcheynePlaylistChapterSync : undefined
-                }
-                hasNext={hasNext}
-                onNext={onNext}
-                passageScopeRef={passageScopeRef}
-                scrollContainerRef={scrollAreaRef}
-                passageScopeKey={passageSwipeContentKey}
-              />
-              <button
-                type="button"
-                data-tour="scripture-modal-share"
-                onClick={() => {
-                  void handleSharePassage()
-                }}
-                disabled={shareDisabled}
-                aria-label={shareInFlight ? 'Sharing…' : 'Share passage'}
-                title="Share passage"
-                className={scriptureModalHeaderIconButtonClass}
-              >
-                <svg
-                  className="w-5 h-5 shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15"
-                  />
-                </svg>
-              </button>
-              <button
-                type="button"
-                data-tour="scripture-modal-close"
-                onClick={handleClose}
-                className={scriptureModalHeaderCloseButtonClass}
-                aria-label="Close modal"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-          
-          {/* Toolbar: row1 = Compare + Translation + pin; row2 = verse/chapter toggle + Memorize (+ Study) */}
-          <div
-            data-scripture-modal-chrome
-            className="flex flex-wrap gap-1 justify-center items-center overflow-visible"
-          >
-            <div className="w-full sm:w-auto flex flex-wrap gap-1 justify-center sm:justify-start items-center overflow-visible">
-              {/* Compare menu — custom listbox to match pin control styling (no native select). */}
-              <ScriptureModalToolbarMenu
-                dataTour="scripture-modal-compare"
-                listboxDataTour="scripture-modal-compare-listbox"
-                ariaLabel="Compare with another translation"
-                listboxAriaLabel="Compare with a translation"
-                triggerClassName={scriptureCompareMenuTriggerClassName}
-                triggerLabelClassName={scriptureToolbarControlTextClass}
-                portaledListbox
-                value={compareTranslation ?? ''}
-                options={compareMenuOptions}
-                onSelect={(val) => {
-                  setCompareTranslation(val === '' ? null : val)
-                }}
-              />
-
-              <ScriptureModalToolbarMenu
-                dataTour="scripture-modal-translation"
-                ariaLabel="Select Bible translation"
-                listboxAriaLabel="Bible translation"
-                triggerClassName={scriptureTranslationMenuTriggerClassName}
-                triggerLabelClassName={scriptureToolbarControlTextClass}
-                portaledListbox
-                value={translation}
-                options={translationMenuOptions}
-                onSelect={async (val) => {
-                  await setTranslation(val as BibleTranslation)
-                  setChapterView(null)
-                  setChapterContextError(null)
-                  if (compareTranslation === val) {
-                    setCompareTranslation(null)
-                  }
-                }}
-              />
-              {versePinControl && (
-                <ScriptureModalPinPick
-                  reference={reference}
-                  draftColor={versePinControl.draftColor}
-                  onDraftColorChange={versePinControl.onDraftColorChange}
-                  colorsAvailableInDropdown={versePinControl.colorsAvailableInDropdown}
-                  disabled={loading || !!error || !reference.trim()}
-                />
-              )}
-              {scriptureHighlightControl && (
-                <ScriptureModalHighlightPick
-                  reference={reference}
-                  passageText={scriptureText}
-                  profileSlug={scriptureHighlightControl.profileSlug}
-                  highlightsRevision={scriptureHighlightControl.highlightsRevision}
-                  onChanged={scriptureHighlightControl.onChanged}
-                  disabled={loading || !!error || !reference.trim() || !scriptureText}
-                />
-              )}
-            </div>
-
-            <div className="w-full sm:w-auto flex flex-wrap gap-1 justify-center sm:justify-start items-center">
-              <button
-                ref={verseTabButtonRef}
-                type="button"
-                data-tour="scripture-modal-verse-chapter-toggle"
-                onClick={() => {
-                  if (showingContext) {
-                    setChapterView(null)
-                    setChapterContextError(null)
-                    closeChapterVersePicker()
-                  } else {
-                    setWordStudyEnabled(false)
-                    void fetchChapterContext()
-                  }
-                }}
-                disabled={!showingContext && contextLoading}
-                title={
-                  showingContext
-                    ? 'Return to this passage (verse view)'
-                    : contextLoading
-                      ? undefined
-                      : 'View the whole chapter with your verses highlighted'
-                }
-                aria-label={
-                  contextLoading
-                    ? 'Loading chapter context'
-                    : showingContext
-                      ? 'Verse'
-                      : 'Chapter context'
-                }
-                aria-pressed={verseChapterToggleActive}
-                className={`${verseChapterToggleWidthClass} px-2 h-9 min-h-[36px] box-border inline-flex items-center justify-center ${scriptureToolbarControlTextClass} rounded-md transition-colors border-2 ${
-                  verseChapterToggleActive
-                    ? scriptureToolbarActiveClass
-                    : scriptureToolbarInactiveClass
-                } ${
-                  !showingContext && contextLoading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                }`}
-              >
-                {contextLoading && !showingContext ? 'Loading...' : showingContext ? 'Verse' : 'Chapter'}
-              </button>
-
-              <button
-                type="button"
-                data-tour="scripture-modal-word-study"
-                onClick={() => setWordStudyEnabled((v) => !v)}
-                disabled={!wordStudyAvailable || showingContext}
-                title={
-                  showingContext
-                    ? 'Word study is available for a single verse'
-                    : !wordStudyAvailable
-                      ? 'Word study requires a verse reference'
-                      : wordStudyEnabled
-                        ? `Close ${wordStudyLanguageLabel ?? 'word'} study`
-                        : `Open ${wordStudyLanguageLabel ?? 'word'} study (STEP Bible)`
-                }
-                aria-label={
-                  wordStudyEnabled
-                    ? `Close ${wordStudyLanguageLabel ?? 'word'} study`
-                    : `Open ${wordStudyLanguageLabel ?? 'word'} study`
-                }
-                aria-pressed={wordStudyEnabled}
-                className={`${wordStudyButtonWidthClass} px-1.5 h-9 min-h-[36px] box-border inline-flex items-center justify-center ${scriptureToolbarControlTextClass} rounded-md transition-colors border-2 ${
-                  !wordStudyAvailable || showingContext
-                    ? 'text-slate-400 dark:text-slate-500 border-slate-300 dark:border-slate-600 cursor-not-allowed bg-slate-50 dark:bg-slate-700/50'
-                    : wordStudyEnabled
-                      ? `cursor-pointer ${scriptureToolbarActiveClass}`
-                      : 'cursor-pointer text-slate-700 dark:text-slate-200 border-slate-400 dark:border-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600'
-                }`}
-              >
-                {wordStudyToolbarLabel}
-              </button>
-
-              {onOpenSpurgeonStudy && (
-                <button
-                  type="button"
-                  data-tour="scripture-modal-spurgeon-study"
-                  disabled={
-                    !reference.trim() ||
-                    spurgeonStudyMatch === 'loading' ||
-                    spurgeonStudyMatch === 'unset' ||
-                    spurgeonStudyMatch === 'no'
-                  }
-                  onClick={() => {
-                    const ref = reference.trim()
-                    if (!ref || spurgeonStudyMatch !== 'yes') return
-                    onOpenSpurgeonStudy(ref)
-                  }}
-                  title={
-                    !reference.trim()
-                      ? 'Open a passage to search study resources'
-                      : spurgeonStudyMatch === 'loading' || spurgeonStudyMatch === 'unset'
-                        ? 'Checking indexed study resources…'
-                        : spurgeonStudyMatch === 'no'
-                          ? 'No indexed study resources or cross references for this passage'
-                          : 'Search cross references, Spurgeon, devotions, Calvin, Matthew Henry, and indexed books for this passage'
-                  }
-                  aria-label={
-                    !reference.trim()
-                      ? 'Study: no passage selected'
-                      : spurgeonStudyMatch === 'loading' || spurgeonStudyMatch === 'unset'
-                        ? 'Study: checking indexed resources'
-                        : spurgeonStudyMatch === 'no'
-                          ? 'Study: no indexed resources or cross references for this passage'
-                          : 'Study: cross references and indexed resources for this passage'
-                  }
-                  className={`px-1.5 h-9 min-h-[36px] box-border inline-flex items-center justify-center ${scriptureToolbarControlTextClass} rounded-md transition-colors border-2 shrink-0 ${
-                    !reference.trim() ||
-                    spurgeonStudyMatch === 'loading' ||
-                    spurgeonStudyMatch === 'unset' ||
-                    spurgeonStudyMatch === 'no'
-                      ? 'text-slate-400 dark:text-slate-500 border-slate-300 dark:border-slate-600 cursor-not-allowed bg-slate-50 dark:bg-slate-700/50'
-                      : 'cursor-pointer text-slate-700 dark:text-slate-200 border-slate-400 dark:border-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 active:bg-slate-300 dark:active:bg-slate-500'
-                  }`}
-                >
-                  Study
-                </button>
-              )}
-
-              <button
-                type="button"
-                data-tour="scripture-modal-memorize"
-                onClick={() => {
-                  void handleMemorize()
-                }}
-                disabled={isMemoized || memorizeInFlight}
-                aria-busy={memorizeInFlight}
-                title={
-                  isMemoized
-                    ? 'Already in memorization list'
-                    : memorizeInFlight
-                      ? 'Saving to memorization list…'
-                      : loading
-                        ? 'Loading passage…'
-                        : error
-                          ? 'Passage failed to load'
-                          : !(scriptureText ?? '').trim()
-                            ? 'No verse text loaded yet'
-                            : 'Save this verse to memorize later'
-                }
-                aria-label={
-                  isMemoized
-                    ? 'Verse already in memorization list'
-                    : memorizeInFlight
-                      ? 'Saving verse to memorization list'
-                      : 'Memorize this verse'
-                }
-                className={`px-1.5 h-9 min-h-[36px] box-border inline-flex items-center justify-center ${scriptureToolbarControlTextClass} rounded-md transition-colors border-2 shrink-0 ${
-                  isMemoized || memorizeInFlight
-                    ? 'text-slate-400 dark:text-slate-500 border-slate-300 dark:border-slate-600 cursor-not-allowed bg-slate-50 dark:bg-slate-700/50'
-                    : 'cursor-pointer text-slate-700 dark:text-slate-200 border-slate-400 dark:border-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 active:bg-slate-300 dark:active:bg-slate-500'
-                }`}
-              >
-                {memorizeInFlight ? 'Memorizing…' : 'Memorize'}
-              </button>
-            </div>
-          </div>
+          <ScriptureModalHeaderNav
+            hasPrevious={hasPrevious}
+            onHeaderPreviousClick={onHeaderPreviousClick}
+            onNavigateReference={onNavigateReference}
+            scriptureModalTitleId={scriptureModalTitleId}
+            onHeaderPassagePickerClick={onHeaderPassagePickerClick}
+            reference={reference}
+            headerBook={headerBook}
+            headerSuffix={headerSuffix}
+            hasNext={hasNext}
+            onHeaderNextClick={onHeaderNextClick}
+            onHeaderBibleSearchClick={onHeaderBibleSearchClick}
+            passageAudioReference={passageAudioReference}
+            isMcheyneDayPlaylist={isMcheyneDayPlaylist}
+            listenChapterReference={
+              isMcheyneDayPlaylist ? reference.trim() : getChapterReference(reference)
+            }
+            translation={translation}
+            showScriptureListen={showScriptureListen}
+            passageSwipeContentReady={passageSwipeContentReady}
+            passageSwipeLoading={passageSwipeLoading}
+            mcheyneDayChapterReferences={mcheyneDayChapterReferences}
+            onMcheynePlaylistChapterSync={onMcheynePlaylistChapterSync}
+            onNext={onNext}
+            passageScopeRef={passageScopeRef}
+            scrollAreaRef={scrollAreaRef}
+            passageSwipeContentKey={passageSwipeContentKey}
+            onHeaderShareClick={onHeaderShareClick}
+            shareDisabled={shareDisabled}
+            shareInFlight={shareInFlight}
+            onClose={handleClose}
+          />
+          <ScriptureModalToolbarControls
+            scriptureCompareMenuTriggerClassName={scriptureCompareMenuTriggerClassName}
+            compareTranslation={compareTranslation}
+            compareMenuOptions={compareMenuOptions}
+            onCompareSelect={onCompareSelect}
+            scriptureTranslationMenuTriggerClassName={scriptureTranslationMenuTriggerClassName}
+            translation={translation}
+            translationMenuOptions={translationMenuOptions}
+            onTranslationSelect={onTranslationSelect}
+            versePinControl={versePinControl}
+            reference={reference}
+            scriptureHighlightControl={scriptureHighlightControl}
+            scriptureText={scriptureText}
+            loading={loading}
+            error={error}
+            verseTabButtonRef={verseTabButtonRef}
+            onVerseChapterToggleClick={onVerseChapterToggleClick}
+            showingContext={showingContext}
+            contextLoading={contextLoading}
+            verseChapterToggleActive={verseChapterToggleActive}
+            wordStudyAvailable={wordStudyAvailable}
+            wordStudyEnabled={wordStudyEnabled}
+            wordStudyLanguageLabel={wordStudyLanguageLabel}
+            onWordStudyClick={onWordStudyClick}
+            wordStudyToolbarLabel={wordStudyToolbarLabel}
+            onOpenSpurgeonStudy={onOpenSpurgeonStudy}
+            spurgeonStudyMatch={spurgeonStudyMatch}
+            onStudyClick={onStudyClick}
+            isMemoized={isMemoized}
+            memorizeInFlight={memorizeInFlight}
+            onMemorizeClick={onMemorizeClick}
+          />
         </div>
 
         {profileSlug?.trim() && onScriptureTabActivate ? (
@@ -1907,167 +1501,32 @@ export default function ScriptureModal({
             }`}
             data-tour={isComparing ? 'scripture-modal-compare-columns' : 'scripture-modal-scroll-area'}
           >
-            {isComparing ? (
-              <>
-                {compareError && (
-                  <div className="text-red-600 text-center py-8">
-                    <p className="mb-2 text-base md:text-lg">⚠️ {compareError}</p>
-                  </div>
-                )}
-                {error && (
-                  <div className="text-red-600 text-center py-8">
-                    <p className="mb-2 text-base md:text-lg">⚠️ {error}</p>
-                    <p className="text-sm md:text-base text-slate-500">
-                      {scriptureLookupErrorHint(translation)}
-                    </p>
-                  </div>
-                )}
-                {chapterError && !contextLoading && (
-                  <div className="text-red-600 text-center py-4 mb-4">
-                    <p className="mb-2 text-base md:text-lg">⚠️ {chapterError}</p>
-                    <p className="text-sm md:text-base text-slate-500">
-                      Chapter context could not be loaded. The verse text is still shown below.
-                    </p>
-                  </div>
-                )}
-                {showPassageBodyLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                    <span className="ml-3 text-slate-600 dark:text-slate-300 text-base md:text-lg">
-                      {contextLoading || (showingContext && !compareChapterText)
-                        ? 'Loading chapter...'
-                        : 'Loading...'}
-                    </span>
-                  </div>
-                ) : null}
-                {!compareError && !error && showPassageSwipeLayer ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
-                    <div className="flex flex-col min-w-0">
-                      {compareTranslation && (
-                        <span className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase mb-2">
-                          {compareTranslation}
-                        </span>
-                      )}
-                      {!showingContext && compareText && (
-                        <div className={SCRIPTURE_READER_PROSE_CLASS}>
-                          <ScripturePassageText
-                            html={formatPrimaryPassageHtml(compareText, false)}
-                            onLongPress={handlePassageLongPress}
-                          />
-                        </div>
-                      )}
-                      {showingContext && compareChapterText && (
-                        <div className={SCRIPTURE_READER_PROSE_CLASS}>
-                          <ScripturePassageText
-                            html={formatChapterContextHtml(compareChapterText, {
-                              clickableVerseNumbers: false,
-                            })}
-                            onLongPress={handlePassageLongPress}
-                          />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase mb-2">
-                        {translation}
-                      </span>
-                      {!showingContext && scriptureText && (
-                        <div className={SCRIPTURE_READER_PROSE_CLASS} data-tour="scripture-modal-verse-body">
-                          <ScripturePassageText
-                            html={formatPrimaryPassageHtml(scriptureText, false)}
-                            innerRef={passageScopeRef}
-                            onLongPress={handlePassageLongPress}
-                          />
-                        </div>
-                      )}
-                      {showingContext && chapterText && (
-                        <div className={SCRIPTURE_READER_PROSE_CLASS}>
-                          <ScripturePassageText
-                            id="chapter-content"
-                            data-tour="scripture-modal-chapter-body"
-                            html={formatChapterContextHtml(chapterText)}
-                            innerRef={passageScopeRef}
-                            onLongPress={handlePassageLongPress}
-                            onVerseNumberClick={
-                              onNavigateReference ? handleChapterVerseNumberClick : undefined
-                            }
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <>
-                {chapterError && !contextLoading && (
-                  <div className="text-red-600 text-center py-4 mb-4">
-                    <p className="mb-2 text-base md:text-lg">⚠️ {chapterError}</p>
-                    <p className="text-sm md:text-base text-slate-500">
-                      Chapter context could not be loaded. The verse text is still shown below.
-                    </p>
-                  </div>
-                )}
-                {error && (
-                  <div className="text-red-600 text-center py-8">
-                    <p className="mb-2 text-base md:text-lg">⚠️ {error}</p>
-                    <p className="text-sm md:text-base text-slate-500">
-                      {scriptureLookupErrorHint(translation)}
-                    </p>
-                  </div>
-                )}
-                {showPassageBodyLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                    <span className="ml-3 text-slate-600 text-base md:text-lg">
-                      {contextLoading ? 'Loading chapter context...' : 'Loading scripture...'}
-                    </span>
-                  </div>
-                ) : null}
-                {!error && showPassageSwipeLayer ? (
-                  <>
-                    {!showingContext && scriptureText && (
-                      <div className={SCRIPTURE_READER_PROSE_CLASS} data-tour="scripture-modal-verse-body">
-                        <ScripturePassageText
-                          html={formatPrimaryPassageHtml(scriptureText, false)}
-                          innerRef={passageScopeRef}
-                          onLongPress={handlePassageLongPress}
-                        />
-                      </div>
-                    )}
-                    {showingContext && chapterText && (
-                      <div className={SCRIPTURE_READER_PROSE_CLASS}>
-                        <ScripturePassageText
-                          id="chapter-content"
-                          data-tour="scripture-modal-chapter-body"
-                          html={formatChapterContextHtml(chapterText)}
-                          innerRef={passageScopeRef}
-                          onLongPress={handlePassageLongPress}
-                          onVerseNumberClick={
-                            onNavigateReference ? handleChapterVerseNumberClick : undefined
-                          }
-                        />
-                      </div>
-                    )}
-                  </>
-                ) : null}
-              </>
-            )}
-
-            {wordStudyEnabled && wordStudyAvailable && (
-              <ScriptureWordStudyModal
-                reference={reference}
-                isOpen
-                onClose={closeWordStudy}
-                onOpenReference={onNavigateReference}
-              />
-            )}
-
-            {/* Attribution - inside scrollable area; same bg as section block (bg-slate-50 dark:bg-slate-700/50) */}
-            <div className="scripture-modal-attribution space-y-2 bg-slate-50 dark:bg-slate-700/50 px-4 py-3 mt-4 border-y border-slate-200 dark:border-slate-600">
-              {renderAttribution(translation)}
-              {compareTranslation && renderAttribution(compareTranslation)}
-            </div>
+            <ScriptureModalPassageBody
+              isComparing={isComparing}
+              compareError={compareError}
+              error={error}
+              translation={translation}
+              chapterError={chapterError}
+              contextLoading={contextLoading}
+              showPassageBodyLoading={showPassageBodyLoading}
+              showingContext={showingContext}
+              compareChapterText={compareChapterText}
+              showPassageSwipeLayer={showPassageSwipeLayer}
+              compareTranslation={compareTranslation}
+              compareText={compareText}
+              formatPrimaryPassageHtml={formatPrimaryPassageHtml}
+              handlePassageLongPress={handlePassageLongPress}
+              scriptureText={scriptureText}
+              chapterText={chapterText}
+              formatChapterContextHtml={formatChapterContextHtml}
+              passageScopeRef={passageScopeRef}
+              onNavigateReference={onNavigateReference}
+              handleChapterVerseNumberClick={handleChapterVerseNumberClick}
+              wordStudyEnabled={wordStudyEnabled}
+              wordStudyAvailable={wordStudyAvailable}
+              reference={reference}
+              closeWordStudy={closeWordStudy}
+            />
           </div>
         </ScripturePassageSwipeLayer>
       </div>

@@ -9,17 +9,17 @@ import {
   useRef,
   useMemo,
   startTransition,
+  type ChangeEvent,
 } from 'react'
-import Link from 'next/link'
 
-import {
-  edwardsSermonTitleForModalDisplay,
-  isEdwardsSermonProfileSlug,
-} from '@/lib/edwards/edwardsSlug'
-import {
-  isSpurgeonSermonProfileSlug,
-  spurgeonSermonTitleForModalDisplay,
-} from '@/lib/spurgeon/sortBySpurgeonSermonSlug'
+import { isEdwardsSermonProfileSlug } from '@/lib/edwards/edwardsSlug'
+import { isSpurgeonSermonProfileSlug } from '@/lib/spurgeon/sortBySpurgeonSermonSlug'
+import SpurgeonSermonsModalQueryFields from '@/components/SpurgeonSermonsModalQueryFields'
+import SpurgeonSermonsModalReadResults from '@/components/SpurgeonSermonsModalReadResults'
+import SpurgeonSermonsModalSearchPagination from '@/components/SpurgeonSermonsModalSearchPagination'
+import SpurgeonSermonsModalSearchResults from '@/components/SpurgeonSermonsModalSearchResults'
+import SpurgeonSermonsModalScriptureResults from '@/components/SpurgeonSermonsModalScriptureResults'
+import SpurgeonSermonsModalTabs from '@/components/SpurgeonSermonsModalTabs'
 import {
   GOSPEL_PRESENTATION_READ_STATUS_CHANGED_EVENT,
   loadPresentationReadCompleteSlugs,
@@ -27,7 +27,6 @@ import {
 } from '@/lib/presentationReadCompleteStorage'
 
 import type { CrossReferenceTarget } from '@/lib/cross-reference-types'
-import ScriptureHoverModal from '@/components/ScriptureHoverModal'
 import { usePostHogModalOpen } from '@/hooks/usePostHogModalOpen'
 
 const SEARCH_PAGE_SIZE = 100
@@ -736,6 +735,38 @@ export default function SpurgeonSermonsModal({
     return `/${slug}`
   }
 
+  const onSelectSearchTab = () => setTab('search')
+
+  const onSelectScriptureTab = () => setTab('scripture')
+
+  const onSelectReadTab = () => setTab('read')
+
+  const onSearchQueryChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setQ(event.target.value)
+  }
+
+  const onScriptureRefChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setScriptureRef(event.target.value)
+  }
+
+  const onOpenCrossReference = (openedReference: string) => {
+    onOpenScriptureReference?.(openedReference)
+  }
+
+  const onLoadMoreCrossRefsClick = () => {
+    void loadMoreCrossRefs()
+  }
+
+  const onReadItemClick = () => {
+    onFollowSermonLink?.()
+    onClose()
+  }
+
+  const onSearchPreviousPage = () => setSearchPage((p) => Math.max(1, p - 1))
+
+  const onSearchNextPage = () =>
+    setSearchPage((p) => Math.min(combinedSearchTotalPages, p + 1))
+
   return (
     <div
       className="fixed inset-0 z-60 flex items-start justify-center overflow-x-hidden bg-black/50 dark:bg-black/70 pt-[max(2.5rem,env(safe-area-inset-top,0))] sm:pt-[max(3.5rem,env(safe-area-inset-top,0))] pb-[max(2rem,max(48px,env(safe-area-inset-bottom,0)))] pl-[max(1rem,env(safe-area-inset-left,0))] pr-[max(1rem,env(safe-area-inset-right,0))]"
@@ -765,521 +796,101 @@ export default function SpurgeonSermonsModal({
           </button>
         </div>
 
-        <div className="shrink-0 flex flex-wrap border-b border-slate-200 dark:border-slate-600 px-2 pt-2 gap-1">
-          <button
-            type="button"
-            onClick={() => setTab('search')}
-            className={`cursor-pointer px-3 py-2 text-sm font-medium rounded-t-md border-b-2 -mb-px transition-colors ${
-              activeTab === 'search'
-                ? 'border-blue-600 text-blue-700 dark:text-blue-300 dark:border-blue-400'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            Search
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('scripture')}
-            className={`cursor-pointer px-3 py-2 text-sm font-medium rounded-t-md border-b-2 -mb-px transition-colors ${
-              activeTab === 'scripture'
-                ? 'border-blue-600 text-blue-700 dark:text-blue-300 dark:border-blue-400'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            By scripture
-          </button>
-          {showReadTab ? (
-            <button
-              type="button"
-              onClick={() => setTab('read')}
-              className={`cursor-pointer px-3 py-2 text-sm font-medium rounded-t-md border-b-2 -mb-px transition-colors ${
-                activeTab === 'read'
-                  ? 'border-blue-600 text-blue-700 dark:text-blue-300 dark:border-blue-400'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              By read
-            </button>
-          ) : null}
-        </div>
+        <SpurgeonSermonsModalTabs
+          activeTab={activeTab}
+          showReadTab={showReadTab}
+          onSelectSearchTab={onSelectSearchTab}
+          onSelectScriptureTab={onSelectScriptureTab}
+          onSelectReadTab={onSelectReadTab}
+        />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {activeTab === 'search' && (
-            <div className="shrink-0 space-y-2 border-b border-slate-200 dark:border-slate-600 px-5 pt-4 pb-3">
-              <label className="block text-sm text-slate-600 dark:text-slate-300">
-                <span className="sr-only">Search by title or keyword</span>
-                <input
-                  type="search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="w-full min-w-0 px-3 py-2 text-base rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
-                  autoComplete="off"
-                  data-tour="spurgeon-modal-search"
-                />
-              </label>
-              {searchError && (
-                <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-                  {searchError}
-                </p>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'scripture' && (
-            <div className="shrink-0 space-y-2 border-b border-slate-200 dark:border-slate-600 px-5 pt-4 pb-3">
-              <div className="flex flex-col gap-1">
-                <label className="block text-sm text-slate-600 dark:text-slate-300">
-                  <span className="sr-only">Scripture reference</span>
-                  <input
-                    type="text"
-                    value={scriptureRef}
-                    onChange={(e) => setScriptureRef(e.target.value)}
-                    placeholder="e.g. John 3:16"
-                    className="w-full min-w-0 px-3 py-2 text-base rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
-                    aria-label="Scripture reference"
-                    autoComplete="off"
-                    data-tour="spurgeon-modal-by-ref"
-                  />
-                </label>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {refLoading
-                    ? 'Searching…'
-                    : scriptureInputPending
-                      ? 'Updating…'
-                      : showEdwards && !showSpurgeon && !showCalvin
-                        ? 'Only indexed passages in the 19 Edwards sermons (e.g. Deuteronomy 32:35). Use Search to browse by title.'
-                        : 'Results update shortly after you stop typing.'}
-                </p>
-              </div>
-              {refError && (
-                <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-                  {refError}
-                </p>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'read' && (
-            <div
-              className="shrink-0 border-b border-slate-200 dark:border-slate-600 px-5 pt-4 pb-3"
-              data-tour="spurgeon-modal-by-read"
-            >
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                {showSpurgeon && showEdwards
-                  ? 'Spurgeon and Edwards sermon profiles you have read to the end on this device.'
-                  : showEdwards
-                    ? 'Edwards sermon profiles you have read to the end on this device.'
-                    : 'Spurgeon sermon profiles you have read to the end on this device (Listen through the last section or scroll to the bottom).'}
-              </p>
-              {readTabError ? (
-                <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
-                  {readTabError}
-                </p>
-              ) : null}
-            </div>
-          )}
+          <SpurgeonSermonsModalQueryFields
+            activeTab={activeTab}
+            q={q}
+            onSearchQueryChange={onSearchQueryChange}
+            searchPlaceholder={searchPlaceholder}
+            searchError={searchError}
+            scriptureRef={scriptureRef}
+            onScriptureRefChange={onScriptureRefChange}
+            refLoading={refLoading}
+            scriptureInputPending={scriptureInputPending}
+            showEdwards={showEdwards}
+            showSpurgeon={showSpurgeon}
+            showCalvin={showCalvin}
+            refError={refError}
+            readTabError={readTabError}
+          />
 
           <div
             ref={searchListScrollRef}
             className="flex-1 min-h-0 overflow-y-auto px-5 py-3 space-y-4"
           >
-            {activeTab === 'search' && (
-              <>
-                {/* Stable min-height so loading ↔ results does not shift the dialog vertically */}
-                <div className="min-h-56">
-                  {searchLoading ? (
-                    <div className="flex h-56 items-center justify-center">
-                      <div className="h-8 w-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
-                    </div>
-                  ) : (showSpurgeon ? searchItems.length === 0 : true) &&
-                    (showEdwards ? edwardsSearchItems.length === 0 : true) &&
-                    (showCalvin ? calvinSearchItems.length === 0 : true) &&
-                    (showHenry ? henrySearchItems.length === 0 : true) ? (
-                    <div className="flex h-56 items-start pt-2">
-                      <p className="text-sm text-slate-500 dark:text-slate-400">{searchEmptyMessage}</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {showSpurgeon && searchItems.length > 0 && (
-                        <div>
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                            Spurgeon Sermons
-                          </h3>
-                          <ul className="space-y-1">
-                            {searchItems.map((row) => (
-                              <li key={row.slug}>
-                                <Link
-                                  href={`/${row.slug}`}
-                                  onClick={followResourceLink}
-                                  className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                                    readCompleteSlugs.has(row.slug)
-                                      ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                      : 'font-normal text-blue-700 dark:text-blue-300'
-                                  }`}
-                                >
-                                  {spurgeonSermonTitleForModalDisplay(row.title)}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {showEdwards && edwardsSearchItems.length > 0 && (
-                        <div>
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                            Edwards sermons
-                          </h3>
-                          <ul className="space-y-1">
-                            {edwardsSearchItems.map((row) => (
-                              <li key={row.slug}>
-                                <Link
-                                  href={`/${row.slug}`}
-                                  onClick={followResourceLink}
-                                  className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                                    readCompleteSlugs.has(row.slug)
-                                      ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                      : 'font-normal text-blue-700 dark:text-blue-300'
-                                  }`}
-                                >
-                                  {edwardsSermonTitleForModalDisplay(row.title)}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {showCalvin && calvinSearchItems.length > 0 && (
-                        <div>
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                            Calvin commentaries
-                          </h3>
-                          <ul className="space-y-1">
-                            {calvinSearchItems.map((row) => (
-                              <li key={row.slug}>
-                                <Link
-                                  href={`/${row.slug}`}
-                                  onClick={followResourceLink}
-                                  className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                                    readCompleteSlugs.has(row.slug)
-                                      ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                      : 'font-normal text-blue-700 dark:text-blue-300'
-                                  }`}
-                                >
-                                  {row.title}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {showHenry && henrySearchItems.length > 0 && (
-                        <div>
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                            Matthew Henry commentaries
-                          </h3>
-                          <ul className="space-y-1">
-                            {henrySearchItems.map((row) => (
-                              <li key={row.slug}>
-                                <Link
-                                  href={`/${row.slug}`}
-                                  onClick={followResourceLink}
-                                  className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                                    readCompleteSlugs.has(row.slug)
-                                      ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                      : 'font-normal text-blue-700 dark:text-blue-300'
-                                  }`}
-                                >
-                                  {row.title}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
+            <SpurgeonSermonsModalSearchResults
+              activeTab={activeTab}
+              searchLoading={searchLoading}
+              showSpurgeon={showSpurgeon}
+              searchItems={searchItems}
+              showEdwards={showEdwards}
+              edwardsSearchItems={edwardsSearchItems}
+              showCalvin={showCalvin}
+              calvinSearchItems={calvinSearchItems}
+              showHenry={showHenry}
+              henrySearchItems={henrySearchItems}
+              searchEmptyMessage={searchEmptyMessage}
+              readCompleteSlugs={readCompleteSlugs}
+              onFollowResourceLink={followResourceLink}
+            />
 
-            {activeTab === 'scripture' && (
-              <div className="min-h-40 space-y-4">
-                {refLoading && debouncedScriptureQuery ? (
-                  <div className="flex min-h-24 items-center justify-center">
-                    <div
-                      className="h-8 w-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"
-                      aria-hidden
-                    />
-                    <span className="sr-only">Searching by scripture reference</span>
-                  </div>
-                ) : null}
-                {!refLoading &&
-                  !scriptureInputPending &&
-                  crossRefItems.length === 0 &&
-                  (showSpurgeon ? refItems.length === 0 && morneveRefItems.length === 0 : true) &&
-                  (showEdwards ? edwardsRefItems.length === 0 : true) &&
-                  (showCalvin ? calvinRefItems.length === 0 : true) &&
-                  (showHenry ? henryRefItems.length === 0 : true) &&
-                  (showBooks ? bookRefItems.length === 0 : true) &&
-                  debouncedScriptureQuery &&
-                  !refError && (
-                    <p className="text-sm text-slate-500 dark:text-slate-400">{scriptureEmptyMessage}</p>
-                  )}
-                {crossRefItems.length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                      Cross references
-                    </h3>
-                    <ul className="space-y-1">
-                      {crossRefItems.map((row) => (
-                        <li key={row.passageKey}>
-                          <ScriptureHoverModal reference={row.reference} hoverDelayMs={500}>
-                            <button
-                              type="button"
-                              onClick={() => onOpenScriptureReference?.(row.reference)}
-                              disabled={!onOpenScriptureReference}
-                              className="block w-full cursor-pointer text-left rounded-md px-2 py-2 text-sm font-normal text-blue-700 dark:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-700/80 disabled:opacity-60 disabled:cursor-default"
-                            >
-                              {row.reference}
-                            </button>
-                          </ScriptureHoverModal>
-                        </li>
-                      ))}
-                    </ul>
-                    {crossRefItems.length < crossRefTotal && (
-                      <button
-                        type="button"
-                        onClick={() => void loadMoreCrossRefs()}
-                        className="mt-2 cursor-pointer px-2 py-1.5 text-sm font-medium text-blue-700 dark:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-700/80 rounded-md"
-                      >
-                        Load more ({crossRefItems.length} of {crossRefTotal})
-                      </button>
-                    )}
-                  </div>
-                )}
-                {showSpurgeon && refItems.length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                      Spurgeon Sermons
-                    </h3>
-                    <ul className="space-y-1">
-                      {refItems.map((row) => (
-                        <li key={row.slug}>
-                          <Link
-                            href={profileHref(row.slug)}
-                            scroll={false}
-                            onClick={followResourceLink}
-                            className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                              readCompleteSlugs.has(row.slug)
-                                ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                : 'font-normal text-blue-700 dark:text-blue-300'
-                            }`}
-                          >
-                            {spurgeonSermonTitleForModalDisplay(row.title)}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {showEdwards && edwardsRefItems.length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                      Edwards sermons
-                    </h3>
-                    <ul className="space-y-1">
-                      {edwardsRefItems.map((row) => (
-                        <li key={row.slug}>
-                          <Link
-                            href={profileHref(row.slug)}
-                            scroll={false}
-                            onClick={followResourceLink}
-                            className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                              readCompleteSlugs.has(row.slug)
-                                ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                : 'font-normal text-blue-700 dark:text-blue-300'
-                            }`}
-                          >
-                            {edwardsSermonTitleForModalDisplay(row.title)}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {showSpurgeon && morneveRefItems.length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                      Morning &amp; Evening
-                    </h3>
-                    <ul className="space-y-1">
-                      {morneveRefItems.map((row) => (
-                        <li key={row.slug}>
-                          <Link
-                            href={profileHref(row.slug)}
-                            scroll={false}
-                            onClick={followResourceLink}
-                            className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                              readCompleteSlugs.has(row.slug)
-                                ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                : 'font-normal text-blue-700 dark:text-blue-300'
-                            }`}
-                          >
-                            {row.title}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {showCalvin && calvinRefItems.length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                      Calvin commentaries
-                    </h3>
-                    <ul className="space-y-1">
-                      {calvinRefItems.map((row) => (
-                        <li key={row.slug}>
-                          <Link
-                            href={profileHref(row.slug)}
-                            scroll={false}
-                            onClick={followResourceLink}
-                            className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                              readCompleteSlugs.has(row.slug)
-                                ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                : 'font-normal text-blue-700 dark:text-blue-300'
-                            }`}
-                          >
-                            {row.title}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {showHenry && henryRefItems.length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                      Matthew Henry commentaries
-                    </h3>
-                    <ul className="space-y-1">
-                      {henryRefItems.map((row) => (
-                        <li key={row.slug}>
-                          <Link
-                            href={profileHref(row.slug)}
-                            scroll={false}
-                            onClick={followResourceLink}
-                            className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                              readCompleteSlugs.has(row.slug)
-                                ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                : 'font-normal text-blue-700 dark:text-blue-300'
-                            }`}
-                          >
-                            {row.title}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {showBooks && bookRefItems.length > 0 && (
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-                      Books
-                    </h3>
-                    <ul className="space-y-1">
-                      {bookRefItems.map((row) => (
-                        <li key={row.slug}>
-                          <Link
-                            href={profileHref(row.slug)}
-                            scroll={false}
-                            onClick={followResourceLink}
-                            className={`block rounded-md px-2 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700/80 ${
-                              readCompleteSlugs.has(row.slug)
-                                ? 'font-extrabold text-blue-900 dark:text-blue-200'
-                                : 'font-normal text-blue-700 dark:text-blue-300'
-                            }`}
-                          >
-                            {row.title}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
+            <SpurgeonSermonsModalScriptureResults
+              activeTab={activeTab}
+              refLoading={refLoading}
+              debouncedScriptureQuery={debouncedScriptureQuery}
+              scriptureInputPending={scriptureInputPending}
+              crossRefItems={crossRefItems}
+              showSpurgeon={showSpurgeon}
+              refItems={refItems}
+              morneveRefItems={morneveRefItems}
+              showEdwards={showEdwards}
+              edwardsRefItems={edwardsRefItems}
+              showCalvin={showCalvin}
+              calvinRefItems={calvinRefItems}
+              showHenry={showHenry}
+              henryRefItems={henryRefItems}
+              showBooks={showBooks}
+              bookRefItems={bookRefItems}
+              refError={refError}
+              scriptureEmptyMessage={scriptureEmptyMessage}
+              onOpenScriptureReference={onOpenScriptureReference}
+              onOpenCrossReference={onOpenCrossReference}
+              crossRefTotal={crossRefTotal}
+              onLoadMoreCrossRefsClick={onLoadMoreCrossRefsClick}
+              profileHref={profileHref}
+              readCompleteSlugs={readCompleteSlugs}
+              onFollowResourceLink={followResourceLink}
+            />
 
-            {activeTab === 'read' && (
-              <div className="min-h-40">
-                {readTabLoading ? (
-                  <div className="flex h-40 items-center justify-center">
-                    <div className="h-8 w-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
-                  </div>
-                ) : readTabItems.length === 0 ? (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {spurgeonReadSlugsKey || edwardsReadSlugsKey
-                      ? 'No matching public sermons were found for your read list.'
-                      : showEdwards
-                        ? 'No Edwards sermons in your read list yet. Open a sermon and scroll to the bottom of the page.'
-                        : 'No Spurgeon sermons in your read list yet. Open a sermon and use Listen through the last section or scroll to the bottom of the page.'}
-                  </p>
-                ) : (
-                  <ul className="space-y-1">
-                    {readTabItems.map((row) => (
-                      <li key={row.slug}>
-                        <Link
-                          href={`/${row.slug}`}
-                          onClick={() => {
-                            onFollowSermonLink?.()
-                            onClose()
-                          }}
-                          className="block rounded-md px-2 py-2 text-sm font-extrabold text-blue-900 dark:text-blue-200 hover:bg-slate-100 dark:hover:bg-slate-700/80"
-                        >
-                          {isEdwardsSermonProfileSlug(row.slug)
-                            ? edwardsSermonTitleForModalDisplay(row.title)
-                            : spurgeonSermonTitleForModalDisplay(row.title)}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+            <SpurgeonSermonsModalReadResults
+              activeTab={activeTab}
+              readTabLoading={readTabLoading}
+              readTabItems={readTabItems}
+              spurgeonReadSlugsKey={spurgeonReadSlugsKey}
+              edwardsReadSlugsKey={edwardsReadSlugsKey}
+              showEdwards={showEdwards}
+              onReadItemClick={onReadItemClick}
+            />
           </div>
 
-          {activeTab === 'search' && !searchLoading && hasSearchResults && (
-            <nav
-              className="shrink-0 border-t border-slate-200 dark:border-slate-600 px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50/90 dark:bg-slate-900/80"
-              aria-label="Study search pagination"
-            >
-              <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                {searchRangeLabels.join(' · ')}
-                {searchRangeLabels.length > 0 && combinedSearchTotalPages > 1
-                  ? ` · Page ${searchPage} of ${combinedSearchTotalPages}`
-                  : null}
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSearchPage((p) => Math.max(1, p - 1))}
-                  disabled={searchPage <= 1}
-                  className="cursor-pointer px-3 py-1.5 text-sm font-medium rounded-md border-2 border-slate-400 dark:border-slate-500 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent dark:disabled:hover:bg-transparent"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSearchPage((p) => Math.min(combinedSearchTotalPages, p + 1))}
-                  disabled={searchPage >= combinedSearchTotalPages}
-                  className="cursor-pointer px-3 py-1.5 text-sm font-medium rounded-md border-2 border-slate-400 dark:border-slate-500 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent dark:disabled:hover:bg-transparent"
-                >
-                  Next
-                </button>
-              </div>
-            </nav>
-          )}
+          <SpurgeonSermonsModalSearchPagination
+            activeTab={activeTab}
+            searchLoading={searchLoading}
+            hasSearchResults={hasSearchResults}
+            searchRangeLabels={searchRangeLabels}
+            combinedSearchTotalPages={combinedSearchTotalPages}
+            searchPage={searchPage}
+            onSearchPreviousPage={onSearchPreviousPage}
+            onSearchNextPage={onSearchNextPage}
+          />
         </div>
       </div>
     </div>
