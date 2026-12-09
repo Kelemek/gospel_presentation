@@ -1,8 +1,5 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
-// @ts-nocheck
-// Supabase data service - replaces blob-data-service.ts
-// Note: Type checking disabled due to Supabase client type inference issues
 import { createClient, createAdminClient } from './supabase/server'
+import type { Json } from './supabase/database.types'
 import type { GospelProfile, CreateProfileRequest, GospelPresentationData } from './types'
 import { parseResourceOrder, templateSlugsInResourceOrder } from './resourceOrderCategory'
 import { EDWARDS_SERMON_SLUG_POSTGREST_MATCH } from './edwards/edwardsSlug'
@@ -498,10 +495,10 @@ export async function createProfile(request: CreateProfileRequest): Promise<Gosp
         slug: profileSlug,
         title: request.title,
         description: request.description,
-        gospel_data: gospelDataToInsert,
+        gospel_data: gospelDataToInsert as unknown as Json,
         is_default: false,
         is_template: request.isTemplate || false,
-        created_by: user.id // Automatically owned by current user
+        created_by: user.id
       })
       .select()
       .single()
@@ -518,7 +515,7 @@ export async function createProfile(request: CreateProfileRequest): Promise<Gosp
       isDefault: data.is_default,
       isTemplate: data.is_template || false,
       visitCount: data.visit_count,
-      gospelData: data.gospel_data as GospelPresentationData,
+      gospelData: data.gospel_data as unknown as GospelPresentationData,
       lastViewedScripture: undefined,
       savedAnswers: [],
       createdAt: new Date(data.created_at),

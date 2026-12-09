@@ -116,7 +116,6 @@ export default function UsersPage() {
 
       const { error } = await supabase
         .from('user_profiles')
-        // @ts-expect-error - Supabase type inference issue
         .update({ role: 'admin' })
         .eq('id', userId)
 
@@ -223,7 +222,6 @@ export default function UsersPage() {
 
       const { error } = await supabase
         .from('user_profiles')
-        // @ts-expect-error - Supabase type inference issue
         .update({ username: newName || null })
         .eq('id', userId)
 

@@ -136,6 +136,7 @@ export interface Database {
           is_primary?: boolean
           created_at?: string
         }
+        Relationships: []
       }
       user_profiles: {
         Row: {
@@ -143,6 +144,7 @@ export interface Database {
           role: UserRole
           display_name: string | null
           preferred_translation: string | null
+          username: string | null
           created_at: string
           updated_at: string
         }
@@ -151,6 +153,7 @@ export interface Database {
           role?: UserRole
           display_name?: string | null
           preferred_translation?: string | null
+          username?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -159,8 +162,91 @@ export interface Database {
           role?: UserRole
           display_name?: string | null
           preferred_translation?: string | null
+          username?: string | null
           created_at?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      coma_templates: {
+        Row: {
+          id: string
+          name: string
+          questions: Json
+          is_default: boolean | null
+          instructions: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name?: string
+          questions: Json
+          is_default?: boolean | null
+          instructions?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          questions?: Json
+          is_default?: boolean | null
+          instructions?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      translation_settings: {
+        Row: {
+          translation_code: string
+          translation_name: string
+          is_enabled: boolean
+          display_order: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          translation_code: string
+          translation_name: string
+          is_enabled?: boolean
+          display_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          translation_code?: string
+          translation_name?: string
+          is_enabled?: boolean
+          display_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      scripture_access_logs: {
+        Row: {
+          id: number
+          scripture_reference: string
+          translation: string
+          session_id: string
+          timestamp: string
+          year_accessed: number
+        }
+        Insert: {
+          id?: number
+          scripture_reference: string
+          translation: string
+          session_id: string
+          timestamp?: string
+        }
+        Update: {
+          id?: number
+          scripture_reference?: string
+          translation?: string
+          session_id?: string
+          timestamp?: string
         }
         Relationships: []
       }
@@ -176,6 +262,10 @@ export interface Database {
       spurgeon_public_sermons_page: {
         Args: { p_q: string | null; p_offset: number; p_limit: number }
         Returns: Json
+      }
+      increment_visit_count: {
+        Args: { profile_slug: string }
+        Returns: undefined
       }
     }
     Enums: {
