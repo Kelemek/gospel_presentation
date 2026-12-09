@@ -1,10 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignoreFiles": [
-    "android/**",
-    "scripts/**",
-    "jest.coverage.cjs",
-    "jest.coverage.setup.cjs"
+    "scripts/**"
   ],
   "ignoreDependencies": [
     "@capacitor/ios"
