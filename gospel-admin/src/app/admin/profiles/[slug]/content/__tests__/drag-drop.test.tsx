@@ -1,16 +1,11 @@
-// Mock dependencies used by the page. Declare mocks using the path alias so
-// runtime imports within the component match the mocked module.
-jest.mock('@/lib/data-service')
 jest.mock('@/lib/auth')
 
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ContentEditPage } from '../page'
-import * as dataService from '@/lib/data-service'
 import * as auth from '@/lib/auth'
 
-const mockDataService = dataService as jest.Mocked<typeof dataService>
 const mockAuth = auth as jest.Mocked<typeof auth>
 
 // Mock next/navigation
@@ -59,8 +54,6 @@ describe('Admin Content Page - Drag and Drop', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockAuth.isAuthenticated.mockReturnValue(true)
-    mockDataService.getProfileBySlug.mockResolvedValue(mockProfile)
-    mockDataService.updateProfile.mockResolvedValue(mockProfile)
     // Mock the fetch the page uses to load the profile via the server API.
     // Return the profile for profile-specific endpoints and a profiles
     // list for index requests to avoid AdminHeader errors.
@@ -76,8 +69,7 @@ describe('Admin Content Page - Drag and Drop', () => {
     })
   })
 
-    // Enable drag-and-drop tests — these are pure DOM interactions and use
-    // mocked data-service/auth; they should run deterministically under jsdom.
+    // Enable drag-and-drop tests — pure DOM interactions with mocked auth/fetch.
     it('should handle drag start event', async () => {
     render(<ContentEditPage slug="test-profile" />)
 
@@ -150,7 +142,6 @@ describe('Admin Content Page - Drag and Drop', () => {
       ]
     }
 
-    mockDataService.getProfileBySlug.mockResolvedValue(profileWithMultipleRefs)
     // Ensure the page fetch returns the richer profile for this test as well
     ;(global.fetch as unknown as jest.Mock).mockImplementationOnce((url: any) => {
       const u = typeof url === 'string' ? url : (url && url.url) || ''
