@@ -9,6 +9,16 @@ import RichTextEditor from '@/components/RichTextEditor'
 import { createClient } from '@/lib/supabase/client'
 import { useAlertModal } from '@/contexts/AlertModalContext'
 import { ContentSectionCard } from './ContentSectionCard'
+import {
+  beginScriptureDrag,
+  dragScriptureOver,
+  dropScriptureReference,
+  endScriptureDrag,
+  leaveScriptureDrag,
+  moveGospelSectionDown,
+  moveGospelSectionUp,
+  saveProfileContent,
+} from './contentEditorHelpers'
 
 export interface ContentEditPageProps {
   slug: string
@@ -190,37 +200,8 @@ export function ContentEditPage({ slug }: ContentEditPageProps) {
     })()
   }, [slug, isAuth])
 
-  const handleSaveContent = async () => {
-    if (!profile) return
-
-    setIsSaving(true)
-    setError('')
-
-    try {
-      const response = await fetch(`/api/profiles/${slug}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          gospelData: profile.gospelData
-        })
-      })
-
-      if (response.ok) {
-        setHasChanges(false)
-        // Show success message
-        showAlert('Content saved successfully!')
-      } else {
-        const errorData = await response.json().catch(() => ({}))
-        setError(errorData.error || 'Failed to save content')
-      }
-    } catch {
-      setError('Failed to save content')
-    } finally {
-      setIsSaving(false)
-    }
-  }
+  const handleSaveContent = () =>
+    saveProfileContent(profile, slug, setIsSaving, setError, setHasChanges, showAlert)
 
   const updateSection = (sectionIndex: number, field: keyof GospelSection, value: any) => {
     if (!profile) return
@@ -469,136 +450,36 @@ export function ContentEditPage({ slug }: ContentEditPageProps) {
     cancelEditingScripture()
   }
 
-  // Drag and Drop Functions
   const handleDragStart = (e: React.DragEvent, sectionIndex: number, subsectionIndex: number, scriptureIndex: number, nestedIndex?: number) => {
-    setDraggedItem({ sectionIndex, subsectionIndex, scriptureIndex, nestedIndex })
-    e.dataTransfer.effectAllowed = 'move'
+    beginScriptureDrag(e, setDraggedItem, sectionIndex, subsectionIndex, scriptureIndex, nestedIndex)
   }
 
   const handleDragOver = (e: React.DragEvent, sectionIndex: number, subsectionIndex: number, scriptureIndex: number, nestedIndex?: number) => {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    setDragOverItem({ sectionIndex, subsectionIndex, scriptureIndex, nestedIndex })
+    dragScriptureOver(e, setDragOverItem, sectionIndex, subsectionIndex, scriptureIndex, nestedIndex)
   }
 
   const handleDragLeave = () => {
-    setDragOverItem(null)
+    leaveScriptureDrag(setDragOverItem)
   }
 
   const handleDrop = (e: React.DragEvent, targetSectionIndex: number, targetSubsectionIndex: number, targetScriptureIndex: number, targetNestedIndex?: number) => {
-    e.preventDefault()
-    
-    if (!draggedItem || !profile) return
-
-    const { sectionIndex: sourceSectionIndex, subsectionIndex: sourceSubsectionIndex, scriptureIndex: sourceScriptureIndex, nestedIndex: sourceNestedIndex } = draggedItem
-
-    // Don't do anything if dropped on the same position
-    if (sourceSectionIndex === targetSectionIndex && 
-        sourceSubsectionIndex === targetSubsectionIndex && 
-        sourceScriptureIndex === targetScriptureIndex &&
-        sourceNestedIndex === targetNestedIndex) {
-      setDraggedItem(null)
-      setDragOverItem(null)
-      return
-    }
-
-    const newGospelData = [...profile.gospelData]
-
-    // Handle nested subsection reordering
-    if (sourceNestedIndex !== undefined && targetNestedIndex !== undefined) {
-      const sourceSubsection = newGospelData[sourceSectionIndex].subsections[sourceSubsectionIndex]
-      const targetSubsection = newGospelData[targetSectionIndex].subsections[targetSubsectionIndex]
-      
-      if (sourceSubsection.nestedSubsections && targetSubsection.nestedSubsections &&
-          sourceSubsection.nestedSubsections[sourceNestedIndex].scriptureReferences &&
-          targetSubsection.nestedSubsections[targetNestedIndex].scriptureReferences) {
-        
-        const sourceScriptures = [...sourceSubsection.nestedSubsections[sourceNestedIndex].scriptureReferences!]
-        const targetScriptures = [...targetSubsection.nestedSubsections[targetNestedIndex].scriptureReferences!]
-        
-        // Remove from source
-        const [movedScripture] = sourceScriptures.splice(sourceScriptureIndex, 1)
-        
-        // Add to target (same location if same array, adjusted if different)
-        const adjustedTargetIndex = (sourceSectionIndex === targetSectionIndex && 
-                                   sourceSubsectionIndex === targetSubsectionIndex && 
-                                   sourceNestedIndex === targetNestedIndex && 
-                                   sourceScriptureIndex < targetScriptureIndex) ? 
-                                   targetScriptureIndex - 1 : targetScriptureIndex
-        
-        if (sourceSectionIndex === targetSectionIndex && 
-            sourceSubsectionIndex === targetSubsectionIndex && 
-            sourceNestedIndex === targetNestedIndex) {
-          // Same nested subsection - just reorder
-          sourceScriptures.splice(adjustedTargetIndex, 0, movedScripture)
-          
-          const newNestedSubsections = [...sourceSubsection.nestedSubsections]
-          newNestedSubsections[sourceNestedIndex] = {
-            ...newNestedSubsections[sourceNestedIndex],
-            scriptureReferences: sourceScriptures
-          }
-          updateSubsection(sourceSectionIndex, sourceSubsectionIndex, 'nestedSubsections', newNestedSubsections)
-        } else {
-          // Different nested subsections - move between them
-          targetScriptures.splice(adjustedTargetIndex, 0, movedScripture)
-          
-          // Update source
-          const sourceNewNestedSubsections = [...sourceSubsection.nestedSubsections]
-          sourceNewNestedSubsections[sourceNestedIndex] = {
-            ...sourceNewNestedSubsections[sourceNestedIndex],
-            scriptureReferences: sourceScriptures
-          }
-          updateSubsection(sourceSectionIndex, sourceSubsectionIndex, 'nestedSubsections', sourceNewNestedSubsections)
-          
-          // Update target
-          const targetNewNestedSubsections = [...targetSubsection.nestedSubsections]
-          targetNewNestedSubsections[targetNestedIndex] = {
-            ...targetNewNestedSubsections[targetNestedIndex],
-            scriptureReferences: targetScriptures
-          }
-          updateSubsection(targetSectionIndex, targetSubsectionIndex, 'nestedSubsections', targetNewNestedSubsections)
-        }
-      }
-    }
-    // Handle regular subsection reordering
-    else if (sourceNestedIndex === undefined && targetNestedIndex === undefined) {
-      const sourceSubsection = newGospelData[sourceSectionIndex].subsections[sourceSubsectionIndex]
-      const targetSubsection = newGospelData[targetSectionIndex].subsections[targetSubsectionIndex]
-      
-      if (sourceSubsection.scriptureReferences && targetSubsection.scriptureReferences) {
-        const sourceScriptures = [...sourceSubsection.scriptureReferences]
-        const targetScriptures = [...targetSubsection.scriptureReferences]
-        
-        // Remove from source
-        const [movedScripture] = sourceScriptures.splice(sourceScriptureIndex, 1)
-        
-        // Add to target
-        const adjustedTargetIndex = (sourceSectionIndex === targetSectionIndex && 
-                                   sourceSubsectionIndex === targetSubsectionIndex && 
-                                   sourceScriptureIndex < targetScriptureIndex) ? 
-                                   targetScriptureIndex - 1 : targetScriptureIndex
-        
-        if (sourceSectionIndex === targetSectionIndex && sourceSubsectionIndex === targetSubsectionIndex) {
-          // Same subsection - just reorder
-          sourceScriptures.splice(adjustedTargetIndex, 0, movedScripture)
-          updateSubsection(sourceSectionIndex, sourceSubsectionIndex, 'scriptureReferences', sourceScriptures)
-        } else {
-          // Different subsections - move between them
-          targetScriptures.splice(adjustedTargetIndex, 0, movedScripture)
-          updateSubsection(sourceSectionIndex, sourceSubsectionIndex, 'scriptureReferences', sourceScriptures)
-          updateSubsection(targetSectionIndex, targetSubsectionIndex, 'scriptureReferences', targetScriptures)
-        }
-      }
-    }
-
-    setHasChanges(true)
-    setDraggedItem(null)
-    setDragOverItem(null)
+    dropScriptureReference(
+      e,
+      profile,
+      draggedItem,
+      targetSectionIndex,
+      targetSubsectionIndex,
+      targetScriptureIndex,
+      targetNestedIndex,
+      updateSubsection,
+      setHasChanges,
+      setDraggedItem,
+      setDragOverItem
+    )
   }
 
   const handleDragEnd = () => {
-    setDraggedItem(null)
-    setDragOverItem(null)
+    endScriptureDrag(setDraggedItem, setDragOverItem)
   }
 
   // Functions to create new content
@@ -908,41 +789,11 @@ export function ContentEditPage({ slug }: ContentEditPageProps) {
   }
 
   const moveSectionUp = (sectionIndex: number) => {
-    if (!profile || sectionIndex <= 0) return
-
-    const newGospelData = [...profile.gospelData]
-    ;[newGospelData[sectionIndex - 1], newGospelData[sectionIndex]] = [
-      newGospelData[sectionIndex],
-      newGospelData[sectionIndex - 1],
-    ]
-    newGospelData.forEach((s, i) => {
-      s.section = (i + 1).toString()
-    })
-
-    setProfile({
-      ...profile,
-      gospelData: newGospelData,
-    })
-    setHasChanges(true)
+    moveGospelSectionUp(profile, sectionIndex, setProfile, setHasChanges)
   }
 
   const moveSectionDown = (sectionIndex: number) => {
-    if (!profile || sectionIndex >= profile.gospelData.length - 1) return
-
-    const newGospelData = [...profile.gospelData]
-    ;[newGospelData[sectionIndex], newGospelData[sectionIndex + 1]] = [
-      newGospelData[sectionIndex + 1],
-      newGospelData[sectionIndex],
-    ]
-    newGospelData.forEach((s, i) => {
-      s.section = (i + 1).toString()
-    })
-
-    setProfile({
-      ...profile,
-      gospelData: newGospelData,
-    })
-    setHasChanges(true)
+    moveGospelSectionDown(profile, sectionIndex, setProfile, setHasChanges)
   }
 
   const deleteSubsection = (sectionIndex: number, subsectionIndex: number) => {
