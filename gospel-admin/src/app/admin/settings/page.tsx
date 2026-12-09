@@ -26,7 +26,9 @@ export default function AdminSettingsPage() {
 
   const reloadSettingsRef = useRef<() => Promise<void>>(async () => {});
   const verification = useVerificationCodeSection(() => reloadSettingsRef.current());
+  const { applyVerificationCodeSettings } = verification;
   const resources = useResourcesOrderSection();
+  const { loadResourcesData } = resources;
 
   const loadSettings = useCallback(async () => {
     setIsLoading(true);
@@ -57,18 +59,18 @@ export default function AdminSettingsPage() {
         throw fetchError;
       }
 
-      verification.applyVerificationCodeSettings(
+      applyVerificationCodeSettings(
         data as { verification_code_length?: number; verification_code_expiry_minutes?: number }
       );
 
-      await resources.loadResourcesData(supabase);
+      await loadResourcesData(supabase);
     } catch (err) {
       logger.error("Failed to load admin settings:", err);
       setError("Failed to load settings. Please try again.");
     } finally {
       setIsLoading(false);
     }
-  }, [resources, verification]);
+  }, [applyVerificationCodeSettings, loadResourcesData]);
 
   useEffect(() => {
     reloadSettingsRef.current = loadSettings;
