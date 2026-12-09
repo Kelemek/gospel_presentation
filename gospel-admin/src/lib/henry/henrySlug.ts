@@ -4,9 +4,6 @@ import { canonOrderIndexForUsfm, normalizeCalvinBookUsfm } from '@/lib/calvin/ca
 
 const HENRY_SLUG_RE = /^mh([a-z0-9]+)$/i
 
-/** Default label for the Resources menu row that opens the Matthew Henry study library. */
-export const HENRY_LIBRARY_DEFAULT_TITLE = "Matthew Henry's Commentary"
-
 /** True when `slug` is a Matthew Henry commentary book profile (`mh` + USFM book code). */
 export function isHenryCommentaryProfileSlug(slug: string): boolean {
   return HENRY_SLUG_RE.test(slug.trim())

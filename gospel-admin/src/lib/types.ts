@@ -82,25 +82,6 @@ export interface GospelProfile {
   ownerDisplayName?: string | null // Display name of the owner
 }
 
-/** GospelSection pill highlight: string = match any pill with that reference; object = match that reference only in the given section/subsection anchors */
-export type ScriptureProgressPin =
-  | string
-  | Pick<NonNullable<GospelProfile['lastViewedScripture']>, 'reference' | 'sectionId' | 'subsectionId'>
-
-// Lightweight profile metadata for index operations
-export interface ProfileMetadata {
-  id: string
-  slug: string
-  title: string
-  description?: string
-  isDefault: boolean
-  isTemplate: boolean
-  visitCount: number
-  lastVisited?: Date
-  createdAt: Date
-  updatedAt: Date
-}
-
 export interface ProfileValidation {
   slug: {
     isValid: boolean
@@ -121,14 +102,6 @@ export interface CreateProfileRequest {
   /** When true, new profile gets empty presentation sections ([]); no clone source is loaded. */
   blankGospelData?: boolean
   isTemplate?: boolean            // Whether this is a template profile
-}
-
-export interface ProfileAnalytics {
-  profileSlug: string
-  visitCount: number
-  lastVisited: Date
-  createdAt: Date
-  favoriteScriptures: string[]    // Most viewed scriptures in this profile
 }
 
 // Profile validation constants
@@ -212,18 +185,6 @@ export type ResourceOrderItem =
   | ResourceOrderItemCalvinLibrary
   | ResourceOrderItemHenryLibrary
   | ResourceOrderItemEdwardsLibrary
-
-export function isResourceOrderItemCategory(
-  item: ResourceOrderItem
-): item is ResourceOrderItemCategory {
-  return item.type === 'category'
-}
-
-export function isResourceOrderItemTemplate(
-  item: ResourceOrderItem
-): item is ResourceOrderItemTemplate {
-  return item.type === 'template'
-}
 
 export function isResourceOrderItemBibleReader(
   item: ResourceOrderItem

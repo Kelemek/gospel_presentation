@@ -122,11 +122,6 @@ export function watsonBookById(id: WatsonCcelBookId): WatsonCcelBookDef {
   return book
 }
 
-export function watsonBookBySlug(slug: string): WatsonCcelBookDef | undefined {
-  const s = slug.trim().toLowerCase()
-  return WATSON_CCEL_BOOKS.find((b) => b.slug === s)
-}
-
 export function allWatsonCcelBookIds(): WatsonCcelBookId[] {
   return WATSON_CCEL_BOOKS.map((b) => b.id)
 }

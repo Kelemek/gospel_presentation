@@ -32,9 +32,6 @@ export function createTestStorage(initial: Record<string, string> = {}): Storage
   } as Storage
 }
 
-/** @deprecated Prefer `createTestStorage` — name kept for existing imports. */
-export const createTestLocalStorage = createTestStorage
-
 function installStorageOnGlobal(
   storage: Storage,
   property: 'localStorage' | 'sessionStorage'

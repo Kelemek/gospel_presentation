@@ -63,7 +63,3 @@ export function parseCcelEdwardsTreatiseOnGraceXml(xml: string): ParsedEdwardsBo
     passageKeys,
   }
 }
-
-export function subsectionCountForTreatiseOnGrace(gospelData: GospelPresentationData): number {
-  return gospelData[0]?.subsections?.length ?? 0
-}

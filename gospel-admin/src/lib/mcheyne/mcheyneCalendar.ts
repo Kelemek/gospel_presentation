@@ -83,14 +83,3 @@ export function mcheyneCalendarDateForPlanDay(
 ): { month: number; monthDay: number } | null {
   return CALENDAR_BY_PLAN_DAY.get(planDay) ?? null
 }
-
-/** URL query value for navigating to a plan day on `/mchy`. */
-export function mcheynePlanDayQueryHref(planDay: number): string {
-  return `/mchy?planDay=${planDay}`
-}
-
-export const MCHEYNE_RESUME_PIN_QUERY = 'resumePin=1'
-
-export function mcheyneResumePinQueryHref(): string {
-  return `/mchy?${MCHEYNE_RESUME_PIN_QUERY}`
-}

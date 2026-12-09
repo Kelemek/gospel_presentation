@@ -15,9 +15,6 @@ export const PROFILE_RECENT_RESOURCES_STORED_MAX = PROFILE_RECENT_MENU_MAX + 1
 /** Stored scripture history for the Scriptures section. */
 export const PROFILE_RECENT_SCRIPTURES_STORED_MAX = PROFILE_RECENT_MENU_MAX
 
-/** @deprecated Use PROFILE_RECENT_MENU_MAX or PROFILE_RECENT_RESOURCES_STORED_MAX */
-export const PROFILE_RECENT_RESOURCES_MAX = PROFILE_RECENT_MENU_MAX
-
 export const GOSPEL_PROFILE_LAST_OPEN_CHANGED_EVENT = 'gospel-profile-last-open-changed' as const
 
 /** Set after the first launch-time route decision so we do not override intentional navigation. */
@@ -57,9 +54,6 @@ type ProfileRecentResourcesV3 = {
   /** Left-to-right Scripture modal tab bar (stable order; separate from Last Open scriptures). */
   scriptureTabs?: ProfileRecentScriptureEntry[]
 }
-
-/** @deprecated Use ProfileRecentResourceEntry */
-export type ProfileLastOpenResourceV1 = ProfileRecentResourceEntry & { v?: 1 }
 
 function emitProfileLastOpenChanged(): void {
   if (typeof window === 'undefined') return

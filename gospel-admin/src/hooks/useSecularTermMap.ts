@@ -47,9 +47,3 @@ export function useSecularTermMap(enabled: boolean): SecularTermMapFile {
 
   return map
 }
-
-/** @internal test helper */
-export function resetSecularTermMapCacheForTests(): void {
-  cachedMap = null
-  fetchPromise = null
-}

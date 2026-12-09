@@ -13,10 +13,6 @@ export const SCRIPTURE_WOC_END = '\uE001'
 /** Blank line after the version line so whitespace normalization cannot glue it to verse 1. */
 const VERSION_PREFIX = `${SCRIPTURE_CACHE_VERSION_LINE}\n\n`
 
-export function hasScriptureCacheVersion(text: string): boolean {
-  return text.startsWith(VERSION_PREFIX)
-}
-
 export function stripScriptureCacheVersionPrefix(text: string): string {
   if (text.startsWith(VERSION_PREFIX)) {
     return text.slice(VERSION_PREFIX.length)

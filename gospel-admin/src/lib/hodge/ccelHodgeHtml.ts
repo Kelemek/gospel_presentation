@@ -3,7 +3,6 @@
  */
 import { berkhofInnerToSubsectionHtml } from '@/lib/berkhof/ccelBerkhofHtml'
 import type { HodgeCcelVolumeDef } from '@/lib/hodge/hodgeCcelManifest'
-import { hodgeVolumeProfileTitle, hodgeVolumeSlug } from '@/lib/hodge/hodgeSlug'
 import { collectScriptureReferencesForSubsection } from '@/lib/scriptureReferencesFromHtml'
 import type { GospelPresentationData, Subsection } from '@/lib/types'
 import {
@@ -282,12 +281,4 @@ export function parseCcelHodgeVolumeXml(xml: string, volume: HodgeCcelVolumeDef)
 
 export function subsectionCountForHodge(gospelData: GospelPresentationData): number {
   return gospelData.reduce((n, sec) => n + (sec.subsections?.length ?? 0), 0)
-}
-
-export function hodgeVolumeSlugForParse(volume: HodgeCcelVolumeDef['volume']): string {
-  return hodgeVolumeSlug(volume)
-}
-
-export function hodgeVolumeTitleForParse(volume: HodgeCcelVolumeDef['volume']): string {
-  return hodgeVolumeProfileTitle(volume)
 }

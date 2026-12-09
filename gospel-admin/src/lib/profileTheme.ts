@@ -5,8 +5,6 @@ export type SystemTheme = 'light' | 'dark'
 
 export type ThemeDocumentDataTheme = 'black' | 'blossom'
 
-const STORED_VALUES: readonly Theme[] = ['light', 'blossom', 'dark', 'black']
-
 export const THEME_CHOICES: readonly { value: Theme; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'blossom', label: 'Blossom' },
@@ -103,8 +101,4 @@ export function applyThemeToDocument(theme: Theme, pathname?: string | null): vo
   } else {
     document.documentElement.removeAttribute('data-theme')
   }
-}
-
-export function isValidStoredThemeValue(value: string): boolean {
-  return (STORED_VALUES as readonly string[]).includes(value)
 }

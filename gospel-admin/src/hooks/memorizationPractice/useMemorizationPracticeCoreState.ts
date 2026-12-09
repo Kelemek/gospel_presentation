@@ -1,8 +1,7 @@
 'use client'
 
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { MutableRefObject, RefObject } from 'react'
-import type { MemorizationInProgressSavePayload, MemorizationPracticeMode } from '@/lib/verseMemorizationStorage'
+import type { MemorizationPracticeMode } from '@/lib/verseMemorizationStorage'
 import { useMemorizationRoundErrors } from '@/hooks/useMemorizationRoundErrors'
 import {
   useMemorizationPracticeDeferredCallbackRefs,
@@ -200,34 +199,3 @@ export function useMemorizationPracticeCoreState(verseId: string, strictMode: bo
 }
 
 export type MemorizationPracticeCoreState = ReturnType<typeof useMemorizationPracticeCoreState>
-
-export type MemorizationPracticeDeferredSnapshotRef = MutableRefObject<
-  (
-    phasePayload: MemorizationInProgressSavePayload['phase'],
-    options?: { wrongAttemptsInRound?: number }
-  ) => void
->
-
-export type MemorizationPracticeSessionRefs = {
-  wrongAttemptsRef: MutableRefObject<number>
-  strictModeRef: MutableRefObject<boolean>
-  correctKeystrokesRef: MutableRefObject<number>
-  practiceModeRef: MutableRefObject<MemorizationPracticeMode | null>
-  completedRef: MutableRefObject<boolean>
-  roundAdvanceHandledRef: MutableRefObject<number | null>
-  sessionSeedRef: MutableRefObject<string>
-  practiceInputRef: MutableRefObject<HTMLInputElement | null>
-  androidScrollClampUntilRef: MutableRefObject<number>
-  suppressInputFromKeydownRef: MutableRefObject<boolean>
-  practiceScrollRef: RefObject<HTMLDivElement | null>
-  firstLetterCuesViewportRef: RefObject<HTMLDivElement | null>
-  practiceWordsWordRef: RefObject<HTMLDivElement | null>
-  practiceWordsTypeRef: RefObject<HTMLLabelElement | null>
-  hintButtonRef: RefObject<HTMLButtonElement | null>
-  onRoundCompleteRef: MutableRefObject<() => void>
-  startRoundAndFocusInputRef: MutableRefObject<(round: number) => void>
-  persistPracticeSnapshotRef: MemorizationPracticeDeferredSnapshotRef
-  finishPracticeSessionRef: MutableRefObject<() => void>
-  openedLayoutOnceForVerseIdRef: MutableRefObject<string | null>
-  lastVerseIdForLayoutRef: MutableRefObject<string>
-}

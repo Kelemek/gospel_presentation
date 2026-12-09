@@ -1,4 +1,4 @@
-import { bookNameToUsfm, referenceToApiBiblePassageId } from '@/lib/api-bible-passage-id'
+import { bookNameToUsfm } from '@/lib/api-bible-passage-id'
 import { parseReference } from '@/lib/parse-scripture-reference'
 
 /** USFM 3-letter code → STEPBible book abbrev (Gen., Rom., 1Co., …). */
@@ -106,10 +106,6 @@ export function stepRefToUsfmPassageId(stepRef: string): string | null {
   const usfm = stepBookToUsfmBook(m[1])
   if (!usfm) return null
   return `${usfm}.${m[2]}.${m[3]}`
-}
-
-export function isStepBibleWordDataLine(line: string): boolean {
-  return STEP_WORD_LINE_RE.test(line.trim())
 }
 
 export function parseStepBibleWordLineRef(line: string): {
@@ -237,16 +233,6 @@ export function wordStudyTargetFromReference(reference: string): WordStudyPassag
 /** Chapter JSON path segment: words/ROM/12.json */
 export function stepBibleChapterWordsRelPath(usfm: string, chapter: number): string {
   return `words/${usfm}/${chapter}.json`
-}
-
-export function referenceToWordStudyPassageKey(reference: string): string | null {
-  const id = referenceToApiBiblePassageId(reference.trim())
-  if (!id) return null
-  const single = id.match(/^([A-Z0-9]{2,3})\.(\d+)\.(\d+)$/)
-  if (single) return id
-  const range = id.match(/^([A-Z0-9]{2,3})\.(\d+)\.(\d+)-/)
-  if (range) return `${range[1]}.${range[2]}.${range[3]}`
-  return null
 }
 
 /** USFM book code → display name for concordance links (e.g. ROM → Romans). */

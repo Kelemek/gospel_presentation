@@ -114,9 +114,3 @@ export function packPassages(passages: ListenPassage[], plainOffset = 0): Packed
   flush()
   return packs
 }
-
-export function passageIndexAtOffset(pack: PackedPassage, plainOffset: number): number {
-  const index = pack.passages.findIndex((passage) => plainOffset < passage.plainEnd)
-  if (index >= 0) return index
-  return Math.max(0, pack.passages.length - 1)
-}

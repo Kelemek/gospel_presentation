@@ -7,13 +7,6 @@ import {
   GospelPresentationData 
 } from './types'
 
-export class ProfileValidationError extends Error {
-  constructor(message: string, public field: string) {
-    super(message)
-    this.name = 'ProfileValidationError'
-  }
-}
-
 /**
  * Generates a secure, random slug for a profile
  * Uses first 8 characters of a UUID for brevity while maintaining uniqueness

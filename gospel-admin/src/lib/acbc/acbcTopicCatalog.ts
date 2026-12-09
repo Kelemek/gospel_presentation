@@ -64,22 +64,6 @@ export const ACBC_EXCLUDED_SECTION_TITLES = [
   'Counseling practice',
 ] as const
 
-/** Slugs already covered by an existing primary section (do not add a duplicate section). */
-export const ACBC_SLUGS_IN_COMPOSITE_SECTIONS_ONLY = new Set([
-  'addiction-bondage',
-  'temptation',
-  'crisis',
-  'faith',
-  'family',
-  'gospel',
-  'post-traumatic-stress',
-  'relationships',
-  'sanctification',
-  'sin',
-  'spiritual-growth',
-  'sufficiency',
-])
-
 /** Topics to add as new profile sections when running add-missing-sections. */
 export const ACBC_TOPICS_TO_ADD_AS_SECTIONS: AcbcTopic[] = [
   { slug: 'abortion-typical-issues', label: 'Abortion (typical issues)' },

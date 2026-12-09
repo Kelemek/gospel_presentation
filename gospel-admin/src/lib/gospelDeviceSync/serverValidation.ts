@@ -28,12 +28,6 @@ export function isValidSyncStorageKey(key: string): boolean {
   return isGospelLocalUserDataImportKey(key)
 }
 
-export function assertSyncEntrySize(plaintextLength: number): void {
-  if (plaintextLength > SYNC_MAX_VALUE_BYTES) {
-    throw new Error(`Sync value exceeds ${SYNC_MAX_VALUE_BYTES} bytes`)
-  }
-}
-
 export function assertSyncKeyCount(count: number): void {
   if (count > SYNC_MAX_KEYS_PER_GROUP) {
     throw new Error(`Sync group exceeds ${SYNC_MAX_KEYS_PER_GROUP} keys`)
