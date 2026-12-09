@@ -2,15 +2,6 @@
 // to ensure the coverage collector counts the files referenced in
 // jest.coverage.cjs's collectCoverageFrom (module identity alignment).
 
-jest.mock('@/lib/data-service', () => ({
-  getProfileBySlug: jest.fn(async (slug: string) => ({ slug, title: 'Test', savedAnswers: [] })),
-  updateProfile: jest.fn(async () => ({})),
-  getProfiles: jest.fn(),
-  createProfile: jest.fn(),
-  deleteProfile: jest.fn(),
-  incrementProfileVisitCount: jest.fn(),
-}))
-
 jest.mock('@/lib/supabase-data-service', () => ({
   getProfileBySlug: jest.fn(async (slug: string) => {
     if (slug === 'missing') return null

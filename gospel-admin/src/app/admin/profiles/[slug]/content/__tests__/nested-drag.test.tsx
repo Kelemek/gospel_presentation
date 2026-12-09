@@ -1,15 +1,12 @@
 // Focused tests for nested drag/drop logic in the admin content page
-jest.mock('@/lib/data-service')
 jest.mock('@/lib/auth')
 
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ContentEditPage } from '../page'
-import * as dataService from '@/lib/data-service'
 import * as auth from '@/lib/auth'
 
-const mockDataService = dataService as jest.Mocked<typeof dataService>
 const mockAuth = auth as jest.Mocked<typeof auth>
 
 const mockPush = jest.fn()
@@ -54,8 +51,6 @@ describe('Admin Content Page - Nested Drag/Drop', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockAuth.isAuthenticated.mockReturnValue(true)
-    mockDataService.getProfileBySlug.mockResolvedValue(profileWithNested)
-    mockDataService.updateProfile.mockResolvedValue(profileWithNested)
 
     ;(global.fetch as unknown as jest.Mock).mockImplementation((url: any) => {
       const u = typeof url === 'string' ? url : (url && url.url) || ''
@@ -102,7 +97,6 @@ describe('Admin Content Page - Nested Drag/Drop', () => {
     ]
 
     // Ensure fetch returns the mutated profile
-    mockDataService.getProfileBySlug.mockResolvedValue(profileWithNested)
     ;(global.fetch as unknown as jest.Mock).mockImplementation((url: any) => {
       const u = typeof url === 'string' ? url : (url && url.url) || ''
       if (u.includes('/api/profiles/nested-profile')) {
