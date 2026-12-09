@@ -6,9 +6,6 @@ import { getProfileHeaderScrollOffset } from '@/lib/scrollToTocAnchor'
 export const RESOURCE_SEARCH_MATCH_ATTR = 'data-resource-search-match'
 export const RESOURCE_SEARCH_ACTIVE_ATTR = 'data-resource-search-active'
 
-/** Only one ephemeral highlight is painted in the DOM at a time (large result sets). */
-export const RESOURCE_SEARCH_MAX_DOM_MARKS = 1
-
 /** Gap below sticky profile chrome (menu + tabs + search) when scrolling to a match. */
 export const RESOURCE_SEARCH_MATCH_SCROLL_GAP_PX = 8
 

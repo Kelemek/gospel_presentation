@@ -29,14 +29,6 @@ export function isEdwardsFreedomOfWillProfileSlug(slug: string): boolean {
   return slug.trim().toLowerCase() === EDWARDS_FREEDOM_OF_WILL_SLUG
 }
 
-export function isEdwardsReligiousAffectionsProfileSlug(slug: string): boolean {
-  return slug.trim().toLowerCase() === EDWARDS_RELIGIOUS_AFFECTIONS_SLUG
-}
-
-export function isEdwardsTreatiseOnGraceProfileSlug(slug: string): boolean {
-  return slug.trim().toLowerCase() === EDWARDS_TREATISE_ON_GRACE_SLUG
-}
-
 /** CCEL Edwards treatise profiles (not `je01`–`je19` sermons). */
 export function isEdwardsBookProfileSlug(slug: string): boolean {
   return EDWARDS_BOOK_SLUGS.has(slug.trim().toLowerCase())

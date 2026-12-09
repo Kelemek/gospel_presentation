@@ -225,27 +225,11 @@ export type ScrollReadAlongInContainerOptions = {
   continuous?: boolean
 }
 
-/** Scripture modal ESV listen: keep the read line high in the pane (below floating Listen bar). */
-export const SCRIPTURE_LISTEN_AUTOSCROLL_OPTIONS: ScrollReadAlongInContainerOptions = {
-  topMarginPx: 112,
-  targetCaretFractionFromTop: 0.35,
-  targetDeadbandPx: 28,
-}
-
-/** Same placement as {@link SCRIPTURE_LISTEN_AUTOSCROLL_OPTIONS}, tuned for rAF continuous drift. */
-export const SCRIPTURE_LISTEN_CONTINUOUS_AUTOSCROLL_OPTIONS: ScrollReadAlongInContainerOptions = {
-  ...SCRIPTURE_LISTEN_AUTOSCROLL_OPTIONS,
-  continuous: true,
-}
-
 /** When `scrollTop` is within this distance of max, auto-scroll freezes (avoids attribution hop). */
 export const SCRIPTURE_LISTEN_SCROLL_BOTTOM_EPSILON_PX = 2
 
 /** Minimum change in `scrollTop` before writing during listen lerp. */
 export const SCRIPTURE_LISTEN_SCROLL_MIN_DELTA_PX = 0.5
-
-/** Per-frame lerp factor for scripture listen auto-scroll (when motion is allowed). */
-export const SCRIPTURE_LISTEN_SCROLL_LERP_FACTOR = 0.12
 
 export function getScrollContainerMaxScrollTop(scrollContainer: HTMLElement): number {
   return Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight)

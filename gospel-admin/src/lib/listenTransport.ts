@@ -66,10 +66,6 @@ export function listenButtonForPhase(phase: ListenPhase): { label: 'Play' | 'Pau
   return { label: active ? 'Pause' : 'Play', pressed: active }
 }
 
-export function isCurrentListenGeneration(state: ListenTransportState, generation: number): boolean {
-  return state.generation === generation
-}
-
 function bump(state: ListenTransportState, phase: ListenPhase): ListenTransportState {
   return { ...state, phase, generation: state.generation + 1 }
 }

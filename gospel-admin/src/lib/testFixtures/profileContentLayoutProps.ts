@@ -1,7 +1,5 @@
 import type { ProfileStickyHeaderProps } from '@/components/ProfileStickyHeader'
 import type { ProfileSlideoutMenuProps } from '@/components/ProfileSlideoutMenu'
-import type { ProfileContentLayoutProps } from '@/components/ProfileContentLayout'
-
 export function makeProfileStickyHeaderProps(
   overrides: Partial<ProfileStickyHeaderProps> = {}
 ): ProfileStickyHeaderProps {
@@ -53,30 +51,6 @@ export function makeProfileSlideoutMenuProps(
     onOpenMorneveLibrary: jest.fn(),
     onOpenMcheynePlan: jest.fn(),
     onOpenBibleReader: jest.fn(),
-    ...overrides,
-  }
-}
-
-export function makeProfileContentLayoutProps(
-  overrides: Partial<ProfileContentLayoutProps> = {}
-): ProfileContentLayoutProps {
-  return {
-    onOpenMenuHover: jest.fn(),
-    header: makeProfileStickyHeaderProps(),
-    main: {
-      mainContentRef: { current: null },
-      sections: [],
-      onScriptureClick: jest.fn(),
-      versePinsList: [],
-      onRemoveVersePin: jest.fn(),
-      profileSlug: 'default',
-      highlightsByScopeId: {},
-      activeHighlightId: null,
-      onHighlightMarkClick: jest.fn(),
-      isMenuOpen: false,
-      onCloseMenu: jest.fn(),
-    },
-    slideout: makeProfileSlideoutMenuProps(),
     ...overrides,
   }
 }

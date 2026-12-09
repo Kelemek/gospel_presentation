@@ -1,15 +1,15 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["scripts/extract-pink-attributes-chapel-pdf.ts"],
   "ignoreFiles": [
+    "android/**",
     "scripts/**"
   ],
   "ignoreDependencies": [
-    "@capacitor/ios"
+    "@capacitor/ios",
+    "server-only"
   ],
-  "ignoreExportsUsedInFile": {
-    "interface": true,
-    "type": true
-  },
+  "ignoreExportsUsedInFile": true,
   "ignoreIssues": {
     "src/app/admin/profiles/**/content/ContentEditPageClient.tsx": ["exports", "types", "duplicates"],
     "src/app/admin/profiles/**/ProfileEditPageClient.tsx": ["exports", "types", "duplicates"],
@@ -17,8 +17,8 @@
     "src/lib/logger.ts": ["duplicates"]
   },
   "rules": {
-    "exports": "off",
-    "types": "off",
+    "exports": "error",
+    "types": "error",
     "nsExports": "off",
     "nsTypes": "off",
     "duplicates": "warn"

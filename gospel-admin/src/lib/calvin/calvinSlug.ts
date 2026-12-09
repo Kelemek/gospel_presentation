@@ -4,9 +4,6 @@ import { canonOrderIndexForUsfm, normalizeCalvinBookUsfm } from '@/lib/calvin/ca
 
 const CALVIN_SLUG_RE = /^cv([A-Z0-9]+)$/i
 
-/** Default label for the Resources menu row that opens Calvin commentaries in {@link SpurgeonSermonsModal}. */
-export const CALVIN_LIBRARY_DEFAULT_TITLE = "Calvin's Commentaries"
-
 /** True when `slug` is a Calvin commentary book profile (`cv` + USFM book code). */
 export function isCalvinCommentaryProfileSlug(slug: string): boolean {
   return CALVIN_SLUG_RE.test(slug.trim())
@@ -46,9 +43,4 @@ export function sortCalvinBooksByCanonOrder<T extends { slug: string }>(rows: T[
     if (oa !== ob) return oa - ob
     return a.slug.localeCompare(b.slug)
   })
-}
-
-/** @deprecated Use {@link sortCalvinBooksByCanonOrder} for library lists. */
-export function sortCalvinBooksByTitleAZ<T extends { slug: string; title: string }>(rows: T[]): T[] {
-  return sortCalvinBooksByCanonOrder(rows)
 }

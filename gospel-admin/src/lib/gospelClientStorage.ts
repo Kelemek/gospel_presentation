@@ -21,7 +21,6 @@ const memoryCache = new Map<string, string>()
 /** Per-key chains so read-modify-write callers do not clobber each other. */
 const mutateChains = new Map<string, Promise<boolean>>()
 let hydratePromise: Promise<void> | null = null
-let hydrated = false
 
 function readAllLocalStorageKeys(): string[] {
   if (typeof window === 'undefined') return []
@@ -74,7 +73,6 @@ export async function hydrateGospelClientStorage(): Promise<void> {
 
   hydratePromise = (async () => {
     if (typeof window === 'undefined') {
-      hydrated = true
       return
     }
 
@@ -112,15 +110,10 @@ export async function hydrateGospelClientStorage(): Promise<void> {
       /* IndexedDB unavailable; localStorage migration may still have warmed the cache */
     }
 
-    hydrated = true
     emitGospelClientStorageHydrated()
   })()
 
   return hydratePromise
-}
-
-export function isGospelClientStorageHydrated(): boolean {
-  return hydrated
 }
 
 /** Values written to IndexedDB-backed keys (for backup export). */
@@ -257,15 +250,9 @@ export function gospelStorageRemoveSync(key: string): void {
   notifyStorageChanged(key)
 }
 
-/** @deprecated Use `hydrateGospelClientStorage`. */
-export function hydrateMemorizedVersesStorage(): Promise<void> {
-  return hydrateGospelClientStorage()
-}
-
 /** Test-only: reset hydration state between Jest cases. */
 export function resetGospelClientStorageForTests(): void {
   memoryCache.clear()
   mutateChains.clear()
   hydratePromise = null
-  hydrated = false
 }

@@ -73,17 +73,6 @@ export function createEmptyVersePinsState(): VersePinsStoredState {
   return emptyState()
 }
 
-/** @deprecated use createEmptyVersePinsState */
-export function createEmptyVersePinMap(): VersePinMapState {
-  return {
-    red: null,
-    blue: null,
-    yellow: null,
-    green: null,
-    violet: null,
-  }
-}
-
 export function newVerseBookmarkId(): string {
   try {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -365,12 +354,6 @@ export function versePinsListFromState(state: VersePinsStoredState): VersePinAnc
     })
   }
   return list
-}
-
-/** @deprecated use versePinsListFromState */
-export function versePinsListFromMap(map: VersePinMapState): VersePinAnchoredEntry[] {
-  const state = migrateV1ByColorToState(map)
-  return versePinsListFromState(state)
 }
 
 /** @deprecated use removeVersePin with VersePinRemovalTarget */

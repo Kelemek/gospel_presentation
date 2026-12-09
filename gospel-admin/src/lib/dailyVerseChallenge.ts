@@ -257,13 +257,6 @@ export function referencesMatchExactVerse(
   return false
 }
 
-export function referenceToPromptSlug(reference: string): string {
-  return reference
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-}
-
 /**
  * If the opened reference completes today's hunt, persist completion and return the prompt.
  */

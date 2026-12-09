@@ -32,8 +32,6 @@ export type ApiBibleTranslation = (typeof API_BIBLE_TRANSLATION_CODES)[number]
 /** ESV + API.Bible rows in `scripture_cache` (500-verse LRU cap each). */
 export const REMOTE_SCRIPTURE_CACHE_CODES = ['esv', ...API_BIBLE_TRANSLATION_CODES] as const
 
-export type RemoteScriptureCacheCode = (typeof REMOTE_SCRIPTURE_CACHE_CODES)[number]
-
 export function isBibleTranslation(s: string | null | undefined): s is BibleTranslation {
   return !!s && (BIBLE_TRANSLATION_CODES as readonly string[]).includes(s)
 }

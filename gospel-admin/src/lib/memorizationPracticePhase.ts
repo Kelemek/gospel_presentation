@@ -69,10 +69,6 @@ export function isPracticePhaseInSession(phase: MemorizationPracticePhase): bool
   return phase.kind === 'activeRound' || phase.kind === 'roundComplete'
 }
 
-export function canPracticeRoundInteraction(phase: MemorizationPracticePhase): boolean {
-  return phase.kind === 'activeRound'
-}
-
 export function practicePhaseRoundIndex(phase: MemorizationPracticePhase): number {
   if (phase.kind === 'activeRound' || phase.kind === 'roundComplete') {
     return phase.roundIndex

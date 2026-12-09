@@ -65,15 +65,6 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   return data
 }
 
-export async function ensureSyncKey(): Promise<{ syncKey: string; storageId: string }> {
-  let syncKey = readSyncKeyBase64()
-  if (!syncKey) {
-    syncKey = await generateSyncKeyBase64()
-  }
-  const storageId = await deriveStorageId(syncKey)
-  return { syncKey, storageId }
-}
-
 export async function createPairingSession(storageId: string): Promise<PairingCreateResult> {
   return apiJson<PairingCreateResult>('/api/sync/pairing/create', {
     method: 'POST',
@@ -355,13 +346,6 @@ export async function preparePrimaryDevicePairing(): Promise<{ syncKey: string; 
 
 export function finalizeDeviceSyncEnabled(syncKey: string): void {
   enableDeviceSyncLocal(syncKey)
-}
-
-/** @deprecated Use preparePrimaryDevicePairing + finalizeDeviceSyncEnabled */
-export async function enableSyncOnThisDevice(): Promise<{ syncKey: string; storageId: string }> {
-  const prepared = await preparePrimaryDevicePairing()
-  finalizeDeviceSyncEnabled(prepared.syncKey)
-  return prepared
 }
 
 export { isDeviceSyncActive } from '@/lib/gospelDeviceSync/dirty'

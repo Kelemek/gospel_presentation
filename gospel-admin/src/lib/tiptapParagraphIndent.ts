@@ -1,7 +1,6 @@
 import { Extension, Node, mergeAttributes } from '@tiptap/core'
 import type { Editor } from '@tiptap/core'
 import {
-  htmlClassFromIndentMarkup,
   indentMarkupFromHtmlClass,
   indentMarkupRenderHtml,
   type ParagraphIndentMarkup,
@@ -138,11 +137,6 @@ export function paragraphIndentToolbarState(editor: Editor): {
     indentActive: markup === 'on',
     outdentActive: markup === 'off',
   }
-}
-
-/** For tests: class string TipTap will persist for a markup value. */
-export function indentClassForMarkup(markup: ParagraphIndentMarkup): string | null {
-  return htmlClassFromIndentMarkup(markup)
 }
 
 declare module '@tiptap/core' {
