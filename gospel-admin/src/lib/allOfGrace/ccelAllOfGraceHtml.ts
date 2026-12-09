@@ -1,17 +1,10 @@
-/**
- * Parse CCEL ThML `spurgeon/grace.xml` into one gospel profile (chapter div1 subsections).
- */
+import { div1InnerToSubsectionHtml, stripSimpleDiv1Chrome } from '@/lib/ccelDiv1SubsectionHtml'
 import type { GospelPresentationData, GospelSection, Subsection } from '@/lib/types'
-import {
-  formatCalvinParagraphBody,
-  formatCalvinSubsectionHtml,
-} from '@/lib/calvin/calvinHtmlFormatting'
 import {
   extractDiv1Blocks,
   extractPassageAttributes,
   normalizedPassageDisplayForInline,
   passageKeysFromRefs,
-  unwrapScripRefTags,
 } from '@/lib/spurgeon/ccelSermonHtml'
 import { passageKeysFromGospelPresentationData } from '@/lib/spurgeon/passageKeysFromGospelData'
 import { ALL_OF_GRACE_SLUG, allOfGraceProfileTitle } from '@/lib/allOfGrace/allOfGraceSlug'
@@ -50,40 +43,6 @@ function div1InnerFromBlock(block: string): string {
     : block.replace(/^<div1\b[^>]*>/i, '').replace(/<\/div1>\s*$/i, '')
 }
 
-/** Strip ThML chrome that should not appear in stored subsection HTML. */
-function sanitizeInner(inner: string): string {
-  let s = inner
-  s = s.replace(/<scripCom\b[^>]*\/?>/gi, '')
-  s = s.replace(/<pb\b[^>]*\/?>/gi, '')
-  s = s.replace(/<sync\b[^>]*\/?>/gi, '')
-  s = s.replace(/<a\b[^>]*\/>/gi, '')
-  s = s.replace(/<h2\b[^>]*>[\s\S]*?<\/h2>/gi, '')
-  s = s.replace(/<h3\b[^>]*>[\s\S]*?<\/h3>/gi, '')
-  return s
-}
-
-/** Convert div1 inner ThML to subsection HTML (`<p>` blocks, inline scripture). */
-export function div1InnerToSubsectionHtml(inner: string): string {
-  const s = sanitizeInner(inner)
-  const parts: string[] = []
-  const blockRe = /<(p|h5)\b[^>]*>([\s\S]*?)<\/\1>/gi
-  let m: RegExpExecArray | null
-  let prevBody: string | null = null
-  while ((m = blockRe.exec(s)) !== null) {
-    const raw = unwrapScripRefTags(m[2]).trim()
-    if (!raw || raw === '&#160;' || raw === '&nbsp;') continue
-    const body = formatCalvinParagraphBody(raw, prevBody)
-    parts.push(`<p>${body}</p>`)
-    prevBody = raw
-  }
-  if (parts.length === 0) {
-    const plain = unwrapScripRefTags(s).trim()
-    if (!plain) return ''
-    return `<p>${formatCalvinParagraphBody(plain, null)}</p>`
-  }
-  return formatCalvinSubsectionHtml(parts.join(''))
-}
-
 function passageRefsFromInner(inner: string): string[] {
   return extractPassageAttributes(inner).map((r) => normalizedPassageDisplayForInline(r))
 }
@@ -97,7 +56,7 @@ function subsectionFromDiv1Block(block: string): Subsection | null {
 
   const title = decodeThmlTitle(rawTitle)
   const divInner = div1InnerFromBlock(block)
-  const content = div1InnerToSubsectionHtml(divInner)
+  const content = div1InnerToSubsectionHtml(divInner, stripSimpleDiv1Chrome)
   if (!content.trim()) return null
 
   return {
