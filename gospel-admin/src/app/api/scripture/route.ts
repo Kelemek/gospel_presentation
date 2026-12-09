@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
 
     const cachedRowRaw =
       cachedData && !cacheError
-        ? (cachedData as { text: string; woc_text?: string | null })
+        ? (cachedData as unknown as { text: string; woc_text?: string | null })
         : null
     const { row: cachedRow, textChanged: cacheTextHealed } = cachedRowRaw
       ? healScriptureCacheRowIfNeeded(cachedRowRaw)

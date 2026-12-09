@@ -128,7 +128,7 @@ export async function loadBiblicalCounselingSectionTitles(): Promise<string[]> {
     return []
   }
 
-  const sections = (data as { gospel_data: GospelSection[] }).gospel_data
+  const sections = (data as unknown as { gospel_data: GospelSection[] }).gospel_data
   if (!Array.isArray(sections)) return []
   return sections.map((s) => s.title.trim()).filter(Boolean)
 }

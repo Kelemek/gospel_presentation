@@ -76,7 +76,6 @@ export async function PUT(request: NextRequest) {
 
     const { data, error } = await supabase
       .from('coma_templates')
-      // @ts-expect-error - Supabase type inference issue
       .update(updateData)
       .eq('is_default', true)
       .select<'*', ComaTemplate>()
