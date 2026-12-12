@@ -110,7 +110,7 @@ export default function ProfileStickyHeader({
             className={`flex shrink-0 items-center rounded-md transition-colors cursor-pointer bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white ${
               showMenuLabel
                 ? 'gap-2 px-2.5 py-2 min-h-[40px] min-w-0'
-                : 'justify-center gap-0 p-2.5 min-h-[44px] min-w-[44px] md:p-2 md:min-h-[36px] md:min-w-[36px]'
+                : 'justify-center gap-0 p-2 min-h-[40px] min-w-[40px] md:min-h-[36px] md:min-w-[36px]'
             }`}
           >
             <span className="flex flex-col gap-1" aria-hidden>
@@ -173,7 +173,7 @@ export default function ProfileStickyHeader({
               disabled={isSharingResource}
               aria-label={isSharingResource ? 'Sharing…' : 'Share this resource'}
               title="Share this resource"
-              className="shrink-0 p-2.5 min-h-[44px] min-w-[44px] md:p-2 md:min-h-[36px] md:min-w-[36px] rounded-md flex items-center justify-center bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="shrink-0 p-2 min-h-[40px] min-w-[40px] md:min-h-[36px] md:min-w-[36px] rounded-md flex items-center justify-center bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <svg
                 className="w-6 h-6 md:w-5 md:h-5"
