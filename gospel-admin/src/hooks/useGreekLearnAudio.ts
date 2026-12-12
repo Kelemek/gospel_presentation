@@ -10,7 +10,6 @@ const FALLBACK_SPEECH_RATE = 0.8
 
 export type GreekLearnPlaySource = 'clip' | 'fallback'
 
-/** Public object URL for one inflected form. Null when the Supabase origin is unset. */
 export function greekLearnAudioClipUrl(
   form: string,
   supabaseUrl: string | undefined = process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -70,7 +69,6 @@ type LearnAudioSession = {
   audio: { current: HTMLAudioElement | null }
 }
 
-/** Reads the audio element at cleanup time. It is created on tap, after the effect starts. */
 function stopLearnAudioSession(session: LearnAudioSession): void {
   session.generation.current += 1
   session.abort.current?.abort()
