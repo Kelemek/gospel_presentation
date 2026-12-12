@@ -1,4 +1,11 @@
 import type { NextConfig } from "next";
+import { contentSecurityPolicy } from "./src/lib/contentSecurityPolicy";
+
+const mediaSecurityPolicy = contentSecurityPolicy(process.env.NEXT_PUBLIC_SUPABASE_URL);
+
+const mediaSecurityHeaders = [
+  { key: "Content-Security-Policy", value: mediaSecurityPolicy },
+];
 
 const nextConfig: NextConfig = {
   // Use standard build for Netlify (not static export)
@@ -20,6 +27,13 @@ const nextConfig: NextConfig = {
   
   // Disable source maps in production to avoid 404 errors in console
   productionBrowserSourceMaps: false,
+
+  async headers() {
+    return [
+      { source: "/", headers: mediaSecurityHeaders },
+      { source: "/:path*", headers: mediaSecurityHeaders },
+    ];
+  },
 };
 
 export default nextConfig;

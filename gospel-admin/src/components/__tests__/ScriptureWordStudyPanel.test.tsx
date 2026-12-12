@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ScriptureWordStudyPanel from '@/components/ScriptureWordStudyPanel'
+import { capturePostHogEvent } from '@/lib/posthog-analytics'
 import {
   readWordStudyLexiconDetailFromStorage,
   writeWordStudyLexiconDetailToStorage,
@@ -17,6 +18,10 @@ jest.mock('@/components/ScriptureHoverModal', () => {
     return <div data-testid={`hover-${reference}`}>{children}</div>
   }
 })
+
+jest.mock('@/lib/posthog-analytics', () => ({
+  capturePostHogEvent: jest.fn(),
+}))
 
 function lexiconFetchUrls(): string[] {
   return (global.fetch as jest.Mock).mock.calls
@@ -584,6 +589,7 @@ describe('ScriptureWordStudyPanel', () => {
     })
     expect(lexiconFetchUrls().at(-1)).toContain('detail=brief')
     expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
+    expect(screen.queryByRole('button', { name: /^Learn$/i })).not.toBeInTheDocument()
   })
 
   it('shows no-Strong’s error after Concordance when a chip has no lookup key', async () => {
@@ -679,5 +685,96 @@ describe('ScriptureWordStudyPanel', () => {
         )
       ).toBeInTheDocument()
     })
+  })
+
+  it('shows Learn for Greek, does not store it, and returns to Brief or Full on the next word', async () => {
+    writeWordStudyLexiconDetailToStorage('full')
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      const u = String(url)
+      if (u.includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Romans 11:33',
+            passageKey: 'ROM.11.33',
+            stepRef: 'Rom.11.33',
+            language: 'grc',
+            words: [
+              {
+                position: 1,
+                text: 'βάθος',
+                transliteration: 'bathos',
+                strongs: 'G899',
+                gloss: 'depth',
+              },
+              {
+                position: 2,
+                text: 'γνώσεως',
+                transliteration: 'gnoseos',
+                strongs: 'G1108',
+                gloss: 'knowledge',
+              },
+            ],
+            verses: [
+              {
+                verse: 33,
+                passageKey: 'ROM.11.33',
+                stepRef: 'Rom.11.33',
+                words: [
+                  {
+                    position: 1,
+                    text: 'βάθος',
+                    strongs: 'G899',
+                    gloss: 'depth',
+                  },
+                  {
+                    position: 2,
+                    text: 'γνώσεως',
+                    strongs: 'G1108',
+                    gloss: 'knowledge',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      if (u.includes('/api/scripture/lexicon')) {
+        const detail = u.includes('detail=full') ? 'full' : 'brief'
+        const strongs = u.includes('G1108') ? 'G1108' : 'G899'
+        return {
+          ok: true,
+          json: async () => ({
+            strongs,
+            language: 'grc',
+            gloss: 'gloss',
+            definition: 'definition',
+            source: detail === 'full' ? 'TFLSJ' : 'TBESG',
+            detail,
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    const user = userEvent.setup()
+    jest.mocked(capturePostHogEvent).mockClear()
+    render(<ScriptureWordStudyPanel reference="Romans 11:33" enabled />)
+    await waitFor(() => expect(screen.getByText('G899')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /βάθος/i }))
+    await user.click(await screen.findByRole('button', { name: /^Learn$/i }))
+    expect(await screen.findByText('Pronunciation: Erasmian (seminary)')).toBeInTheDocument()
+    expect(screen.getByText('BAH-thos')).toBeInTheDocument()
+    expect(screen.queryByText('silent here, at the start before ν')).not.toBeInTheDocument()
+    expect(capturePostHogEvent).toHaveBeenCalledWith('greek_learn_opened')
+    expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
+    await user.click(screen.getByRole('button', { name: /γνώσεως/i }))
+    await waitFor(() => expect(screen.getByText('Source: TFLSJ (full)')).toBeInTheDocument())
+    expect(screen.queryByText('Pronunciation: Erasmian (seminary)')).not.toBeInTheDocument()
+    expect(screen.queryByText('NOH-seh-ohs')).not.toBeInTheDocument()
+    expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
+    await user.click(screen.getByRole('button', { name: /^Learn$/i }))
+    expect(await screen.findByText('silent here, at the start before ν')).toBeInTheDocument()
+    expect(screen.getByText('NOH-seh-ohs')).toBeInTheDocument()
+    expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
   })
 })
