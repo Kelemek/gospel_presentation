@@ -1623,5 +1623,10 @@
     "releasedAt": "2026-12-08",
     "committedAt": "2026-12-08T04:08:14.793Z",
     "message": "The menu has a new Settings group at the bottom. Bible Translation, Text size and Print Version moved there, and a new Keep screen awake switch stops the screen from sleeping while the app is open."
+  },
+  {
+    "releasedAt": "2026-12-12",
+    "committedAt": "2026-12-12T02:26:02.238Z",
+    "message": "Theme (Light, Blossom, Dark, Black) moved from the top bar into Menu → Settings, and the top-bar buttons are a little bigger on phones."
   }
 ]

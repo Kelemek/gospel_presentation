@@ -1,11 +1,14 @@
 'use client'
 
-import { useId, useState, useSyncExternalStore } from 'react'
+import { useId, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Printer } from '@capgo/capacitor-printer'
 import { useTranslation, type BibleTranslation } from '@/contexts/TranslationContext'
 import { useTextSize, type TextSize } from '@/contexts/TextSizeContext'
+import { useTheme } from '@/contexts/ThemeContext'
 import { useKeepScreenAwake } from '@/contexts/KeepScreenAwakeContext'
+import ThemeOptionIcon from '@/components/ThemeOptionIcon'
+import { THEME_CHOICES, themeChoiceLabel, type Theme } from '@/lib/profileTheme'
 import {
   getScreenWakeLockServerSnapshot,
   getScreenWakeLockSnapshot,
@@ -39,13 +42,22 @@ function Chevron({ expanded }: { expanded: boolean }) {
   )
 }
 
+const THEME_ROW_ICON_CLASS = 'w-5 h-5 shrink-0'
+
+type SettingsListOption<T extends string> = {
+  value: T
+  label: string
+  icon?: ReactNode
+  optionAttrs?: Record<string, string>
+}
+
 function SettingsOptionList<T extends string>({
   options,
   selected,
   onPick,
   ...listboxProps
 }: {
-  options: ReadonlyArray<{ value: T; label: string }>
+  options: ReadonlyArray<SettingsListOption<T>>
   selected: T
   onPick: (value: T) => void
   'data-tour': string
@@ -58,35 +70,44 @@ function SettingsOptionList<T extends string>({
       role="listbox"
       className="bg-slate-50 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-600"
     >
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          role="option"
-          aria-selected={selected === opt.value}
-          onClick={() => onPick(opt.value)}
-          className={`flex w-full cursor-pointer items-center gap-2 py-2 pl-8 pr-4 text-sm text-left transition-colors border-b border-slate-100 dark:border-slate-600 last:border-b-0 ${
-            selected === opt.value
-              ? 'bg-slate-100 dark:bg-slate-700 font-semibold text-slate-900 dark:text-slate-50'
-              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
-          }`}
-        >
-          {selected === opt.value && (
-            <svg className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-          )}
-          <span className={selected === opt.value ? '' : 'pl-6'}>{opt.label}</span>
-        </button>
-      ))}
+      {options.map((opt) => {
+        const isSelected = selected === opt.value
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="option"
+            aria-selected={isSelected}
+            onClick={() => onPick(opt.value)}
+            {...opt.optionAttrs}
+            className={`flex w-full cursor-pointer items-center gap-2 py-2 pl-8 pr-4 text-sm text-left transition-colors border-b border-slate-100 dark:border-slate-600 last:border-b-0 ${
+              isSelected
+                ? 'bg-slate-100 dark:bg-slate-700 font-semibold text-slate-900 dark:text-slate-50'
+                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+            }`}
+          >
+            {isSelected ? (
+              <svg className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+            ) : opt.icon ? (
+              <span className="w-4 shrink-0" aria-hidden />
+            ) : null}
+            {opt.icon}
+            <span className={isSelected || opt.icon ? '' : 'pl-6'}>{opt.label}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
 
 export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: string }) {
   const [isOpen, setIsOpen] = useState(false)
+  const [isThemeOpen, setIsThemeOpen] = useState(false)
   const [isTranslationOpen, setIsTranslationOpen] = useState(false)
   const [isTextSizeOpen, setIsTextSizeOpen] = useState(false)
+  const { theme, setTheme } = useTheme()
   const { translation, setTranslation, enabledTranslationOptions } = useTranslation()
   const { textSize, setTextSize } = useTextSize()
   const { keepScreenAwake, setKeepScreenAwake } = useKeepScreenAwake()
@@ -116,6 +137,14 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
     label: translation_name,
   }))
 
+  const themeLabel = `Theme: ${themeChoiceLabel(theme)}`
+  const themeOptions: ReadonlyArray<SettingsListOption<Theme>> = THEME_CHOICES.map((choice) => ({
+    value: choice.value,
+    label: choice.label,
+    icon: <ThemeOptionIcon theme={choice.value} className={THEME_ROW_ICON_CLASS} />,
+    optionAttrs: { 'data-theme-option': choice.value },
+  }))
+
   const keepAwakeUnsupported = wakeLockStatus === 'unsupported'
 
   return (
@@ -141,6 +170,35 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
       </button>
       {isOpen ? (
         <div data-tour="toc-settings-panel" className={panelClassName}>
+          <div className={itemClassName}>
+            <button
+              type="button"
+              data-tour="theme-toggle"
+              onClick={() => setIsThemeOpen(!isThemeOpen)}
+              className={itemRowClassName}
+              aria-expanded={isThemeOpen}
+              aria-haspopup="listbox"
+              aria-label={themeLabel}
+              title={themeLabel}
+            >
+              <ThemeOptionIcon theme={theme} className={THEME_ROW_ICON_CLASS} />
+              <span className="font-medium">Theme</span>
+              <Chevron expanded={isThemeOpen} />
+            </button>
+            {isThemeOpen ? (
+              <SettingsOptionList
+                data-tour="theme-panel"
+                aria-label="Theme"
+                options={themeOptions}
+                selected={theme}
+                onPick={(value) => {
+                  setTheme(value)
+                  setIsThemeOpen(false)
+                }}
+              />
+            ) : null}
+          </div>
+
           <div data-tour="toc-bible-translation" className={itemClassName}>
             <button
               type="button"

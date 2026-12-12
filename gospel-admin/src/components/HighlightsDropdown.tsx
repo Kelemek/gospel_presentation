@@ -27,7 +27,7 @@ import {
 import type { BibleCanonTestament } from '@/lib/bibleCanonStatic'
 
 const TRIGGER_CLASS =
-  'p-2 rounded-md flex items-center justify-center min-h-[36px] min-w-[36px] bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer'
+  'p-2.5 min-h-[44px] min-w-[44px] md:p-2 md:min-h-[36px] md:min-w-[36px] rounded-md flex items-center justify-center bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer'
 
 const PANEL_MARGIN = 8
 const HIGHLIGHTS_PANEL_CENTER_BELOW_PX = 768
@@ -265,7 +265,7 @@ export default function HighlightsDropdown({
           setOpen(next)
         }}
       >
-        <HighlightMarkerIcon />
+        <HighlightMarkerIcon className="w-6 h-6 md:w-5 md:h-5 shrink-0" />
       </button>
 
       {open &&

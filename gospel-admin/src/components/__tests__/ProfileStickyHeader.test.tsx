@@ -14,7 +14,6 @@ jest.mock('@/components/ProfileResourceReadAloud', () => ({ __esModule: true, de
 jest.mock('@/components/HighlightsDropdown', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/BookmarksDropdown', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ProfileResourceTabs', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/components/ThemeToggle', () => ({ __esModule: true, default: () => null }))
 
 function renderHeader(overrides: Parameters<typeof makeProfileStickyHeaderProps>[0] = {}) {
   const props = makeProfileStickyHeaderProps(overrides)
@@ -32,6 +31,7 @@ describe('ProfileStickyHeader', () => {
     expect(document.querySelector('[data-profile-sticky-header]')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open menu' })).toBeTruthy()
     expect(document.querySelector('[data-tour="profile-menu-button"]')).toBeTruthy()
+    expect(document.querySelector('[data-tour="theme-toggle"]')).toBeNull()
   })
 
   it('toggles menu and reflects open state in aria attributes', async () => {
