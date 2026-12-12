@@ -17,7 +17,7 @@ import {
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 const TRIGGER_CLASS =
-  'p-2 rounded-md flex items-center justify-center min-h-[36px] min-w-[36px] bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer'
+  'p-2 min-h-[40px] min-w-[40px] md:min-h-[36px] md:min-w-[36px] rounded-md flex items-center justify-center bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer'
 
 const PROFILE_RESOURCE_LISTEN_DIALOG_ID = 'profile-resource-listen-controls-dialog'
 const PROFILE_RESOURCE_LISTEN_TITLE_ID = 'profile-resource-listen-controls-title'
@@ -137,7 +137,7 @@ export default function ProfileResourceReadAloud({ sections, profileSlug }: Prof
           title="Listen"
         >
           <svg
-            className="w-5 h-5 shrink-0"
+            className="w-6 h-6 md:w-5 md:h-5 shrink-0"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

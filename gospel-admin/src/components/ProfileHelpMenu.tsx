@@ -29,7 +29,7 @@ import SiteChangelogModal from '@/components/SiteChangelogModal'
 import { isProfileResourceListenControlAvailable } from '@/lib/profileListenAvailability'
 
 const TRIGGER_CLASS =
-  'p-2 rounded-md flex items-center justify-center min-h-[36px] min-w-[36px] bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer'
+  'p-2 min-h-[40px] min-w-[40px] md:min-h-[36px] md:min-w-[36px] rounded-md flex items-center justify-center bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer'
 
 export type ProfileTutorialId =
   | 'full'
@@ -93,13 +93,13 @@ export function buildProfileTutorialMenuItems(): TutorialItem[] {
       id: 'full',
       label: 'Full walkthrough',
       description:
-        'All tutorials in order—after Full: theme, then header icons right-to-left (Share, bookmarks, Highlights, Listen when available), then slide-out menu topics, Bible Reader, Greek/Hebrew word study, memorization, and more',
+        'All tutorials in order—after Full: Theme under Menu → Settings, then header icons right-to-left (Share, bookmarks, Highlights, Listen when available), then slide-out menu topics, Bible Reader, Greek/Hebrew word study, memorization, and more',
       run: runFullProfileHelpTutorial,
     },
     {
       id: 'theme',
       label: 'Light, Blossom, dark, and black',
-      description: 'Pick light, pastel Blossom, dark, or near-black from the header menu',
+      description: 'Pick Light, Blossom, Dark, or Black from Menu → Settings',
       run: runThemeFeatureTour,
     },
     ...headerAfterTheme,
@@ -270,7 +270,7 @@ export default function ProfileHelpMenu({ profileSlug, profileTitle }: ProfileHe
         onClick={() => setOpen((v) => !v)}
       >
         <svg
-          className="w-5 h-5"
+          className="w-6 h-6 md:w-5 md:h-5"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"

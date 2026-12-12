@@ -5,12 +5,15 @@ import TableOfContents from '../TableOfContents'
 import { GospelSection } from '@/lib/types'
 import { TextSizeProvider } from '@/contexts/TextSizeContext'
 import { KeepScreenAwakeProvider } from '@/contexts/KeepScreenAwakeContext'
+import { ThemeProvider } from '@/contexts/ThemeContext'
 
 function renderToc(ui: React.ReactElement) {
   return render(
-    <TextSizeProvider>
-      <KeepScreenAwakeProvider>{ui}</KeepScreenAwakeProvider>
-    </TextSizeProvider>
+    <ThemeProvider>
+      <TextSizeProvider>
+        <KeepScreenAwakeProvider>{ui}</KeepScreenAwakeProvider>
+      </TextSizeProvider>
+    </ThemeProvider>
   )
 }
 

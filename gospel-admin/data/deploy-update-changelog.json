@@ -71,5 +71,6 @@
   "Removing Grok voice from this device now asks you to confirm, and that option sits under the voice list.",
   "Grok voices can underline the word or line being read. Listen no longer stutters on a long section and keeps your speed when a passage or section changes. This device keeps the line centered, and faster speeds are closer to a Grok voice.",
   "The Conference Table page now has a 30-minute timer. Start begins a large count-up clock. At 30:00 it stops, chimes, vibrates, and says Stop. Stop also ends the meeting early. The screen stays awake while it runs.",
-  "The menu has a new Settings group at the bottom. Bible Translation, Text size and Print Version moved there, and a new Keep screen awake switch stops the screen from sleeping while the app is open."
+  "The menu has a new Settings group at the bottom. Bible Translation, Text size and Print Version moved there, and a new Keep screen awake switch stops the screen from sleeping while the app is open.",
+  "Theme (Light, Blossom, Dark, Black) moved from the top bar into Menu → Settings, and the top-bar buttons are a little bigger on phones."
 ]

@@ -4,7 +4,6 @@
  *   import '@/lib/testing/profileContentComponentTestMocks'
  */
 
-jest.mock('@/components/ThemeToggle', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/BookmarksDropdown', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/SidebarAuthNav', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ProfileHelpMenu', () => ({ __esModule: true, default: () => null }))

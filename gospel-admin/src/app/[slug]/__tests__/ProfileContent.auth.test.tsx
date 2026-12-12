@@ -16,8 +16,6 @@ jest.mock('@/components/ScriptureModal', () => ({
   default: ({ isOpen }: any) => <div data-testid="scripture-modal">Modal open: {String(!!isOpen)}</div>
 }))
 
-jest.mock('@/components/ThemeToggle', () => ({ __esModule: true, default: () => null }))
-
 jest.mock('@/components/BookmarksDropdown', () => ({ __esModule: true, default: () => null }))
 
 beforeEach(() => {

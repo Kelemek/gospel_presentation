@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { TextSizeProvider } from '@/contexts/TextSizeContext'
 import { KeepScreenAwakeProvider } from '@/contexts/KeepScreenAwakeContext'
+import { ThemeProvider } from '@/contexts/ThemeContext'
 import SidebarAuthNav from '@/components/SidebarAuthNav'
 import { gospelStorageSetSync } from '@/lib/gospelClientStorage'
 import {
@@ -19,9 +20,11 @@ import { installFakeScreenWakeLock, uninstallFakeScreenWakeLock } from '@/lib/te
 
 function renderToc(ui: React.ReactElement) {
   return render(
-    <TextSizeProvider>
-      <KeepScreenAwakeProvider>{ui}</KeepScreenAwakeProvider>
-    </TextSizeProvider>
+    <ThemeProvider>
+      <TextSizeProvider>
+        <KeepScreenAwakeProvider>{ui}</KeepScreenAwakeProvider>
+      </TextSizeProvider>
+    </ThemeProvider>
   )
 }
 
@@ -632,13 +635,14 @@ describe('TableOfContents additional behaviors', () => {
       renderToc(<TableOfContents sections={[]} />)
 
       expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('button', { name: /theme:/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Bible Translation/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Text size/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Print Version/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('switch', { name: /Keep screen awake/i })).not.toBeInTheDocument()
     })
 
-    it('lists Bible Translation, Text size, Keep screen awake, then Print Version', () => {
+    it('lists Bible Translation, Theme, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -648,6 +652,7 @@ describe('TableOfContents additional behaviors', () => {
       const panel = within(settingsPanel())
       const items = [
         panel.getByRole('button', { name: /Bible Translation/i }),
+        panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Text size/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
         panel.getByRole('button', { name: /Print Version/i }),
@@ -655,6 +660,84 @@ describe('TableOfContents additional behaviors', () => {
       items.slice(1).forEach((item, i) => {
         expect(items[i].compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       })
+    })
+
+    it('Theme toggle shows the current theme and lists an icon and name for each choice', () => {
+      localStorage.setItem('gospel-profile-theme', 'light')
+      const TableOfContents = require('../TableOfContents').default
+      const view = renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      const toggle = screen.getByRole('button', { name: /theme: light/i })
+      expect(toggle).toHaveAttribute('data-tour', 'theme-toggle')
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(toggle).toHaveAttribute('title', 'Theme: Light')
+      expect(toggle.querySelector('circle')).not.toBeInTheDocument()
+      expect(within(toggle).getByText('Theme')).toBeInTheDocument()
+
+      fireEvent.click(toggle)
+      const panel = screen.getByRole('listbox', { name: 'Theme' })
+      expect(panel).toHaveAttribute('data-tour', 'theme-panel')
+      for (const [value, label] of [
+        ['light', 'Light'],
+        ['blossom', 'Blossom'],
+        ['dark', 'Dark'],
+        ['black', 'Black'],
+      ] as const) {
+        const option = within(panel).getByRole('option', { name: label })
+        expect(option).toHaveAttribute('data-theme-option', value)
+        expect(option.querySelector('svg')).toBeInTheDocument()
+        expect(within(option).getByText(label)).toBeInTheDocument()
+      }
+      expect(within(panel).getByRole('option', { name: 'Light' })).toHaveAttribute('aria-selected', 'true')
+
+      localStorage.setItem('gospel-profile-theme', 'dark')
+      view.rerender(
+        <ThemeProvider>
+          <TextSizeProvider>
+            <KeepScreenAwakeProvider>
+              <TableOfContents sections={[]} />
+            </KeepScreenAwakeProvider>
+          </TextSizeProvider>
+        </ThemeProvider>
+      )
+      if (!document.querySelector('[data-tour="toc-settings-panel"]')) openSettings()
+      const darkToggle = screen.getByRole('button', { name: /theme: dark/i })
+      expect(darkToggle.querySelector('path')?.getAttribute('d')).toContain('9 9')
+    })
+
+    it('picking Blossom or Dark saves the theme and collapses the list', () => {
+      localStorage.setItem('gospel-profile-theme', 'light')
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      fireEvent.click(screen.getByRole('button', { name: /theme: light/i }))
+      fireEvent.click(screen.getByRole('option', { name: 'Blossom' }))
+      expect(localStorage.getItem('gospel-profile-theme')).toBe('blossom')
+      expect(screen.getByRole('button', { name: /theme: blossom/i })).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('listbox', { name: 'Theme' })).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: /theme: blossom/i }))
+      fireEvent.click(screen.getByRole('option', { name: 'Dark' }))
+      expect(localStorage.getItem('gospel-profile-theme')).toBe('dark')
+      expect(screen.getByRole('button', { name: /theme: dark/i })).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('listbox', { name: 'Theme' })).not.toBeInTheDocument()
+      expect(settingsPanel()).toBeInTheDocument()
+    })
+
+    it('shows an outline circle on the Black theme row', () => {
+      localStorage.setItem('gospel-profile-theme', 'light')
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      fireEvent.click(screen.getByRole('button', { name: /theme: light/i }))
+      const blackOption = screen.getByRole('option', { name: 'Black' })
+      const icon = blackOption.querySelector('svg')
+      expect(blackOption.querySelector('circle')).toBeInTheDocument()
+      expect(icon).toHaveAttribute('fill', 'none')
+      expect(icon).toHaveAttribute('stroke', 'currentColor')
     })
 
     it('Keep screen awake flips aria-checked and saves without closing the menu', () => {

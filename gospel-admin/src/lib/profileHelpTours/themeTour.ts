@@ -5,20 +5,27 @@ import {
 import type { Theme } from '@/lib/profileTheme'
 import type { ProfileFeatureTourOptions } from './tourShared'
 import {
+  PROFILE_MENU_BUTTON,
+  THEME_PANEL,
   THEME_TOGGLE,
   baseProfileHelpDriverConfig,
   createProfileHelpDriver,
+  expandSettingsIfCollapsed,
+  openProfileMenuIfClosed,
   prefersReducedMotion,
   prependSegmentIntroIfAny,
 } from './tourShared'
-
-const THEME_PANEL = '[data-tour="theme-panel"]'
 
 function afterThemeTourStep(drv: { refresh: () => void; moveNext: () => void }) {
   window.setTimeout(() => {
     drv.refresh()
     drv.moveNext()
   }, prefersReducedMotion() ? 80 : 200)
+}
+
+function openThemeListIfClosed(): void {
+  if (document.querySelector(THEME_PANEL)) return
+  document.querySelector<HTMLElement>(THEME_TOGGLE)?.click()
 }
 
 function pickThemeOption(value: Theme, onDone?: () => void): void {
@@ -57,19 +64,54 @@ export function runThemeFeatureTour(options?: ProfileFeatureTourOptions): void {
         options?.onComplete?.()
       },
     }),
-    /* No dim overlay — readers should see the full page while themes change */
+    /* No dim overlay. Readers should see the full page while themes change. */
     overlayOpacity: 0,
     overlayClickBehavior: () => {},
     showProgress: true,
     steps: prependSegmentIntroIfAny(options, [
       {
+        element: PROFILE_MENU_BUTTON,
+        popover: {
+          title: 'Menu',
+          description:
+            'Tap the <strong>menu icon</strong> (top-left) to open the table of contents, where you will find <strong>Theme</strong> under <strong>Settings</strong>. Use <strong>Next</strong> to open the menu and Settings for this tour.',
+          side: 'bottom',
+          align: 'start',
+          onNextClick: (_element, _step, { driver: drv }) => {
+            openProfileMenuIfClosed()
+            window.setTimeout(() => {
+              expandSettingsIfCollapsed()
+              drv.refresh()
+              drv.moveNext()
+            }, 380)
+          },
+        },
+      },
+      {
         element: THEME_TOGGLE,
+        popover: {
+          title: 'Theme',
+          description:
+            'Under <strong>Settings</strong>, tap <strong>Theme</strong>. The icon shows your current look. Use <strong>Next</strong> to open the list.',
+          side: 'right',
+          align: 'start',
+          onNextClick: (_element, _step, { driver: drv }) => {
+            openThemeListIfClosed()
+            window.setTimeout(() => {
+              drv.refresh()
+              drv.moveNext()
+            }, 220)
+          },
+        },
+      },
+      {
+        element: THEME_PANEL,
         popover: {
           title: 'Light, Blossom, dark, and black',
           description:
-            'Tap this appearance icon to open the menu—it shows your current look. Choose <strong>Light</strong>, <strong>Blossom</strong> (soft pinks and lavenders), <strong>Dark</strong>, or <strong>Black</strong>—each row shows an icon and name. Your choice is saved in this browser. Your device’s automatic setting still only picks light or dark. Use <strong>Next</strong> to preview <strong>Dark</strong>, then <strong>Blossom</strong> and <strong>Black</strong>; we restore your previous setting when the tour ends.',
-          side: 'bottom',
-          align: 'end',
+            'Choose <strong>Light</strong>, <strong>Blossom</strong> (soft pinks and lavenders), <strong>Dark</strong>, or <strong>Black</strong>. Each row shows an icon and name. Your choice is saved in this browser. Your device’s automatic setting still only picks light or dark. Use <strong>Next</strong> to preview <strong>Dark</strong>, then <strong>Blossom</strong> and <strong>Black</strong>. We restore your previous setting when the tour ends.',
+          side: 'right',
+          align: 'start',
           onNextClick: (_element, _step, { driver: drv }) => {
             runThemeTourPick('dark', drv)
           },
@@ -78,11 +120,11 @@ export function runThemeFeatureTour(options?: ProfileFeatureTourOptions): void {
       {
         element: THEME_TOGGLE,
         popover: {
-          title: 'Second appearance',
+          title: 'Second theme',
           description:
-            'You should see a different look now. Use <strong>Next</strong> to preview <strong>Blossom</strong> from the same menu.',
-          side: 'bottom',
-          align: 'end',
+            'You should see a different look now. Use <strong>Next</strong> to preview <strong>Blossom</strong> from the same list.',
+          side: 'right',
+          align: 'start',
           onNextClick: (_element, _step, { driver: drv }) => {
             runThemeTourPick('blossom', drv)
           },
@@ -91,11 +133,10 @@ export function runThemeFeatureTour(options?: ProfileFeatureTourOptions): void {
       {
         element: THEME_TOGGLE,
         popover: {
-          title: 'Third appearance',
-          description:
-            'Use <strong>Next</strong> once more to preview <strong>Black</strong>.',
-          side: 'bottom',
-          align: 'end',
+          title: 'Third theme',
+          description: 'Use <strong>Next</strong> once more to preview <strong>Black</strong>.',
+          side: 'right',
+          align: 'start',
           onNextClick: (_element, _step, { driver: drv }) => {
             runThemeTourPick('black', drv)
           },
@@ -106,9 +147,9 @@ export function runThemeFeatureTour(options?: ProfileFeatureTourOptions): void {
         popover: {
           title: 'Switch anytime',
           description:
-            'You have seen several appearances. Open this menu whenever you want to change it. <strong>Done</strong> restores whatever you had before this tour (a saved light, blossom, dark, or black choice, or your device’s automatic setting if you had not picked one yet).',
-          side: 'bottom',
-          align: 'end',
+            'You have seen several themes. Open <strong>Menu</strong> → <strong>Settings</strong> → <strong>Theme</strong> whenever you want to change it. <strong>Done</strong> restores whatever you had before this tour (a saved light, blossom, dark, or black choice, or your device’s automatic setting if you had not picked one yet).',
+          side: 'right',
+          align: 'start',
         },
       },
     ]),
@@ -116,5 +157,3 @@ export function runThemeFeatureTour(options?: ProfileFeatureTourOptions): void {
 
   d.drive()
 }
-
-/** Header **Listen**: read-aloud for the presentation body. No-op when the control is not rendered. */

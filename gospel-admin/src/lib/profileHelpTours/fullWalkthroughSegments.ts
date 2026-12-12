@@ -158,7 +158,7 @@ export function getFullWalkthroughSegments(): FullProfileWalkthroughSegment[] {
       intro: {
         title: 'Light, Blossom, dark, and black',
         description:
-          'Preview dark, Blossom, and black from the appearance menu; this segment restores your previous setting when it ends.',
+          'Preview Dark, Blossom, and Black from Menu → Settings. This segment restores your previous setting when it ends.',
       },
     },
     ...getFullWalkthroughHeaderToolbarAfterThemeSegments(),

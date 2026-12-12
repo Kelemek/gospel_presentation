@@ -68,7 +68,7 @@ export function openProfileBookmark(
 }
 
 const TRIGGER_CLASS =
-  'p-2 rounded-md flex items-center justify-center min-h-[36px] min-w-[36px] bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer'
+  'p-2 min-h-[40px] min-w-[40px] md:min-h-[36px] md:min-w-[36px] rounded-md flex items-center justify-center bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 dark:bg-slate-600 dark:hover:bg-slate-700 dark:active:bg-slate-800 dark:text-white transition-colors cursor-pointer'
 
 const PANEL_MARGIN = 8
 /** Below this width (Tailwind `md`), center the panel horizontally on the screen. */
@@ -384,7 +384,7 @@ export default function BookmarksDropdown({
         }}
       >
         <svg
-          className="w-5 h-5"
+          className="w-6 h-6 md:w-5 md:h-5"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
