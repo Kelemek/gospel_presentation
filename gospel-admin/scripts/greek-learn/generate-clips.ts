@@ -28,6 +28,7 @@ import type { GreekForm } from './forms'
 import { scoreTake, stressIsContradicted } from './passGate'
 import { benchClipKeys, selectReviewPack } from './reviewPack'
 import type { PackCandidate } from './reviewPack'
+import { EncodeClipError, encodeClip } from './encodeClip'
 import { addSpend, nextSpendAllowed, parseStateFile, planFormTakes, takeTextHash } from './state'
 import type { StateRow } from './state'
 
@@ -125,29 +126,6 @@ function scoreAudio(file: string): { classes: string[]; nuclei: number; stress: 
         ? parsed.stress
         : null
   return { classes: parsed.classes, nuclei: parsed.nuclei, stress }
-}
-
-function encodeClip(source: string, dest: string): void {
-  fs.mkdirSync(path.dirname(dest), { recursive: true })
-  const result = spawnSync(
-    'ffmpeg',
-    [
-      '-y',
-      '-i',
-      source,
-      '-af',
-      'silenceremove=start_periods=1:start_threshold=-40dB:stop_periods=1:stop_threshold=-40dB,loudnorm=I=-16:TP=-1.5:LRA=11',
-      '-ac',
-      '1',
-      '-ar',
-      '24000',
-      '-b:a',
-      '48k',
-      dest,
-    ],
-    { encoding: 'utf8' },
-  )
-  if (result.status !== 0) throw new Error(`ffmpeg failed (${result.status ?? 'no status'})`)
 }
 
 function assertRealRunTools(): void {
@@ -419,11 +397,19 @@ async function main(): Promise<void> {
     if (plan.uploadTake !== null) {
       const source = takeFile(textHash, plan.uploadTake)
       const dest = encodedFile(form.clipKey)
-      encodeClip(source, dest)
-      await uploadClip(origin, serviceKey, form.clipKey, dest)
-      published.add(form.clipKey)
       const chosen = recorded.find((row) => row.take === plan.uploadTake)
-      outcomes.push({ form, status: 'pass', distance: chosen?.distance ?? null })
+      try {
+        encodeClip(source, dest)
+        await uploadClip(origin, serviceKey, form.clipKey, dest)
+        published.add(form.clipKey)
+        outcomes.push({ form, status: 'pass', distance: chosen?.distance ?? null })
+      } catch (error) {
+        if (error instanceof EncodeClipError) {
+          outcomes.push({ form, status: 'flagged', distance: chosen?.distance ?? null })
+          return
+        }
+        throw error
+      }
       return
     }
     if (published.has(form.clipKey)) {
