@@ -1628,5 +1628,10 @@
     "releasedAt": "2026-12-12",
     "committedAt": "2026-12-12T02:26:02.238Z",
     "message": "Theme (Light, Blossom, Dark, Black) moved from the top bar into Menu → Settings, and the top-bar buttons are a little bigger on phones."
+  },
+  {
+    "releasedAt": "2026-12-12",
+    "committedAt": "2026-12-12T03:20:03.409Z",
+    "message": "Bug fix: Fixed the iPhone share sheet popping up a second time after closing it."
   }
 ]
