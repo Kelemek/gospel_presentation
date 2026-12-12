@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { isCapacitorShareCanceled } from '@/lib/capacitorShareCanceled'
 import { logger } from '@/lib/logger'
 import { appendScriptureShareLink } from '@/lib/scriptureModalShareUrl'
 import { stripScriptureForMemorization } from '@/lib/verseMemorizationStorage'
@@ -66,7 +67,7 @@ export async function shareScripturePassage(
       })
       return 'shared'
     } catch (e) {
-      if (isAbortError(e)) {
+      if (isAbortError(e) || isCapacitorShareCanceled(e)) {
         return 'cancelled'
       }
       logger.warn('Native Share.share failed for scripture passage, falling back', e)

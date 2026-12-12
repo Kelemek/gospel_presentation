@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { isCapacitorShareCanceled } from '@/lib/capacitorShareCanceled'
 import { logger } from '@/lib/logger'
 
 export type ShareResourceUrlResult = 'shared' | 'copied' | 'cancelled'
@@ -42,7 +43,7 @@ export async function shareResourceUrl(options: ShareResourceUrlOptions): Promis
       })
       return 'shared'
     } catch (e) {
-      if (isAbortError(e)) {
+      if (isAbortError(e) || isCapacitorShareCanceled(e)) {
         return 'cancelled'
       }
       logger.warn('Native Share.share failed, falling back to clipboard', e)
