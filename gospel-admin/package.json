@@ -57,6 +57,7 @@
     "import-cross-references:fixtures": "node scripts/import-cross-references.js --fixtures-only",
     "generate-site-changelog": "tsx scripts/generate-site-changelog-from-git.ts",
     "append-release-changelog": "tsx scripts/append-release-changelog.ts",
+    "generate-greek-learn-clips": "tsx scripts/greek-learn/generate-clips.ts",
     "reimport-stepbible": "FORCE_STEPBIBLE_REIMPORT=1 node scripts/ensure-stepbible-data.js",
     "sync-acbc-links": "tsx scripts/sync-acbc-external-links.ts",
     "import-jay-adams-topical-worklist": "tsx scripts/import-jay-adams-topical-worklist.ts",

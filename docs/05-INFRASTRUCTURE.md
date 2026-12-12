@@ -42,6 +42,10 @@ Tables use RLS appropriate to their sensitivity (see Supabase **Policies** and `
 - Monitor Supabase logs for unauthorized access
 - `Content-Security-Policy` `media-src` is `'self'`, `blob:`, `https:`, and the origin of `NEXT_PUBLIC_SUPABASE_URL` (`contentSecurityPolicy` in `next.config.ts`). `https:` keeps passage audio that redirects to ESV and API.Bible. Greek Learn clips load from that Supabase origin.
 
+### Greek Learn audio
+
+Clips are generated offline (`npm run generate-greek-learn-clips` from `gospel-admin/`) and uploaded to the public bucket `greek-learn-audio`. [`supabase/migrations/20261212220000_greek_learn_audio_bucket.sql`](../supabase/migrations/20261212220000_greek_learn_audio_bucket.sql) creates that bucket. Committing the migration does not apply it, and the generator does not apply it. A generation run that uploads needs `XAI_API_KEY` and `SUPABASE_SERVICE_KEY` on the machine that runs the script. The site does not call the speech API when someone taps Play.
+
 ### Database Access Control
 - Anonymous users: Read-only public profiles
 - Authenticated users: Role-based via RLS
