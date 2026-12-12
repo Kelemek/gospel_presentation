@@ -642,7 +642,7 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.queryByRole('switch', { name: /Keep screen awake/i })).not.toBeInTheDocument()
     })
 
-    it('lists Theme, Bible Translation, Text size, Keep screen awake, then Print Version', () => {
+    it('lists Bible Translation, Theme, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -651,8 +651,8 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute('aria-expanded', 'true')
       const panel = within(settingsPanel())
       const items = [
-        panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Bible Translation/i }),
+        panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Text size/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
         panel.getByRole('button', { name: /Print Version/i }),
