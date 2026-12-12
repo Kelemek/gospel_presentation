@@ -11,6 +11,14 @@ import {
   probeMediaDurationSec,
 } from '../encodeClip'
 
+function hasFfmpegToolbox(): boolean {
+  const ffmpeg = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' })
+  const ffprobe = spawnSync('ffprobe', ['-version'], { encoding: 'utf8' })
+  return ffmpeg.status === 0 && ffprobe.status === 0
+}
+
+const integration = hasFfmpegToolbox() ? it : it.skip
+
 describe('greek learn encodeClip', () => {
   it('uses silenceremove stop_duration without start_duration so short words keep speech', () => {
     expect(ENCODE_AUDIO_FILTER).toContain('stop_duration=0.3')
@@ -28,7 +36,7 @@ describe('greek learn encodeClip', () => {
     expect(isEncodeOutputTooShort(0.5)).toBe(false)
   })
 
-  it('encodes ~0.25s of speech inside a padded take to a non-empty clip', () => {
+  integration('encodes ~0.25s of speech inside a padded take to a non-empty clip', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'greek-learn-encode-'))
     const source = path.join(dir, 'source.wav')
     const dest = path.join(dir, 'out.mp3')
