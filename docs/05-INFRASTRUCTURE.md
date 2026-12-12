@@ -44,7 +44,7 @@ Tables use RLS appropriate to their sensitivity (see Supabase **Policies** and `
 
 ### Greek Learn audio
 
-Clips are generated offline (`npm run generate-greek-learn-clips` from `gospel-admin/`) and uploaded to the public bucket `greek-learn-audio`. [`supabase/migrations/20261212220000_greek_learn_audio_bucket.sql`](../supabase/migrations/20261212220000_greek_learn_audio_bucket.sql) creates that bucket. Committing the migration does not apply it, and the generator does not apply it. A generation run that uploads needs `XAI_API_KEY` and `SUPABASE_SERVICE_KEY` on the machine that runs the script. The site does not call the speech API when someone taps Play.
+Clips are generated offline (`npm run generate-greek-learn-clips` from `gospel-admin/`) and uploaded to the public bucket `greek-learn-audio`. [`supabase/migrations/20261212220000_greek_learn_audio_bucket.sql`](../supabase/migrations/20261212220000_greek_learn_audio_bucket.sql) creates that bucket. Committing the migration does not apply it, and the generator does not apply it. A generation run that uploads needs `XAI_API_KEY` and `SUPABASE_SERVICE_KEY` on the machine that runs the script. Scoring keeps a pool of `score_takes.py --serve` workers so the phoneme model loads once per worker (`--score-workers`, default half the CPU count). The take log at `scripts/greek-learn/state/takes.jsonl` and cached `work/*.mp3` files stay valid across that change. The site does not call the speech API when someone taps Play.
 
 ### Database Access Control
 - Anonymous users: Read-only public profiles

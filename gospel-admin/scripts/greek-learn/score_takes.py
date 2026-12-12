@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import os
 import sys
 
 VOWELS = set("aeiouyé")
@@ -104,7 +105,39 @@ def cmd_check():
     sys.stdout.write("ok\n")
 
 
+def configure_threads(threads):
+    if getattr(configure_threads, "done", False):
+        return
+    count = max(1, int(threads))
+    for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+        os.environ[key] = str(count)
+    import torch
+
+    torch.set_num_threads(count)
+    try:
+        torch.set_num_interop_threads(1)
+    except Exception:
+        pass
+    configure_threads.done = True
+
+
+def score_fields(result):
+    return {
+        "classes": result["classes"],
+        "nuclei": result["nuclei"],
+        "stress": result["stress"],
+    }
+
+
+def dump_line(payload):
+    json.dump(payload, sys.stdout)
+    sys.stdout.write("\n")
+    sys.stdout.flush()
+
+
 def analyze_audio(path):
+    if os.environ.get("SCORE_TAKES_STUB") == "1":
+        return {"classes": ["θ", "e"], "nuclei": 1, "stress": None}
     import numpy as np
     import librosa
     import torch
@@ -117,7 +150,7 @@ def analyze_audio(path):
     )
 
     if not hasattr(analyze_audio, "model"):
-        torch.set_num_threads(4)
+        configure_threads(getattr(analyze_audio, "threads", 4))
         mid = "facebook/wav2vec2-xlsr-53-espeak-cv-ft"
         tokenizer = Wav2Vec2PhonemeCTCTokenizer.from_pretrained(mid, do_phonemize=False)
         extractor = Wav2Vec2FeatureExtractor.from_pretrained(mid)
@@ -156,9 +189,106 @@ def analyze_audio(path):
     return {"classes": normalize(ipa), "nuclei": len(nuclei), "stress": stress}
 
 
+def cmd_serve(threads):
+    count = max(1, int(threads))
+    analyze_audio.threads = count
+    for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+        os.environ[key] = str(count)
+    for raw in sys.stdin:
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            request = json.loads(line)
+        except json.JSONDecodeError:
+            dump_line({"id": None, "error": "invalid json"})
+            continue
+        if not isinstance(request, dict):
+            dump_line({"id": None, "error": "invalid json"})
+            continue
+        ident = request.get("id")
+        audio = request.get("audio")
+        try:
+            if not isinstance(audio, str) or not audio:
+                raise ValueError("audio path required")
+            payload = score_fields(analyze_audio(audio))
+            payload["id"] = ident
+            dump_line(payload)
+        except Exception as exc:
+            dump_line({"id": ident, "error": str(exc)})
+
+
+def cmd_parity():
+    env = os.environ.copy()
+    env["SCORE_TAKES_STUB"] = "1"
+    script = os.path.abspath(__file__)
+    audio = subprocess_run([sys.executable, script, "--audio", "fixture"], env)
+    serve = subprocess_serve([sys.executable, script, "--serve", "--threads", "1"], env)
+    cli = json.loads(audio)
+    got = json.loads(serve)
+    body = score_fields(got)
+    if json.dumps(body) != json.dumps(cli):
+        sys.stderr.write("serve score diverged from --audio\n")
+        sys.exit(1)
+    if audio.strip() != json.dumps(cli):
+        sys.stderr.write("cli json was not canonical\n")
+        sys.exit(1)
+    sys.stdout.write("ok\n")
+
+
+def subprocess_run(argv, env):
+    import subprocess
+
+    done = subprocess.run(argv, capture_output=True, text=True, env=env, check=False)
+    if done.returncode != 0:
+        sys.stderr.write(done.stderr)
+        sys.exit(done.returncode or 1)
+    return done.stdout
+
+
+def subprocess_serve(argv, env):
+    import subprocess
+
+    proc = subprocess.Popen(
+        argv,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    assert proc.stdin is not None
+    assert proc.stdout is not None
+    proc.stdin.write(json.dumps({"id": "1", "audio": "fixture"}) + "\n")
+    proc.stdin.close()
+    line = proc.stdout.readline()
+    code = proc.wait(timeout=30)
+    if code != 0:
+        err = proc.stderr.read() if proc.stderr is not None else ""
+        sys.stderr.write(err)
+        sys.exit(code or 1)
+    return line
+
+
+def serve_threads(argv):
+    if len(argv) == 2:
+        return 1
+    if len(argv) == 4 and argv[2] == "--threads":
+        try:
+            threads = int(argv[3])
+        except ValueError:
+            sys.exit(2)
+        if threads < 1:
+            sys.exit(2)
+        return threads
+    sys.exit(2)
+
+
 def main():
     if len(sys.argv) < 2:
-        sys.stderr.write("usage: score_takes.py --gate FILE | --normalize IPA | --check | --audio FILE\n")
+        sys.stderr.write(
+            "usage: score_takes.py --gate FILE | --normalize IPA | --check | --audio FILE | --serve [--threads N] | --parity\n"
+        )
         sys.exit(2)
     flag = sys.argv[1]
     if flag == "--check":
@@ -177,8 +307,13 @@ def main():
     if flag == "--audio":
         if len(sys.argv) < 3:
             sys.exit(2)
-        json.dump(analyze_audio(sys.argv[2]), sys.stdout)
-        sys.stdout.write("\n")
+        dump_line(score_fields(analyze_audio(sys.argv[2])))
+        return
+    if flag == "--serve":
+        cmd_serve(serve_threads(sys.argv))
+        return
+    if flag == "--parity":
+        cmd_parity()
         return
     sys.stderr.write("unknown flag\n")
     sys.exit(2)

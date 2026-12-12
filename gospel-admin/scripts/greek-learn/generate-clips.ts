@@ -1,5 +1,6 @@
 import { spawnSync } from 'child_process'
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -9,10 +10,13 @@ import {
   clipObjectPath,
   formatDryRun,
   helpText,
+  defaultScoreWorkers,
+  isTransientNetworkError,
   parseArgs,
   retryDelayMs,
   runtimeBlockReason,
   shouldRetryStatus,
+  threadsPerScoreWorker,
   ttsRequestBody,
   TTS_URL,
 } from './cli'
@@ -29,6 +33,7 @@ import { scoreTake, stressIsContradicted } from './passGate'
 import { benchClipKeys, selectReviewPack } from './reviewPack'
 import type { PackCandidate } from './reviewPack'
 import { EncodeClipError, encodeClip } from './encodeClip'
+import { ScorePool } from './scorePool'
 import { addSpend, nextSpendAllowed, parseStateFile, planFormTakes, takeTextHash } from './state'
 import type { StateRow } from './state'
 
@@ -73,24 +78,39 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+async function fetchAttempt(
+  run: () => Promise<Response>,
+  accept: (response: Response) => boolean,
+): Promise<Response> {
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      const response = await run()
+      if (accept(response) || !shouldRetryStatus(response.status) || attempt === 5) return response
+      await sleep(retryDelayMs(attempt, response.headers.get('retry-after')))
+    } catch (error) {
+      if (!isTransientNetworkError(error) || attempt === 5) throw error
+      await sleep(retryDelayMs(attempt, null))
+    }
+  }
+  throw new Error('request failed')
+}
+
 async function fetchTts(text: string, voice: string, apiKey: string): Promise<Buffer> {
   const body = JSON.stringify(ttsRequestBody(text, voice))
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    const response = await fetch(TTS_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body,
-    })
-    if (response.ok) return readAudio(response)
-    if (!shouldRetryStatus(response.status) || attempt === 5) {
-      throw new Error(`xAI TTS failed (${response.status})`)
-    }
-    await sleep(retryDelayMs(attempt, response.headers.get('retry-after')))
-  }
-  throw new Error('xAI TTS failed')
+  const response = await fetchAttempt(
+    () =>
+      fetch(TTS_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body,
+      }),
+    (result) => result.ok,
+  )
+  if (!response.ok) throw new Error(`xAI TTS failed (${response.status})`)
+  return readAudio(response)
 }
 
 async function readAudio(response: Response): Promise<Buffer> {
@@ -103,29 +123,6 @@ async function readAudio(response: Response): Promise<Buffer> {
     return Buffer.from(payload.audio, 'base64')
   }
   return Buffer.from(await response.arrayBuffer())
-}
-
-function scoreAudio(file: string): { classes: string[]; nuclei: number; stress: number | null } {
-  const result = spawnSync('python3', [SCORE_SCRIPT, '--audio', file], { encoding: 'utf8' })
-  if (result.status !== 0) throw new Error(`score_takes.py failed (${result.status ?? 'no status'})`)
-  const parsed = JSON.parse(result.stdout) as {
-    classes?: unknown
-    nuclei?: unknown
-    stress?: unknown
-  }
-  if (!Array.isArray(parsed.classes) || !parsed.classes.every((token) => typeof token === 'string')) {
-    throw new Error('score_takes.py returned no class list')
-  }
-  if (typeof parsed.nuclei !== 'number' || !Number.isFinite(parsed.nuclei)) {
-    throw new Error('score_takes.py returned no nucleus count')
-  }
-  const stress =
-    parsed.stress === null || parsed.stress === undefined
-      ? null
-      : typeof parsed.stress === 'number' && Number.isFinite(parsed.stress)
-        ? parsed.stress
-        : null
-  return { classes: parsed.classes, nuclei: parsed.nuclei, stress }
 }
 
 function assertRealRunTools(): void {
@@ -154,15 +151,19 @@ async function listPublishedClipKeys(origin: string, serviceKey: string): Promis
   const keys = new Set<string>()
   let offset = 0
   for (;;) {
-    const response = await fetch(`${origin}/storage/v1/object/list/greek-learn-audio`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ prefix, limit: 1000, offset }),
-    })
+    const response = await fetchAttempt(
+      () =>
+        fetch(`${origin}/storage/v1/object/list/greek-learn-audio`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${serviceKey}`,
+            apikey: serviceKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ prefix, limit: 1000, offset }),
+        }),
+      (result) => result.ok,
+    )
     if (!response.ok) throw new Error(`Bucket list failed (${response.status})`)
     const rows = (await response.json()) as { name?: unknown }[]
     if (!Array.isArray(rows) || rows.length === 0) break
@@ -178,17 +179,21 @@ async function listPublishedClipKeys(origin: string, serviceKey: string): Promis
 
 async function uploadClip(origin: string, serviceKey: string, clipKey: string, file: string): Promise<void> {
   const objectPath = clipObjectPath(ENGINE_REV, clipKey)
-  const response = await fetch(`${origin}/storage/v1/object/greek-learn-audio/${objectPath}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${serviceKey}`,
-      apikey: serviceKey,
-      'Content-Type': 'audio/mpeg',
-      'Cache-Control': CACHE_CONTROL,
-      'x-upsert': 'false',
-    },
-    body: fs.readFileSync(file),
-  })
+  const response = await fetchAttempt(
+    () =>
+      fetch(`${origin}/storage/v1/object/greek-learn-audio/${objectPath}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${serviceKey}`,
+          apikey: serviceKey,
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': CACHE_CONTROL,
+          'x-upsert': 'false',
+        },
+        body: fs.readFileSync(file),
+      }),
+    (result) => result.ok || result.status === 409,
+  )
   if (response.ok || response.status === 409) return
   throw new Error(`Upload failed (${response.status})`)
 }
@@ -289,6 +294,16 @@ async function main(): Promise<void> {
   const apiKey = requireEnv('XAI_API_KEY')
   const serviceKey = requireEnv('SUPABASE_SERVICE_KEY')
   const origin = supabaseOrigin()
+  const cpus = os.cpus().length
+  const scoreWorkers = args.scoreWorkers ?? defaultScoreWorkers(cpus)
+  const scoreThreads = threadsPerScoreWorker(cpus, scoreWorkers)
+  const pool = new ScorePool(
+    'python3',
+    [SCORE_SCRIPT, '--serve', '--threads', String(scoreThreads)],
+    scoreWorkers,
+    scoreThreads,
+  )
+  try {
   const published = await listPublishedClipKeys(origin, serviceKey)
   const stateRows = fs.existsSync(STATE_PATH) ? parseStateFile(fs.readFileSync(STATE_PATH, 'utf8')) : []
   const rowsByHash = new Map<string, StateRow[]>()
@@ -352,7 +367,7 @@ async function main(): Promise<void> {
             throw error
           }
         }
-        const heard = scoreAudio(file)
+        const heard = await pool.score(file)
         const scored = scoreTake({
           respellingPlain: form.respellingPlain,
           heard: heard.classes,
@@ -510,6 +525,9 @@ async function main(): Promise<void> {
   process.stdout.write(
     `spentUsd ${microUsdToDollars(spent).toFixed(4)}\nforms ${work.forms.length}\nflagged ${flagged.length}\n`,
   )
+  } finally {
+    await pool.stop()
+  }
 }
 
 const isDirect =

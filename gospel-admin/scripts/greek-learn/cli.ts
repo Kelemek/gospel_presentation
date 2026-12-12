@@ -20,6 +20,7 @@ export type GenerateArgs = {
   prune: boolean
   earlyStop: boolean
   voice: string
+  scoreWorkers: number | null
   help: boolean
 }
 
@@ -36,8 +37,20 @@ export function defaultArgs(): GenerateArgs {
     prune: false,
     earlyStop: true,
     voice: DEFAULT_VOICE,
+    scoreWorkers: null,
     help: false,
   }
+}
+
+export function defaultScoreWorkers(cpuCount: number): number {
+  if (!Number.isFinite(cpuCount) || cpuCount < 1) return 1
+  return Math.max(1, Math.floor(cpuCount / 2))
+}
+
+export function threadsPerScoreWorker(cpuCount: number, workers: number): number {
+  const cpus = Number.isFinite(cpuCount) && cpuCount >= 1 ? Math.floor(cpuCount) : 1
+  const count = Number.isInteger(workers) && workers >= 1 ? workers : 1
+  return Math.max(1, Math.floor(cpus / count))
 }
 
 function readValue(argv: readonly string[], index: number, flag: string): string {
@@ -85,6 +98,10 @@ export function parseArgs(argv: readonly string[]): GenerateArgs {
         break
       case '--concurrency':
         args.concurrency = readPositiveInt(argv, i, flag)
+        i += 1
+        break
+      case '--score-workers':
+        args.scoreWorkers = readPositiveInt(argv, i, flag)
         i += 1
         break
       case '--max-chars':
@@ -161,8 +178,8 @@ export function helpText(): string {
     'Generate Greek Learn clips from New Testament STEPBible forms.',
     'Cost model: characters × takes × $15 / 1,000,000. Hard cap $20.',
     'Early stop is the default. --no-early-stop records every take and keeps the best.',
-    'Flags: --dry-run --voice --takes --top --limit --only --concurrency --max-chars',
-    '--no-early-stop --review-pack N --prune --help',
+    'Flags: --dry-run --voice --takes --top --limit --only --concurrency --score-workers',
+    '--max-chars --no-early-stop --review-pack N --prune --help',
   ].join('\n')
 }
 
@@ -184,6 +201,36 @@ export function ttsRequestBody(text: string, voice: string): {
 
 export function shouldRetryStatus(status: number): boolean {
   return status === 429 || status >= 500
+}
+
+function errorText(error: unknown): string {
+  const parts: string[] = []
+  let current: unknown = error
+  for (let depth = 0; depth < 5 && current != null; depth += 1) {
+    if (typeof current === 'string') {
+      parts.push(current)
+      break
+    }
+    if (current instanceof Error) {
+      parts.push(current.message)
+      current = 'cause' in current ? (current as { cause?: unknown }).cause : undefined
+      continue
+    }
+    break
+  }
+  return parts.join(' ')
+}
+
+export function isTransientNetworkError(error: unknown): boolean {
+  const text = errorText(error).toLowerCase()
+  return (
+    text.includes('fetch failed') ||
+    text.includes('econnreset') ||
+    text.includes('etimedout') ||
+    text.includes('econnrefused') ||
+    text.includes('socket hang up') ||
+    text.includes('network error')
+  )
 }
 
 export function retryDelayMs(attempt: number, retryAfterHeader: string | null): number {

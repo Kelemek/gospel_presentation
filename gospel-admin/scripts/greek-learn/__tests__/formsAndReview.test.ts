@@ -117,6 +117,8 @@ describe('greek learn cli', () => {
     expect(args.takes).toBe(3)
     expect(args.earlyStop).toBe(true)
     expect(args.dryRun).toBe(false)
+    expect(parseArgs([]).scoreWorkers).toBeNull()
+    expect(parseArgs(['--score-workers', '3']).scoreWorkers).toBe(3)
     expect(parseArgs(['--voice', 'Helix']).voice).toBe('helix')
     expect(parseArgs(['--no-early-stop']).earlyStop).toBe(false)
     expect(parseArgs(['--only', 'καί, θεός']).only).toEqual(['καί', 'θεός'])
