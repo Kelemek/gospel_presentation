@@ -100,6 +100,30 @@ describe('shareResourceUrl', () => {
     expect(result).toBe('cancelled')
   })
 
+  it('treats a native Share canceled rejection as one share call and no fallback', async () => {
+    ;(Capacitor.isNativePlatform as jest.Mock).mockReturnValue(true)
+    ;(Capacitor.getPlatform as jest.Mock).mockReturnValue('ios')
+    mockShare.mockRejectedValueOnce(new Error('Share canceled'))
+    const navShare = jest.fn(() => Promise.resolve())
+    global.navigator.share = navShare
+    const writeText = jest.fn(() => Promise.resolve())
+    Object.defineProperty(global.navigator, 'clipboard', {
+      configurable: true,
+      writable: true,
+      value: { writeText },
+    })
+
+    const result = await shareResourceUrl({
+      url: 'https://example.com/ios-profile',
+      title: 'My Profile',
+    })
+
+    expect(result).toBe('cancelled')
+    expect(mockShare).toHaveBeenCalledTimes(1)
+    expect(navShare).not.toHaveBeenCalled()
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
   it('copies to clipboard when share is unavailable', async () => {
     const writeText = jest.fn(() => Promise.resolve())
     Object.defineProperty(global.navigator, 'clipboard', {
