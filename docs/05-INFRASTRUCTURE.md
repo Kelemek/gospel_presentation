@@ -40,6 +40,7 @@ Tables use RLS appropriate to their sensitivity (see Supabase **Policies** and `
 - Verify user role before operations
 - Check RLS policies regularly
 - Monitor Supabase logs for unauthorized access
+- `Content-Security-Policy` `media-src` is `'self'`, `blob:`, `https:`, and the origin of `NEXT_PUBLIC_SUPABASE_URL` (`contentSecurityPolicy` in `next.config.ts`). `https:` keeps passage audio that redirects to ESV and API.Bible. Greek Learn clips load from that Supabase origin.
 
 ### Database Access Control
 - Anonymous users: Read-only public profiles

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react'
+import GreekLearnTab from '@/components/GreekLearnTab'
 import ScriptureHoverModal from '@/components/ScriptureHoverModal'
 import {
   formatStrongsChipLabel,
@@ -9,6 +10,7 @@ import {
 } from '@/lib/step-bible-text'
 import { wordStudyLanguageLabelFromPassageKey } from '@/lib/step-bible-reference'
 import { dedupeConcordanceOccurrencesByPassage } from '@/lib/step-bible-concordance-dedupe'
+import { capturePostHogEvent } from '@/lib/posthog-analytics'
 import {
   readWordStudyLexiconDetailForLanguage,
   writeWordStudyLexiconDetailToStorage,
@@ -42,7 +44,7 @@ export type WordStudyScrollEdges = {
 
 const INITIAL_SCROLL_EDGES: WordStudyScrollEdges = { fromTop: false, fromBottom: false }
 
-type LexiconDetail = 'brief' | 'full' | 'concordance'
+type LexiconDetail = 'brief' | 'full' | 'concordance' | 'learn'
 
 type LexiconState =
   | { status: 'idle' }
@@ -345,6 +347,7 @@ function ScriptureWordStudyPanelContent({
     return () => ro.disconnect()
   }, [embedded, loading, study, lexiconOpen])
 
+  const showLexiconBody = detail === 'brief' || detail === 'full'
   const lexiconDetail = lexiconOpen ? (
     <div className="flex flex-col min-h-0 h-full bg-white dark:bg-slate-800">
       <div className="sticky top-0 z-10 shrink-0 flex flex-wrap items-center gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800">
@@ -404,6 +407,18 @@ function ScriptureWordStudyPanelContent({
             >
               Concordance{concordanceCountLabel}
             </button>
+            {study?.language === 'grc' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (detail !== 'learn') capturePostHogEvent('greek_learn_opened')
+                  setDetail('learn')
+                }}
+                className={tabButtonClass(detail === 'learn')}
+              >
+                Learn
+              </button>
+            )}
           </div>
         )}
         <button
@@ -419,15 +434,15 @@ function ScriptureWordStudyPanelContent({
         data-tour="scripture-modal-word-study-lexicon-scroll"
         className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y px-3 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom,0px),4.5rem)]"
       >
-      {detail !== 'concordance' && lexicon.status === 'loading' && (
+      {showLexiconBody && lexicon.status === 'loading' && (
         <p className="text-sm text-slate-600 dark:text-slate-300">Loading definition…</p>
       )}
-      {detail !== 'concordance' &&
+      {showLexiconBody &&
         lexicon.status === 'error' &&
         (lexicon.strongs === expandedStrongs || (!expandedStrongs && selectedWord)) && (
           <p className="text-sm text-amber-700 dark:text-amber-300">{lexicon.message}</p>
         )}
-      {detail !== 'concordance' &&
+      {showLexiconBody &&
         lexicon.status === 'ready' &&
         lexicon.strongs === expandedStrongs && (
           <div className="text-sm text-slate-800 dark:text-slate-200 space-y-2.5">
@@ -530,6 +545,9 @@ function ScriptureWordStudyPanelContent({
             )}
           </div>
         )}
+      {detail === 'learn' && selectedWord ? (
+        <GreekLearnTab text={selectedWord.text} />
+      ) : null}
       </div>
     </div>
   ) : null
