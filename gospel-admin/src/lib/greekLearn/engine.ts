@@ -57,6 +57,14 @@ const GAMMA_NASAL_SOUND: SoundRow = [
 
 const GREEK_LETTER = /[α-ω]/
 
+function oneSyllablePlain(plain: string): string {
+  if (!/[aeiouyé]/.test(plain)) return plain
+  const text = plain.replace(/eh(?=[bcdfghjklmnpqrstvwxyz])/g, 'e')
+  const lead = text.startsWith('rr') ? 'rr' : ''
+  const body = lead ? text.slice(2) : text
+  return lead + body.replace(/([bcdfghjklmnpqrstvwxyz])\1+/g, '$1')
+}
+
 function parse(word: string): ParsedLetter[] {
   const out: ParsedLetter[] = []
   for (const ch of word.normalize('NFD').toLowerCase()) {
@@ -341,7 +349,7 @@ export function analyze(
   const mark = (k: 'ipa' | 'ipaTts') =>
     parts.map((p, i) => (i === stressIdx ? 'ˈ' : '') + p[k]).join('')
   const ahOmicronTokIndexes: number[] = []
-  const respellingPlain = ttsBits
+  const syllablePlains = ttsBits
     .map((bits, si) => {
       const closed = bits.length > 0 && !bits[bits.length - 1].vowel
       const last = si === ttsBits.length - 1
@@ -365,11 +373,13 @@ export function analyze(
             const finalOu = TTS['ου_end']
             return finalOu != null ? finalOu : 'ooh'
           }
+          if (b.key === 'οι' && si < ttsBits.length - 1) return 'oi'
           return b.alt
         })
         .join('')
     })
-    .join('-')
+  const respellingPlain =
+    ttsBits.length === 1 ? oneSyllablePlain(syllablePlains[0] ?? '') : syllablePlains.join('-')
   const ipa = mark('ipa')
   const ipaTts = mark('ipaTts')
   return {

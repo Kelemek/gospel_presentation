@@ -282,7 +282,7 @@ describe('greekLearn analyze', () => {
     expect(chi.resp).toBe('kh')
     expect(chi.alt).toBe('k')
     expect(chi.ipa).toBe('x')
-    expect(analyze('οἶκος').respellingPlain).toBe('oy-koss')
+    expect(analyze('οἶκος').respellingPlain).toBe('oi-koss')
   })
 
   it('drops punctuation, case, and non-Greek text without throwing', () => {
@@ -324,5 +324,85 @@ describe('greekLearn analyze', () => {
     const oh: TtsOverrides = { ο: 'oh' }
     expect(analyze('βάθος', oh).respellingPlain).toBe('bah-thohss')
     expect(analyze('καί').respellingPlain).toBe('kai')
+  })
+
+  it('speaks a one-syllable word as one word-like syllable', () => {
+    const spoken: Array<[string, string, string]> = [
+      ['τοῖς', 'TOYS', 'toys'],
+      ['φῶς', 'FOHS', 'fohs'],
+      ['εἰς', 'ays', 'ays'],
+      ['πρός', 'PROS', 'pros'],
+      ['οἷς', 'HOYS', 'hoys'],
+      ['ἀλλ᾽', 'ahll', 'ahl'],
+      ['ἐφ᾽', 'ehf', 'ef'],
+      ['ἐπ᾽', 'ehp', 'ep'],
+      ['μετ᾽', 'meht', 'met'],
+      ['μεθ᾽', 'mehth', 'meth'],
+      ['ἐν', 'ehn', 'en'],
+      ['ἐκ', 'ehk', 'ek'],
+      ['ἐξ', 'ehks', 'eks'],
+      ['ἕν', 'HEHN', 'hen'],
+      ['μὲν', 'MEHN', 'men'],
+      ['δέ', 'DEH', 'deh'],
+      ['με', 'meh', 'meh'],
+      ['ἀπ᾽', 'ahp', 'ahp'],
+      ['δι᾽', 'dee', 'dee'],
+      ['δ᾽', 'd', 'd'],
+      ['τοῦτ᾽', 'TOOT', 'toot'],
+      ['Ῥούθ', 'RHOOTH', 'rrooth'],
+      ['λόγος', 'LO-gos', 'lah-goss'],
+      ['πνεύματος', 'PNYOO-mah-tos', 'pnyoo-mah-toss'],
+      ['πνεύματός', 'PNYOO-mah-tos', 'pnyoo-mah-toss'],
+    ]
+    for (const [word, shown, plain] of spoken) {
+      const result = analyze(word)
+      expect(result.respelling).toBe(shown)
+      expect(result.respellingPlain).toBe(plain)
+    }
+  })
+
+  it('spells οι as oi when another syllable follows and oy in the last syllable', () => {
+    const house = analyze('οἶκον')
+    expect(house.respelling).toBe('OY-kon')
+    expect(house.respellingPlain).toBe('oi-kon')
+    const houses = analyze('οἶκοι')
+    expect(houses.respelling).toBe('OY-koy')
+    expect(houses.respellingPlain).toBe('oi-koy')
+    const home = analyze('οἰκία')
+    expect(home.respelling).toBe('oy-KEE-ah')
+    expect(home.respellingPlain).toBe('oi-kee-ah')
+    const rest = analyze('λοιπόν')
+    expect(rest.respelling).toBe('loy-PON')
+    expect(rest.respellingPlain).toBe('loi-pon')
+    const words = analyze('λόγοι')
+    expect(words.respelling).toBe('LO-goy')
+    expect(words.respellingPlain).toBe('lah-goy')
+    expect(analyze('οι').respellingPlain).toBe('oy')
+    expect(analyze('τοῖς').respellingPlain).toBe('toys')
+  })
+
+  it('keeps the seminary letter hint when the spoken spelling differs', () => {
+    const upon = analyze('ἐφ᾽')
+    const epsilon = letterChunk(upon.chunks.find((chunk) => chunk.glyph === 'ε'))
+    expect(epsilon.hint).toBe('e as in met')
+    expect(epsilon.resp).toBe('eh')
+    expect(upon.respelling).toBe('ehf')
+    expect(upon.respellingPlain).toBe('ef')
+
+    const but = analyze('ἀλλ᾽')
+    const alpha = letterChunk(but.chunks.find((chunk) => chunk.glyph === 'α'))
+    const lambda = letterChunk(but.chunks.find((chunk) => chunk.glyph === 'λ'))
+    expect(alpha.hint).toBe('a as in father')
+    expect(alpha.resp).toBe('ah')
+    expect(lambda.hint).toBe('l as in lamp')
+    expect(lambda.resp).toBe('l')
+    expect(but.respelling).toBe('ahll')
+    expect(but.respellingPlain).toBe('ahl')
+
+    const house = analyze('οἶκον')
+    const diphthong = letterChunk(house.chunks.find((chunk) => chunk.glyph === 'οι'))
+    expect(diphthong.hint).toBe('oi as in oil')
+    expect(diphthong.resp).toBe('oy')
+    expect(house.respellingPlain).toBe('oi-kon')
   })
 })

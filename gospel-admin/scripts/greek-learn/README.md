@@ -33,3 +33,7 @@ The state file records every scored take. A later run does not synthesize a take
 ## Pass gate
 
 A take passes when the phoneme edit distance is at most 0.2, the heard syllable count is inside the expected count after allowed hiatus merges, and a heard stress does not contradict the expected stress. A missing stress does not fail the take. `passGate.ts` is the decision the uploader uses. `score_takes.py --gate` is the same check for the audio script.
+
+## Spoken spelling
+
+The screen shows the seminary respelling. Helix receives `respellingPlain`. A one-syllable word collapses a doubled consonant, except a leading `rr`, and spells `eh` before a consonant as `e`. τοῖς is `toys`, ἀλλ᾽ is `ahl`, ἐφ᾽ is `ef`, and φῶς is `fohs`. οι is `oi` when another syllable follows, so οἶκον is `oi-kon`, and `oy` in the last syllable. Initial πν stays `pnyoo`. Letter hints do not change.
