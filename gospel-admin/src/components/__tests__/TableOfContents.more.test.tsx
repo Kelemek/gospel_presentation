@@ -650,7 +650,7 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.queryByRole('switch', { name: /Keep screen awake/i })).not.toBeInTheDocument()
     })
 
-    it('lists Bible Translation, Verse numbers, Red letter, Theme, Text size, Keep screen awake, then Print Version', () => {
+    it('lists Bible Translation, Scripture reader heading, Verse numbers, Red letter, Theme, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -658,10 +658,18 @@ describe('TableOfContents additional behaviors', () => {
 
       expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute('aria-expanded', 'true')
       const panel = within(settingsPanel())
+      expect(panel.getByText('Scripture reader')).toBeInTheDocument()
+      expect(panel.queryByRole('button', { name: /Scripture reader/i })).not.toBeInTheDocument()
+
+      const translation = panel.getByRole('button', { name: /Bible Translation/i })
+      const scriptureHeading = panel.getByText('Scripture reader')
+      const verseNumbers = panel.getByRole('switch', { name: /Verse numbers/i })
+      const redLetter = panel.getByRole('switch', { name: /Red letter/i })
       const items = [
-        panel.getByRole('button', { name: /Bible Translation/i }),
-        panel.getByRole('switch', { name: /Verse numbers/i }),
-        panel.getByRole('switch', { name: /Red letter/i }),
+        translation,
+        scriptureHeading,
+        verseNumbers,
+        redLetter,
         panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Text size/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
@@ -670,8 +678,10 @@ describe('TableOfContents additional behaviors', () => {
       items.slice(1).forEach((item, i) => {
         expect(items[i].compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       })
-      expect(panel.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('data-tour', 'toc-verse-numbers')
-      expect(panel.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('data-tour', 'toc-red-letter')
+      expect(verseNumbers).toHaveAttribute('data-tour', 'toc-verse-numbers')
+      expect(redLetter).toHaveAttribute('data-tour', 'toc-red-letter')
+      expect(verseNumbers).toHaveAccessibleDescription('Show verse numbers')
+      expect(redLetter).toHaveAccessibleDescription('Words of Jesus in red')
     })
 
     it('Verse numbers switch flips aria-checked and saves without closing the menu', () => {

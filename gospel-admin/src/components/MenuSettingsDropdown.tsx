@@ -213,31 +213,35 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
             ) : null}
           </div>
 
-          <div className={itemClassName}>
-            <MenuSettingsSwitchRow
-              label="Verse numbers"
-              checked={showVerseNumbers}
-              onToggle={() => writeScriptureShowVerseNumbersToStorage(!showVerseNumbers)}
-              dataTour="toc-verse-numbers"
-              icon={
-                <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"
-                  />
-                </svg>
-              }
-            />
-          </div>
-
-          <div className={itemClassName}>
+          <div data-tour="toc-scripture-reader" className={itemClassName}>
+            <p className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Scripture reader
+            </p>
+            <div className="border-b border-slate-100 dark:border-slate-600">
+              <MenuSettingsSwitchRow
+                label="Verse numbers"
+                checked={showVerseNumbers}
+                onToggle={() => writeScriptureShowVerseNumbersToStorage(!showVerseNumbers)}
+                dataTour="toc-verse-numbers"
+                description="Show verse numbers"
+                icon={
+                  <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"
+                    />
+                  </svg>
+                }
+              />
+            </div>
             <MenuSettingsSwitchRow
               label="Red letter"
               checked={showWordsOfChrist}
               onToggle={() => writeScriptureShowWordsOfChristToStorage(!showWordsOfChrist)}
               dataTour="toc-red-letter"
+              description="Words of Jesus in red"
               icon={
                 <svg className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
                   <path d="M11.4 21H5a2 2 0 01-2-2V5a2 2 0 012-2h6.4A9 9 0 1111.4 21zM5 5v14h6.4a7 7 0 100-14H5zm7.6 5.2l-3 5.8h1.5l.6-1.3h2.8l.6 1.3h1.5l-3-5.8h-1zm-.4 3.5l.9-1.8.9 1.8h-1.8z" />
