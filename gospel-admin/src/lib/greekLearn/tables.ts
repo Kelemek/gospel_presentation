@@ -97,7 +97,7 @@ export const NASAL_BEFORE: Record<string, number> = { ξ: 1, χ: 1 }
 
 export const TTS_DEFAULT: Record<string, string | null> = {
   ῥ: 'rr',
-  πν_init: 'puh',
+  πν_init: 'p',
   υ: 'oo',
   ευ: 'yoo',
   ηυ: 'yoo',
