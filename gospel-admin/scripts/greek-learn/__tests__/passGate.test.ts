@@ -302,9 +302,14 @@ describe('greek learn pass gate', () => {
   })
 
   it('matches stored pilot distances except the rows the prototype rounded differently', () => {
+    const oiHeardAsO = new Set(['pilot-18', 'pilot-51', 'pilot-53'])
     const far: string[] = []
     for (const row of pilot) {
       const distance = phonemeDistance(tokens(row.rec), tokens(row.exp))
+      if (oiHeardAsO.has(row.id)) {
+        expect(distance).toBe(0)
+        continue
+      }
       if (Math.abs(distance - row.dist) > 0.005 + 1e-9) far.push(row.id)
     }
     expect(far.sort()).toEqual(['pilot-06', 'pilot-23', 'pilot-25', 'pilot-45', 'pilot-56'])

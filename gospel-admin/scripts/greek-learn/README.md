@@ -34,6 +34,24 @@ The state file records every scored take. A later run does not synthesize a take
 
 A take passes when the phoneme edit distance is at most 0.2, the heard syllable count is inside the expected count after allowed hiatus merges, and a heard stress does not contradict the expected stress. A missing stress does not fail the take. `passGate.ts` is the decision the uploader uses. `score_takes.py --gate` is the same check for the audio script.
 
+A οι class matches a heard `o`, and a heard `o` followed by `i` or `j`. `oɪ` is normalized to `oi` before that comparison. The distance limit is unchanged.
+
+## Rescore stored takes
+
+From `gospel-admin/`:
+
+```bash
+npm run generate-greek-learn-clips -- --rescore-state
+```
+
+That reads `scripts/greek-learn/state/takes.jsonl` and the mp3 files in `scripts/greek-learn/work/`. It prints how many rows would change pass or distance. It does not write the log, call speech, or upload.
+
+```bash
+npm run generate-greek-learn-clips -- --rescore-state --write
+```
+
+That writes the new pass and distance into `takes.jsonl`. It does not upload and it does not replace clips already in the bucket.
+
 ## Spoken spelling
 
 The screen shows the seminary respelling. Helix receives `respellingPlain`. A one-syllable word collapses a doubled consonant, except a leading `rr`, and spells `eh` before a consonant as `e`. τοῖς is `toys`, ἀλλ᾽ is `ahl`, ἐφ᾽ is `ef`, and φῶς is `fohs`. οι is `oi` when another syllable follows, so οἶκον is `oi-kon`, and `oy` in the last syllable. Initial πν stays `pnyoo`. Letter hints do not change.

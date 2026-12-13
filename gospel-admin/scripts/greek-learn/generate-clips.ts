@@ -251,6 +251,39 @@ function writeState(rows: readonly StateRow[]): void {
   fs.renameSync(tmp, STATE_PATH)
 }
 
+async function runRescoreState(args: GenerateArgs): Promise<void> {
+  const scorer = spawnSync('python3', [SCORE_SCRIPT, '--check'], { encoding: 'utf8' })
+  if (scorer.status !== 0) {
+    throw new Error('score_takes.py --check failed. Install scripts/greek-learn/requirements.txt')
+  }
+  const stateRows = fs.existsSync(STATE_PATH) ? parseStateFile(fs.readFileSync(STATE_PATH, 'utf8')) : []
+  const cpus = os.cpus().length
+  const scoreWorkers = args.scoreWorkers ?? defaultScoreWorkers(cpus)
+  const scoreThreads = threadsPerScoreWorker(cpus, scoreWorkers)
+  const pool = new ScorePool(
+    'python3',
+    [SCORE_SCRIPT, '--serve', '--threads', String(scoreThreads)],
+    scoreWorkers,
+    scoreThreads,
+  )
+  const hearings = new Map<string, { classes: string[]; nuclei: number; stress: number | null }>()
+  try {
+    for (const row of stateRows) {
+      const file = takeFile(row.textHash, row.take)
+      if (!fs.existsSync(file)) continue
+      hearings.set(hearingKey(row.textHash, row.take), await pool.score(file))
+    }
+  } finally {
+    await pool.stop()
+  }
+  const rescored = rescoreFromHearings(stateRows, hearings)
+  const wrote = args.writeState && hearings.size > 0
+  if (wrote) writeState(rescored.rows)
+  process.stdout.write(
+    `rescore-state rows ${rescored.rows.length}\nflipped ${rescored.flipped}\nunscored ${rescored.unscored}\n${wrote ? 'wrote state\n' : 'dry-run\n'}`,
+  )
+}
+
 async function runRescoreAudio(args: GenerateArgs): Promise<void> {
   assertRealRunTools()
   const stateRows = fs.existsSync(STATE_PATH) ? parseStateFile(fs.readFileSync(STATE_PATH, 'utf8')) : []
@@ -518,6 +551,11 @@ async function main(): Promise<void> {
   }
   const blocked = runtimeBlockReason(process.env)
   if (blocked) throw new Error(`Refusing to run because ${blocked} is set`)
+
+  if (args.rescoreState) {
+    await runRescoreState(args)
+    return
+  }
 
   if (args.rescoreAudio) {
     await runRescoreAudio(args)

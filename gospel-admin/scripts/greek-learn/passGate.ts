@@ -61,8 +61,11 @@ export function hiatusJoins(respellingPlain: string): number {
   return joins
 }
 
+const OI_OFFGLIDE = new Set(['i', 'j'])
+
 function tokensMatch(heardToken: string, expectedToken: string, fold: boolean): boolean {
   if (heardToken === expectedToken) return true
+  if (expectedToken === 'oi' && heardToken === 'o') return true
   return fold && expectedToken === 'o' && OMICRON_AH_HEARD.has(heardToken)
 }
 
@@ -72,20 +75,26 @@ export function editDistance(
   omicronAh: readonly boolean[] = [],
 ): number {
   const cols = expected.length + 1
-  const prev = new Array<number>(cols)
-  const cur = new Array<number>(cols)
-  for (let j = 0; j < cols; j++) prev[j] = j
+  const init = new Array<number>(cols)
+  for (let j = 0; j < cols; j++) init[j] = j
+  let prev2 = init.slice()
+  let prev = init.slice()
   for (let i = 1; i <= heard.length; i++) {
+    const cur = new Array<number>(cols)
     cur[0] = i
     const heardToken = heard[i - 1]
+    const glide = i >= 2 && heard[i - 2] === 'o' && OI_OFFGLIDE.has(heardToken)
     for (let j = 1; j < cols; j++) {
       const swap = tokensMatch(heardToken, expected[j - 1], omicronAh[j - 1] === true) ? 0 : 1
       const insert = cur[j - 1] + 1
       const drop = prev[j] + 1
       const replace = prev[j - 1] + swap
-      cur[j] = insert < drop ? (insert < replace ? insert : replace) : drop < replace ? drop : replace
+      let best = insert < drop ? (insert < replace ? insert : replace) : drop < replace ? drop : replace
+      if (glide && expected[j - 1] === 'oi' && prev2[j - 1] < best) best = prev2[j - 1]
+      cur[j] = best
     }
-    for (let j = 0; j < cols; j++) prev[j] = cur[j]
+    prev2 = prev
+    prev = cur
   }
   return prev[cols - 1]
 }
