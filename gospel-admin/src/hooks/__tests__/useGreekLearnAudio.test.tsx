@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useGreekLearnAudio, greekLearnAudioClipUrl } from '@/hooks/useGreekLearnAudio'
+import { useGreekLearnAudio, greekLearnAudioClipUrl, CLIP_REV } from '@/hooks/useGreekLearnAudio'
 import { ENGINE_REV, greekClipKey } from '@/lib/greekLearn'
 import { capturePostHogEvent } from '@/lib/posthog-analytics'
 
@@ -71,7 +71,7 @@ describe('greekLearnAudioClipUrl', () => {
   it('builds the public clip path from the engine revision and clip key', () => {
     const url = greekLearnAudioClipUrl('βάθος', SUPABASE_URL)
     expect(url).toBe(
-      `${SUPABASE_URL}/storage/v1/object/public/greek-learn-audio/grc/v${ENGINE_REV}/${greekClipKey('βάθος')}.mp3`,
+      `${SUPABASE_URL}/storage/v1/object/public/greek-learn-audio/grc/v${ENGINE_REV}/${greekClipKey('βάθος')}.mp3?r=${CLIP_REV}`,
     )
   })
 
@@ -168,6 +168,7 @@ describe('useGreekLearnAudio', () => {
     expect(global.Audio).toHaveBeenCalledTimes(1)
     expect(fake.preload).toBe('none')
     expect(fake.src).toContain('/greek-learn-audio/grc/v')
+    expect(fake.src).toContain(`?r=${CLIP_REV}`)
     expect(global.fetch).not.toHaveBeenCalled()
   })
 

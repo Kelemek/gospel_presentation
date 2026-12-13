@@ -5,6 +5,9 @@ import { ENGINE_REV, greekClipKey } from '@/lib/greekLearn'
 import { capturePostHogEvent } from '@/lib/posthog-analytics'
 import { supabasePublicOrigin } from '@/lib/supabasePublicOrigin'
 
+/** Bump whenever published clips are replaced in storage. */
+export const CLIP_REV = 2
+
 const FALLBACK_SPEECH_LANG = 'en-US'
 const FALLBACK_SPEECH_RATE = 0.8
 
@@ -17,7 +20,7 @@ export function greekLearnAudioClipUrl(
   const origin = supabasePublicOrigin(supabaseUrl)
   if (!origin) return null
   const key = greekClipKey(form)
-  return `${origin}/storage/v1/object/public/greek-learn-audio/grc/v${ENGINE_REV}/${key}.mp3`
+  return `${origin}/storage/v1/object/public/greek-learn-audio/grc/v${ENGINE_REV}/${key}.mp3?r=${CLIP_REV}`
 }
 
 function cancelSpeech(): void {
