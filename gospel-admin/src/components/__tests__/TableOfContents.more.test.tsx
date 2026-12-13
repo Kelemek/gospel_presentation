@@ -46,6 +46,10 @@ function settingsPanel(): HTMLElement {
   return panel
 }
 
+function openScriptureReaderSection() {
+  fireEvent.click(screen.getByRole('button', { name: /^Scripture reader$/i }))
+}
+
 // Mock Next.js router like the primary TableOfContents tests do
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
@@ -648,9 +652,10 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.queryByRole('button', { name: /Text size/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Print Version/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('switch', { name: /Keep screen awake/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
     })
 
-    it('lists Bible Translation, Scripture reader heading, Verse numbers, Red letter, Theme, Text size, Keep screen awake, then Print Version', () => {
+    it('lists Bible Translation, Scripture reader, Theme, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -658,18 +663,11 @@ describe('TableOfContents additional behaviors', () => {
 
       expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute('aria-expanded', 'true')
       const panel = within(settingsPanel())
-      expect(panel.getByText('Scripture reader')).toBeInTheDocument()
-      expect(panel.queryByRole('button', { name: /Scripture reader/i })).not.toBeInTheDocument()
-
       const translation = panel.getByRole('button', { name: /Bible Translation/i })
-      const scriptureHeading = panel.getByText('Scripture reader')
-      const verseNumbers = panel.getByRole('switch', { name: /Verse numbers/i })
-      const redLetter = panel.getByRole('switch', { name: /Red letter/i })
+      const scriptureReader = panel.getByRole('button', { name: /^Scripture reader$/i })
       const items = [
         translation,
-        scriptureHeading,
-        verseNumbers,
-        redLetter,
+        scriptureReader,
         panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Text size/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
@@ -678,10 +676,35 @@ describe('TableOfContents additional behaviors', () => {
       items.slice(1).forEach((item, i) => {
         expect(items[i].compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       })
+      expect(scriptureReader).toHaveAttribute('data-tour', 'toc-scripture-reader-toggle')
+      expect(scriptureReader).toHaveAttribute('aria-expanded', 'false')
+      expect(panel.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
+    })
+
+    it('expands and collapses Scripture reader and exposes switches inside the panel', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      const scriptureReader = screen.getByRole('button', { name: /^Scripture reader$/i })
+      expect(scriptureReader).toHaveAttribute('aria-expanded', 'false')
+
+      openScriptureReaderSection()
+      expect(scriptureReader).toHaveAttribute('aria-expanded', 'true')
+      const readerPanel = document.querySelector('[data-tour="toc-scripture-reader-panel"]')
+      expect(readerPanel).toBeInTheDocument()
+
+      const verseNumbers = screen.getByRole('switch', { name: /Verse numbers/i })
+      const redLetter = screen.getByRole('switch', { name: /Red letter/i })
       expect(verseNumbers).toHaveAttribute('data-tour', 'toc-verse-numbers')
       expect(redLetter).toHaveAttribute('data-tour', 'toc-red-letter')
       expect(verseNumbers).toHaveAccessibleDescription('Show verse numbers')
       expect(redLetter).toHaveAccessibleDescription('Words of Jesus in red')
+
+      openScriptureReaderSection()
+      expect(scriptureReader).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
+      expect(settingsPanel()).toBeInTheDocument()
     })
 
     it('Verse numbers switch flips aria-checked and saves without closing the menu', () => {
@@ -689,6 +712,7 @@ describe('TableOfContents additional behaviors', () => {
       renderToc(<TableOfContents sections={[]} />)
 
       openSettings()
+      openScriptureReaderSection()
       const toggle = screen.getByRole('switch', { name: /Verse numbers/i })
       expect(toggle).toHaveAttribute('aria-checked', 'true')
 
@@ -707,6 +731,7 @@ describe('TableOfContents additional behaviors', () => {
       renderToc(<TableOfContents sections={[]} />)
 
       openSettings()
+      openScriptureReaderSection()
       const toggle = screen.getByRole('switch', { name: /Red letter/i })
       expect(toggle).toHaveAttribute('aria-checked', 'true')
 
@@ -727,6 +752,7 @@ describe('TableOfContents additional behaviors', () => {
       renderToc(<TableOfContents sections={[]} />)
 
       openSettings()
+      openScriptureReaderSection()
       expect(screen.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('aria-checked', 'false')
       expect(screen.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('aria-checked', 'false')
     })

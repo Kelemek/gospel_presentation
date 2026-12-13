@@ -115,6 +115,7 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
   const [isThemeOpen, setIsThemeOpen] = useState(false)
   const [isTranslationOpen, setIsTranslationOpen] = useState(false)
   const [isTextSizeOpen, setIsTextSizeOpen] = useState(false)
+  const [isScriptureReaderOpen, setIsScriptureReaderOpen] = useState(false)
   const { theme, setTheme } = useTheme()
   const { translation, setTranslation, enabledTranslationOptions } = useTranslation()
   const { textSize, setTextSize } = useTextSize()
@@ -214,40 +215,64 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
           </div>
 
           <div data-tour="toc-scripture-reader" className={itemClassName}>
-            <p className="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Scripture reader
-            </p>
-            <div className="border-b border-slate-100 dark:border-slate-600">
-              <MenuSettingsSwitchRow
-                label="Verse numbers"
-                checked={showVerseNumbers}
-                onToggle={() => writeScriptureShowVerseNumbersToStorage(!showVerseNumbers)}
-                dataTour="toc-verse-numbers"
-                description="Show verse numbers"
-                icon={
-                  <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"
-                    />
-                  </svg>
-                }
-              />
-            </div>
-            <MenuSettingsSwitchRow
-              label="Red letter"
-              checked={showWordsOfChrist}
-              onToggle={() => writeScriptureShowWordsOfChristToStorage(!showWordsOfChrist)}
-              dataTour="toc-red-letter"
-              description="Words of Jesus in red"
-              icon={
-                <svg className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
-                  <path d="M11.4 21H5a2 2 0 01-2-2V5a2 2 0 012-2h6.4A9 9 0 1111.4 21zM5 5v14h6.4a7 7 0 100-14H5zm7.6 5.2l-3 5.8h1.5l.6-1.3h2.8l.6 1.3h1.5l-3-5.8h-1zm-.4 3.5l.9-1.8.9 1.8h-1.8z" />
-                </svg>
-              }
-            />
+            <button
+              type="button"
+              id="scripture-reader"
+              data-tour="toc-scripture-reader-toggle"
+              onClick={() => setIsScriptureReaderOpen(!isScriptureReaderOpen)}
+              className={itemRowClassName}
+              aria-expanded={isScriptureReaderOpen}
+            >
+              <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
+                />
+              </svg>
+              <span className="font-medium">Scripture reader</span>
+              <Chevron expanded={isScriptureReaderOpen} />
+            </button>
+            {isScriptureReaderOpen ? (
+              <div
+                data-tour="toc-scripture-reader-panel"
+                aria-labelledby="scripture-reader"
+                className="bg-slate-50 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-600"
+              >
+                <div className="border-b border-slate-100 dark:border-slate-600">
+                  <MenuSettingsSwitchRow
+                    label="Verse numbers"
+                    checked={showVerseNumbers}
+                    onToggle={() => writeScriptureShowVerseNumbersToStorage(!showVerseNumbers)}
+                    dataTour="toc-verse-numbers"
+                    description="Show verse numbers"
+                    icon={
+                      <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"
+                        />
+                      </svg>
+                    }
+                  />
+                </div>
+                <MenuSettingsSwitchRow
+                  label="Red letter"
+                  checked={showWordsOfChrist}
+                  onToggle={() => writeScriptureShowWordsOfChristToStorage(!showWordsOfChrist)}
+                  dataTour="toc-red-letter"
+                  description="Words of Jesus in red"
+                  icon={
+                    <span className="w-5 shrink-0 text-center font-serif font-semibold leading-none" aria-hidden>
+                      A
+                    </span>
+                  }
+                />
+              </div>
+            ) : null}
           </div>
 
           <div className={itemClassName}>
