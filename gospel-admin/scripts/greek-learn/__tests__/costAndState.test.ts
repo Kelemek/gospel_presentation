@@ -174,16 +174,35 @@ describe('greek learn rescore', () => {
     expect(applyStoredPass(next)).toBe(next)
   })
 
-  it('leaves a take failed when the syllable count is still wrong', () => {
-    const recorded = row({ take: 1, passed: false, distance: 0, nuclei: 3, syllables: 2 })
+  it('leaves a take failed when the syllable count is off by two', () => {
+    const recorded = row({ take: 1, passed: false, distance: 0, nuclei: 4, syllables: 2 })
     expect(applyStoredPass(recorded).passed).toBe(false)
+  })
+
+  it('rescored short takes pass on one phoneme edit and one extra syllable', () => {
+    const recorded = row({
+      take: 1,
+      passed: false,
+      distance: 0.5,
+      nuclei: 2,
+      syllables: 1,
+      form: 'καί',
+      respellingPlain: 'kai',
+      heardStress: 0,
+    })
+    const next = applyStoredPass(recorded)
+    expect(next.passed).toBe(true)
+    expect(next.heardStress).toBe(0)
+    const again = planRescore([next], new Set(), () => true)
+    expect(again.upload.map((candidate) => candidate.take)).toEqual([1])
+    expect(planRescore(again.rows, new Set(['clip']), () => true).upload).toEqual([])
   })
 
   it('uploads the closest newly passing take and skips a clip already in the bucket', () => {
     const failingStress = [
       row({ take: 1, passed: false, distance: 0.2, heardStress: 0 }),
       row({ take: 2, passed: false, distance: 0.05, heardStress: 0 }),
-      row({ take: 3, passed: false, distance: 0, nuclei: 3, syllables: 2, heardStress: 0 }),
+      row({ take: 3, passed: false, distance: 0, nuclei: 4, syllables: 2, heardStress: 0 }),
     ]
     const alreadyThere = row({
       take: 1,

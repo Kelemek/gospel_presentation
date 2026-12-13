@@ -5,6 +5,7 @@ import sys
 
 VOWELS = set("aeiouyé")
 LIMIT = 0.2
+ONE_EDIT_MAX_PHONEMES = 4
 MAP = {
     "ɔ": "o",
     "oʊ": "o",
@@ -62,16 +63,24 @@ def phoneme_distance(heard, expected):
     return edit_distance(heard, expected) / len(expected)
 
 
+def distance_ok(distance, class_count):
+    if distance <= LIMIT:
+        return True
+    if class_count is None or class_count < 1 or class_count > ONE_EDIT_MAX_PHONEMES:
+        return False
+    return distance * class_count <= 1 + 1e-9
+
+
 def passes(row):
     distance = row["distance"]
     nuclei = row["nuclei"]
     syllables = row["syllableCount"]
     joins = hiatus_joins(row["respellingPlain"])
-    if distance > LIMIT:
+    if not distance_ok(distance, row.get("classCount")):
         return False
-    if not (syllables - joins <= nuclei <= syllables):
-        return False
-    return True
+    if syllables - joins <= nuclei <= syllables:
+        return True
+    return abs(nuclei - syllables) <= 1
 
 
 def normalize(ipa):

@@ -44,11 +44,16 @@ const PASS_IDS = [
   'pilot-05',
   'pilot-06',
   'pilot-08',
+  'pilot-09',
   'pilot-10',
   'pilot-11',
   'pilot-12',
   'pilot-13',
+  'pilot-14',
+  'pilot-15',
   'pilot-16',
+  'pilot-17',
+  'pilot-18',
   'pilot-19',
   'pilot-20',
   'pilot-21',
@@ -56,8 +61,10 @@ const PASS_IDS = [
   'pilot-24',
   'pilot-25',
   'pilot-27',
+  'pilot-28',
   'pilot-29',
   'pilot-30',
+  'pilot-31',
   'pilot-32',
   'pilot-33',
   'pilot-34',
@@ -95,6 +102,7 @@ function storedGate(row: PilotRow): boolean {
     distance: row.dist,
     nuclei: row.nrec,
     syllableCount: row.syl,
+    classCount: tokens(row.exp).length,
   })
 }
 
@@ -159,7 +167,85 @@ describe('greek learn pass gate', () => {
   })
 
   it('passes on distance and syllable count under the one pass rule', () => {
-    expect(PASS_RULE).toBe('distance-and-syllables')
+    expect(PASS_RULE).toBe('one-edit-max-four-phonemes')
+  })
+
+  it('allows one phoneme edit on a form of four phonemes or fewer', () => {
+    expect(
+      passesScores({
+        respellingPlain: 'kai',
+        distance: 0.5,
+        nuclei: 1,
+        syllableCount: 1,
+        classCount: 2,
+      }),
+    ).toBe(true)
+    expect(
+      passesScores({
+        respellingPlain: 'gahr',
+        distance: 1 / 3,
+        nuclei: 1,
+        syllableCount: 1,
+        classCount: 3,
+      }),
+    ).toBe(true)
+    expect(
+      passesScores({
+        respellingPlain: 'kai',
+        distance: 1,
+        nuclei: 1,
+        syllableCount: 1,
+        classCount: 2,
+      }),
+    ).toBe(false)
+    expect(
+      passesScores({
+        respellingPlain: 'puhnyoo-mah-toss',
+        distance: 0.25,
+        nuclei: 3,
+        syllableCount: 3,
+        classCount: 9,
+      }),
+    ).toBe(false)
+  })
+
+  it('allows the heard syllable count to be one off after the distance check passes', () => {
+    expect(
+      passesScores({
+        respellingPlain: 'thé-ooh',
+        distance: 0,
+        nuclei: 3,
+        syllableCount: 2,
+        classCount: 3,
+      }),
+    ).toBe(true)
+    expect(
+      passesScores({
+        respellingPlain: 'ehp',
+        distance: 0,
+        nuclei: 2,
+        syllableCount: 1,
+        classCount: 2,
+      }),
+    ).toBe(true)
+    expect(
+      passesScores({
+        respellingPlain: 'thé-ooh',
+        distance: 0,
+        nuclei: 4,
+        syllableCount: 2,
+        classCount: 3,
+      }),
+    ).toBe(false)
+    expect(
+      passesScores({
+        respellingPlain: 'kai',
+        distance: 0.5,
+        nuclei: 2,
+        syllableCount: 1,
+        classCount: 2,
+      }),
+    ).toBe(true)
   })
 
   it('fails an extra syllable and still passes when heard stress disagrees', () => {
@@ -167,7 +253,7 @@ describe('greek learn pass gate', () => {
       passesScores({
         respellingPlain: 'sahl-peenks',
         distance: 0,
-        nuclei: 3,
+        nuclei: 4,
         syllableCount: 2,
       }),
     ).toBe(false)
@@ -227,13 +313,13 @@ describe('greek learn pass gate', () => {
   it('accepts the listening rows whose stored scores meet the gate', () => {
     const passed = pilot.filter(storedGate).map((row) => row.id)
     expect(passed).toEqual(PASS_IDS)
-    for (const id of ['pilot-07', 'pilot-09', 'pilot-18', 'pilot-26']) {
+    for (const id of ['pilot-07', 'pilot-22', 'pilot-26']) {
       expect(passed).not.toContain(id)
     }
     expect(passed).toContain('pilot-00')
   })
 
-  it('does not treat a historical bench pass as this gate', () => {
+  it('accepts the short bench row that missed one phoneme', () => {
     const gar = bench.find((row) => row.word === 'γάρ')
     expect(gar?.g_ok).toBe(true)
     expect(gar && gar.g_dist > 0.2).toBe(true)
@@ -244,8 +330,9 @@ describe('greek learn pass gate', () => {
           distance: gar.g_dist,
           nuclei: gar.g_nuc,
           syllableCount: gar.syl,
+          classCount: 3,
         }),
-    ).toBe(false)
+    ).toBe(true)
   })
 
   it('agrees with score_takes.py --gate', () => {
@@ -267,6 +354,20 @@ describe('greek learn pass gate', () => {
         distance: 0,
         nuclei: 2,
         syllableCount: 2,
+      },
+      {
+        respellingPlain: 'kai',
+        distance: 0.5,
+        nuclei: 1,
+        syllableCount: 1,
+        classCount: 2,
+      },
+      {
+        respellingPlain: 'puhnyoo-mah-toss',
+        distance: 0.25,
+        nuclei: 4,
+        syllableCount: 3,
+        classCount: 9,
       },
     ]
     const file = path.join(os.tmpdir(), 'greek-learn-gate.json')

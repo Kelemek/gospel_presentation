@@ -2,7 +2,7 @@ import { createHash } from 'crypto'
 
 import type { MicroUsd } from './cost'
 import { addMicroUsd, costMicroUsd, wouldExceedSpendCap } from './cost'
-import { passesScores } from './passGate'
+import { expectPronunciation, passesScores } from './passGate'
 
 export type StateRow = {
   textHash: string
@@ -157,6 +157,7 @@ export function applyStoredPass(row: StateRow): StateRow {
     distance: row.distance,
     nuclei: row.nuclei,
     syllableCount: row.syllables,
+    classCount: expectPronunciation(row.form).classes.length,
   })
   return passed === row.passed ? row : { ...row, passed }
 }

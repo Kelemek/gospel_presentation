@@ -2,6 +2,7 @@ import { analyze } from '@/lib/greekLearn'
 import type { GreekChunk, GreekLearnAnalysis } from '@/lib/greekLearn'
 
 export const PHONEME_DISTANCE_LIMIT = 0.2
+export const ONE_EDIT_MAX_PHONEMES = 4
 
 const VOWEL_LETTER = new Set(['a', 'e', 'i', 'o', 'u', 'y', 'é'])
 
@@ -84,6 +85,12 @@ export function phonemeDistance(heard: readonly string[], expected: readonly str
   return editDistance(heard, expected) / expected.length
 }
 
+export function distanceWithinRule(distance: number, classCount: number | undefined): boolean {
+  if (distance <= PHONEME_DISTANCE_LIMIT) return true
+  if (classCount == null || classCount < 1 || classCount > ONE_EDIT_MAX_PHONEMES) return false
+  return distance * classCount <= 1 + 1e-9
+}
+
 export function syllableWindowOk(syllableCount: number, nuclei: number, joins: number): boolean {
   return syllableCount - joins <= nuclei && nuclei <= syllableCount
 }
@@ -94,20 +101,21 @@ export function stressIsContradicted(expectedStress: number, heardStress: number
   return heardStress !== expectedStress
 }
 
-export const PASS_RULE = 'distance-and-syllables' as const
+export const PASS_RULE = 'one-edit-max-four-phonemes' as const
 
 export function passesScores(input: {
   respellingPlain: string
   distance: number
   nuclei: number
   syllableCount: number
+  classCount?: number
 }): boolean {
   switch (PASS_RULE) {
-    case 'distance-and-syllables':
-      return (
-        input.distance <= PHONEME_DISTANCE_LIMIT &&
-        syllableWindowOk(input.syllableCount, input.nuclei, hiatusJoins(input.respellingPlain))
-      )
+    case 'one-edit-max-four-phonemes': {
+      if (!distanceWithinRule(input.distance, input.classCount)) return false
+      if (syllableWindowOk(input.syllableCount, input.nuclei, hiatusJoins(input.respellingPlain))) return true
+      return Math.abs(input.nuclei - input.syllableCount) <= 1
+    }
     default: {
       const unreachable: never = PASS_RULE
       return unreachable
@@ -132,6 +140,7 @@ export function scoreTake(input: {
       distance,
       nuclei: input.nuclei,
       syllableCount: input.syllableCount,
+      classCount: input.expected.length,
     }),
     distance,
     stressContradicted,
