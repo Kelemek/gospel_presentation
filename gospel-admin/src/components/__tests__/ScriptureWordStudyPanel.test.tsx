@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import ScriptureWordStudyPanel from '@/components/ScriptureWordStudyPanel'
+import ScriptureWordStudyPanel, { wordRowClipPx } from '@/components/ScriptureWordStudyPanel'
 import { capturePostHogEvent } from '@/lib/posthog-analytics'
 import {
   readWordStudyLexiconDetailFromStorage,
@@ -22,6 +22,15 @@ jest.mock('@/components/ScriptureHoverModal', () => {
 jest.mock('@/lib/posthog-analytics', () => ({
   capturePostHogEvent: jest.fn(),
 }))
+
+describe('wordRowClipPx', () => {
+  it('shortens the list only when a later chip row is partly in view', () => {
+    expect(wordRowClipPx(0, 250, 40, 103)).toBe(0)
+    expect(wordRowClipPx(0, 80, 40, 103)).toBe(0)
+    expect(wordRowClipPx(0, 180, 151, 103)).toBe(29)
+    expect(wordRowClipPx(0, 240, 300, 103)).toBe(0)
+  })
+})
 
 function lexiconFetchUrls(): string[] {
   return (global.fetch as jest.Mock).mock.calls
@@ -405,6 +414,15 @@ describe('ScriptureWordStudyPanel', () => {
       expect(screen.getByRole('region', { name: 'Lexicon definition' })).toBeInTheDocument()
       expect(screen.getByText('Source: TBESG (brief)')).toBeInTheDocument()
     })
+    const sheet = screen.getByRole('region', { name: 'Lexicon definition' })
+    expect(sheet.className).not.toContain('absolute')
+    expect(sheet.className).not.toContain('shadow-[0_-10px')
+    expect(sheet.className).toContain('flex-1')
+    const wordScroll = document.querySelector('[data-tour="scripture-modal-word-study-scroll"]')
+    expect(wordScroll?.className).not.toContain('48vh')
+    expect(wordScroll?.className).not.toContain('max-h-')
+    expect(wordScroll?.className).toContain('max-sm:shrink-0')
+    expect(wordScroll?.querySelector('ul')?.className).toContain('max-sm:flex-nowrap')
   })
 
   it('reopens Greek lexicon on Full after Full is chosen', async () => {

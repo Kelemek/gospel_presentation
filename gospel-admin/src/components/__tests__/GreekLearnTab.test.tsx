@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import GreekLearnTab from '@/components/GreekLearnTab'
+import GreekLearnTab, { letterTilesPushPx } from '@/components/GreekLearnTab'
 import { analyze } from '@/lib/greekLearn'
 
 jest.mock('@/lib/greekLearn', () => {
@@ -15,6 +15,20 @@ jest.mock('@/lib/posthog-analytics', () => ({
 }))
 
 const analyzeMock = jest.mocked(analyze)
+
+describe('letterTilesPushPx', () => {
+  it('leaves a card that is fully on screen, mostly on screen, or fully past the fold', () => {
+    expect(letterTilesPushPx(100, 80, 200)).toBe(0)
+    expect(letterTilesPushPx(100, 80, 160)).toBe(0)
+    expect(letterTilesPushPx(210, 80, 200)).toBe(0)
+    expect(letterTilesPushPx(200, 80, 200)).toBe(0)
+  })
+
+  it('pushes a sliver of a card below the fold', () => {
+    expect(letterTilesPushPx(180, 80, 200)).toBe(20)
+    expect(letterTilesPushPx(0, 0, 200)).toBe(0)
+  })
+})
 
 describe('GreekLearnTab', () => {
   beforeEach(() => {
@@ -48,6 +62,8 @@ describe('GreekLearnTab', () => {
     expect(pronunciation).toContainElement(screen.getByText('/hɔ/'))
     expect(pronunciation).not.toContainElement(screen.getByTestId('greek-learn-letter-tiles'))
     expect(screen.getByText('rough breathing')).toBeInTheDocument()
+    expect(screen.getByText('ο').className).toContain('leading-snug')
+    expect(screen.getByText('ο').className).not.toContain('leading-none')
   })
 
   it('renders one diphthong tile and a breathing tile', () => {

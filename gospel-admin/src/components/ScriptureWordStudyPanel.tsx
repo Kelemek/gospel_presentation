@@ -1,6 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type UIEvent,
+} from 'react'
 import GreekLearnTab from '@/components/GreekLearnTab'
 import ScriptureHoverModal from '@/components/ScriptureHoverModal'
 import {
@@ -32,6 +41,19 @@ interface ScriptureWordStudyPanelProps {
   onOpenReference?: (reference: string) => void
   /** Fired when embedded word-list scroll edges change (header/footer drop shadows). */
   onContentScrollEdgesChange?: (edges: WordStudyScrollEdges) => void
+}
+
+/** Pixels to shorten the open word list so a partial chip row is not left under the sheet. */
+export function wordRowClipPx(
+  scrollTop: number,
+  scrollBottom: number,
+  chipTop: number,
+  chipHeight: number,
+): number {
+  if (chipHeight <= 0 || chipTop - scrollTop < 80) return 0
+  const visible = Math.min(chipTop + chipHeight, scrollBottom) - Math.max(chipTop, scrollTop)
+  if (visible > 1 && visible < chipHeight - 1) return scrollBottom - chipTop
+  return 0
 }
 
 /** Scroll-edge flags for word-study chrome shadows. */
@@ -336,6 +358,45 @@ function ScriptureWordStudyPanelContent({
     lexiconOpenRef.current = lexiconOpen
   }, [lexiconOpen])
 
+  useLayoutEffect(() => {
+    if (!embedded || !lexiconOpen) return
+    const scroller = scrollElRef.current
+    const active = scroller?.querySelector<HTMLElement>('[aria-expanded="true"]')
+    if (!scroller || !active) return
+    scroller.style.maxHeight = ''
+    const openRect = scroller.getBoundingClientRect()
+    const chips = scroller.querySelectorAll('ul button')
+    for (const chip of chips) {
+      const rect = chip.getBoundingClientRect()
+      const clip = wordRowClipPx(openRect.top, openRect.bottom, rect.top, rect.height)
+      if (clip > 0) {
+        scroller.style.maxHeight = `${Math.max(0, scroller.clientHeight - clip)}px`
+        break
+      }
+    }
+    const chipRect = active.getBoundingClientRect()
+    if (chipRect.width <= 0 || chipRect.height <= 0) return
+    const narrow =
+      typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 639px)').matches
+    if (narrow) {
+      const row = active.closest('ul')
+      if (!row) return
+      const rowRect = row.getBoundingClientRect()
+      if (chipRect.left < rowRect.left - 1) {
+        row.scrollLeft += chipRect.left - rowRect.left
+      } else if (chipRect.right > rowRect.right + 1) {
+        row.scrollLeft += chipRect.right - rowRect.right
+      }
+      return
+    }
+    const scrollRect = scroller.getBoundingClientRect()
+    if (chipRect.top < scrollRect.top - 1) {
+      scroller.scrollTop += chipRect.top - scrollRect.top
+    } else if (chipRect.bottom > scrollRect.bottom + 1) {
+      scroller.scrollTop += chipRect.bottom - scrollRect.bottom
+    }
+  }, [embedded, lexiconOpen, expandedStrongs])
+
   useEffect(() => {
     if (!embedded) return
     const el = scrollElRef.current
@@ -358,7 +419,7 @@ function ScriptureWordStudyPanelContent({
 
   const showLexiconBody = detail === 'brief' || detail === 'full'
   const lexiconDetail = lexiconOpen ? (
-    <div className="flex flex-col min-h-0 h-full bg-white dark:bg-slate-800">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-slate-800">
       <div className="sticky top-0 z-10 shrink-0 flex flex-wrap items-center gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800">
         {expandedStrongs ? (
           <span className="font-mono text-sm font-semibold text-blue-700 dark:text-blue-300">
@@ -590,7 +651,13 @@ function ScriptureWordStudyPanelContent({
                   </span>
                 </p>
               )}
-              <ul className="flex flex-wrap gap-2 list-none p-0 m-0 items-stretch">
+              <ul
+                className={`flex gap-2 list-none p-0 m-0 items-stretch ${
+                  embedded && lexiconOpen
+                    ? 'flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto'
+                    : 'flex-wrap'
+                }`}
+              >
                 {section.words.map((raw) => {
                   const word = normalizeStepBibleWordFields(raw)
                   const active = expandedStrongs === lookupStrongs(word.strongs)
@@ -599,7 +666,7 @@ function ScriptureWordStudyPanelContent({
                   return (
                     <li
                       key={`${section.verse}-${word.position}-${word.strongs}`}
-                      className="flex"
+                      className={embedded && lexiconOpen ? 'flex max-sm:shrink-0' : 'flex'}
                     >
                       <button
                         type="button"
@@ -669,10 +736,10 @@ function ScriptureWordStudyPanelContent({
         <div
           ref={scrollElRef}
           data-tour="scripture-modal-word-study-scroll"
-          className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y px-3 pt-3 ${
+          className={`min-h-0 overscroll-y-contain px-3 pt-3 ${
             lexiconOpen
-              ? 'pb-[min(48vh,360px)]'
-              : 'pb-[max(1.5rem,env(safe-area-inset-bottom,0px),4.5rem)]'
+              ? 'max-sm:shrink-0 max-sm:touch-pan-x max-sm:overflow-x-hidden max-sm:overflow-y-hidden sm:min-h-0 sm:flex-1 sm:touch-pan-y sm:overflow-y-auto pb-2'
+              : 'flex-1 touch-pan-y overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom,0px),4.5rem)]'
           }`}
           onScroll={onEmbeddedContentScroll}
         >
@@ -681,7 +748,7 @@ function ScriptureWordStudyPanelContent({
         {lexiconOpen && (
           <div
             data-tour="scripture-modal-word-study-lexicon"
-            className="scripture-word-study-lexicon-sheet absolute inset-x-0 bottom-0 z-20 flex max-h-[min(48vh,360px)] flex-col overflow-hidden rounded-t-xl border-t border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-[0_-10px_28px_rgba(0,0,0,0.28)] dark:shadow-[0_-10px_28px_rgba(0,0,0,0.5)]"
+            className="scripture-word-study-lexicon-sheet flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-t-xl border-t border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800"
             role="region"
             aria-label="Lexicon definition"
           >
