@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useGreekLearnAudio, greekLearnAudioClipUrl } from '@/hooks/useGreekLearnAudio'
 import { ENGINE_REV, greekClipKey } from '@/lib/greekLearn'
@@ -15,12 +15,16 @@ type SpeechUtterance = { text: string; lang: string; rate: number; volume: numbe
 type FakeAudio = {
   src: string
   preload: string
+  ended: boolean
+  currentTime: number
+  error: { code: number } | null
   pause: jest.Mock
   load: jest.Mock
   play: jest.Mock
   removeAttribute: (name: string) => void
   addEventListener: (type: string, listener: EventListener, options?: { signal?: AbortSignal }) => void
   dispatch: (type: string) => void
+  abortNext: boolean
 }
 
 function createFakeAudio(): FakeAudio {
@@ -28,6 +32,10 @@ function createFakeAudio(): FakeAudio {
   const fake: FakeAudio = {
     src: '',
     preload: '',
+    ended: false,
+    currentTime: 0,
+    error: null,
+    abortNext: false,
     pause: jest.fn(),
     load: jest.fn(),
     play: jest.fn(() => Promise.resolve()),
@@ -116,6 +124,41 @@ describe('useGreekLearnAudio', () => {
     return speak.mock.calls.map((call) => call[0] as SpeechUtterance)
   }
 
+  function spokenWord(): SpeechUtterance | undefined {
+    return utterances().find((item) => item.text === 'bah-thoss')
+  }
+
+  function storageResponse(status: number) {
+    global.fetch = jest.fn().mockResolvedValue({ status })
+  }
+
+  function abortWhenReloadingEndedClip() {
+    let current = ''
+    Object.defineProperty(fake, 'src', {
+      configurable: true,
+      get: () => current,
+      set: (value: string) => {
+        if (fake.ended && value === current && current !== '') fake.abortNext = true
+        current = value
+        fake.ended = false
+      },
+    })
+    fake.play.mockImplementation(() => {
+      if (fake.abortNext) {
+        fake.abortNext = false
+        return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'))
+      }
+      fake.ended = true
+      fake.dispatch('playing')
+      return Promise.resolve()
+    })
+  }
+
+  async function tap() {
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /play pronunciation/i }))
+  }
+
   it('does not load a clip until the user taps play', async () => {
     const user = userEvent.setup()
     render(<Harness form="βάθος" plain="bah-thoss" />)
@@ -144,35 +187,135 @@ describe('useGreekLearnAudio', () => {
     expect(consoleError).not.toHaveBeenCalled()
   })
 
-  it('falls back to en-US speech when the clip play fails', async () => {
-    let spokenBeforePlay = 0
-    fake.play.mockImplementation(() => {
-      spokenBeforePlay = speak.mock.calls.length
-      return Promise.reject(new Error('404'))
-    })
-    const user = userEvent.setup()
+  it('plays the clip on every tap when reloading an ended clip would abort play()', async () => {
+    abortWhenReloadingEndedClip()
+    storageResponse(200)
     render(<Harness form="βάθος" plain="bah-thoss" />)
-    await user.click(screen.getByRole('button', { name: /play pronunciation/i }))
-    expect(spokenBeforePlay).toBeGreaterThan(0)
-    expect(utterances()[0]).toMatchObject({ volume: 0, lang: 'en-US', rate: 0.8 })
-    const spoken = utterances().find((item) => item.text === 'bah-thoss')
-    expect(spoken).toMatchObject({ lang: 'en-US', rate: 0.8, volume: 1 })
-    expect(capturePostHogEvent).toHaveBeenCalledTimes(1)
-    expect(capturePostHogEvent).toHaveBeenCalledWith('greek_learn_played', { source: 'fallback' })
-    expect(consoleError).not.toHaveBeenCalled()
+    await tap()
+    await tap()
+    await tap()
+    await tap()
+    expect(capturePostHogEvent).toHaveBeenCalledTimes(4)
+    expect(capturePostHogEvent).toHaveBeenCalledWith('greek_learn_played', { source: 'clip' })
+    expect(capturePostHogEvent).not.toHaveBeenCalledWith('greek_learn_played', {
+      source: 'fallback',
+    })
+    expect(spokenWord()).toBeUndefined()
     expect(global.fetch).not.toHaveBeenCalled()
+    expect(consoleError).not.toHaveBeenCalled()
   })
 
-  it('falls back when the audio element fires error', async () => {
-    fake.play.mockImplementation(() => new Promise(() => {}))
-    const user = userEvent.setup()
-    render(<Harness form="βάθος" plain="bah-thoss" />)
-    await user.click(screen.getByRole('button', { name: /play pronunciation/i }))
-    act(() => {
-      fake.dispatch('error')
+  it.each(['AbortError', 'NotAllowedError'] as const)(
+    'plays the clip when play() rejects with %s and does not speak',
+    async (name) => {
+      let calls = 0
+      fake.play.mockImplementation(() => {
+        calls += 1
+        if (calls === 1) {
+          return Promise.reject(new DOMException('The operation was aborted.', name))
+        }
+        fake.dispatch('playing')
+        return Promise.resolve()
+      })
+      storageResponse(200)
+      render(<Harness form="βάθος" plain="bah-thoss" />)
+      await tap()
+      await waitFor(() => {
+        expect(capturePostHogEvent).toHaveBeenCalledWith('greek_learn_played', { source: 'clip' })
+      })
+      expect(spokenWord()).toBeUndefined()
+      expect(capturePostHogEvent).not.toHaveBeenCalledWith('greek_learn_played', {
+        source: 'fallback',
+      })
+      expect(global.fetch).not.toHaveBeenCalled()
+      expect(consoleError).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['AbortError', 'NotAllowedError'] as const)(
+    'does not speak when %s persists',
+    async (name) => {
+      fake.play.mockRejectedValue(new DOMException('The operation was aborted.', name))
+      storageResponse(200)
+      render(<Harness form="βάθος" plain="bah-thoss" />)
+      await tap()
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(spokenWord()).toBeUndefined()
+      expect(capturePostHogEvent).not.toHaveBeenCalled()
+      expect(global.fetch).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([400, 404])(
+    'speaks the respelling only when storage returns %s',
+    async (status) => {
+      fake.play.mockImplementation(() => {
+        fake.error = { code: 4 }
+        fake.dispatch('error')
+        return Promise.reject(new DOMException('No supported source', 'NotSupportedError'))
+      })
+      storageResponse(status)
+      render(<Harness form="βάθος" plain="bah-thoss" />)
+      await tap()
+      await waitFor(() => {
+        expect(spokenWord()).toMatchObject({ lang: 'en-US', rate: 0.8, volume: 1 })
+      })
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/greek-learn-audio/grc/v'),
+        expect.objectContaining({ method: 'GET', cache: 'no-store' }),
+      )
+      expect(capturePostHogEvent).toHaveBeenCalledTimes(1)
+      expect(capturePostHogEvent).toHaveBeenCalledWith('greek_learn_played', { source: 'fallback' })
+      expect(utterances().some((item) => item.volume === 0)).toBe(false)
+      expect(consoleError).not.toHaveBeenCalled()
+    },
+  )
+
+  it('does not speak when the element errors but storage returns the clip', async () => {
+    let calls = 0
+    fake.play.mockImplementation(() => {
+      calls += 1
+      if (calls === 1) {
+        fake.error = { code: 4 }
+        fake.dispatch('error')
+        return Promise.reject(new DOMException('No supported source', 'NotSupportedError'))
+      }
+      fake.error = null
+      fake.dispatch('playing')
+      return Promise.resolve()
     })
-    expect(utterances().some((item) => item.text === 'bah-thoss')).toBe(true)
-    expect(capturePostHogEvent).toHaveBeenCalledWith('greek_learn_played', { source: 'fallback' })
+    storageResponse(200)
+    render(<Harness form="βάθος" plain="bah-thoss" />)
+    await tap()
+    await waitFor(() => {
+      expect(capturePostHogEvent).toHaveBeenCalledWith('greek_learn_played', { source: 'clip' })
+    })
+    expect(spokenWord()).toBeUndefined()
+    expect(capturePostHogEvent).not.toHaveBeenCalledWith('greek_learn_played', {
+      source: 'fallback',
+    })
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  it('does not speak when storage cannot be confirmed', async () => {
+    fake.play.mockImplementation(() => {
+      fake.dispatch('error')
+      return Promise.reject(new DOMException('No supported source', 'NotSupportedError'))
+    })
+    global.fetch = jest.fn().mockRejectedValue(new Error('offline'))
+    render(<Harness form="βάθος" plain="bah-thoss" />)
+    await tap()
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalled()
+    })
+    expect(spokenWord()).toBeUndefined()
+    expect(capturePostHogEvent).not.toHaveBeenCalledWith('greek_learn_played', {
+      source: 'fallback',
+    })
     expect(consoleError).not.toHaveBeenCalled()
   })
 
