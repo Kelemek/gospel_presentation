@@ -350,7 +350,7 @@ export function analyze(
           const atEnd = last && bi === bits.length - 1
           const prev = bits[bi - 1]
           if (b.key === 'ο' && TTS['ο'] == null) {
-            const spelled = closed ? 'o' : si === stressIdx ? 'ah' : 'uh'
+            const spelled = closed ? 'o' : 'ah'
             if (spelled === 'ah' && b.tokIndex >= 0) ahOmicronTokIndexes.push(b.tokIndex)
             return spelled
           }
