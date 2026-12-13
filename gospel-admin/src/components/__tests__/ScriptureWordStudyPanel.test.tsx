@@ -687,7 +687,7 @@ describe('ScriptureWordStudyPanel', () => {
     })
   })
 
-  it('shows Learn for Greek, does not store it, and returns to Brief or Full on the next word', async () => {
+  it('shows Learn for Greek, does not store it, and stays on Learn when selecting another word', async () => {
     writeWordStudyLexiconDetailToStorage('full')
     ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
       const u = String(url)
@@ -768,13 +768,11 @@ describe('ScriptureWordStudyPanel', () => {
     expect(capturePostHogEvent).toHaveBeenCalledWith('greek_learn_opened')
     expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
     await user.click(screen.getByRole('button', { name: /γνώσεως/i }))
-    await waitFor(() => expect(screen.getByText('Source: TFLSJ (full)')).toBeInTheDocument())
-    expect(screen.queryByText('Pronunciation: Erasmian (seminary)')).not.toBeInTheDocument()
-    expect(screen.queryByText('NOH-seh-ohs')).not.toBeInTheDocument()
-    expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
-    await user.click(screen.getByRole('button', { name: /^Learn$/i }))
-    expect(await screen.findByText('silent here, at the start before ν')).toBeInTheDocument()
+    expect(await screen.findByText('Pronunciation: Erasmian (seminary)')).toBeInTheDocument()
     expect(screen.getByText('NOH-seh-ohs')).toBeInTheDocument()
+    expect(await screen.findByText('silent here, at the start before ν')).toBeInTheDocument()
+    expect(screen.queryByText('Source: TFLSJ (full)')).not.toBeInTheDocument()
+    expect(screen.queryByText('BAH-thos')).not.toBeInTheDocument()
     expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
   })
 })
