@@ -1638,10 +1638,5 @@
     "releasedAt": "2026-12-12",
     "committedAt": "2026-12-12T20:49:45.180Z",
     "message": "Word study has a new Learn tab for Greek words. See each letter, how to say it in English, and hear the word read aloud."
-  },
-  {
-    "releasedAt": "2026-12-13",
-    "committedAt": "2026-12-13T03:45:40.559Z",
-    "message": "Bug fix: In Greek word study, the Learn tab stays open when you tap a different word instead of switching back to the definition."
   }
 ]
