@@ -52,6 +52,11 @@ function Chevron({ expanded }: { expanded: boolean }) {
 
 const THEME_ROW_ICON_CLASS = 'w-5 h-5 shrink-0'
 
+const MENU_SETTINGS_SWITCH_ICON_BOX = 'flex h-5 w-5 shrink-0 items-center justify-center'
+
+/** Matches `.scripture-woc` in `scripturePassageHtml.ts` */
+const SCRIPTURE_WOC_TEXT_COLOR_CLASS = 'text-red-700 dark:text-red-400'
+
 type SettingsListOption<T extends string> = {
   value: T
   label: string
@@ -266,7 +271,11 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
                   dataTour="toc-red-letter"
                   description="Words of Jesus in red"
                   icon={
-                    <span className="w-5 shrink-0 text-center font-serif font-semibold leading-none" aria-hidden>
+                    <span
+                      data-tour="toc-red-letter-icon"
+                      className={`${MENU_SETTINGS_SWITCH_ICON_BOX} font-serif text-[17px] font-semibold leading-none ${SCRIPTURE_WOC_TEXT_COLOR_CLASS}`}
+                      aria-hidden
+                    >
                       A
                     </span>
                   }

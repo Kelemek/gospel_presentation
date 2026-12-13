@@ -700,6 +700,8 @@ describe('TableOfContents additional behaviors', () => {
       expect(redLetter).toHaveAttribute('data-tour', 'toc-red-letter')
       expect(verseNumbers).toHaveAccessibleDescription('Show verse numbers')
       expect(redLetter).toHaveAccessibleDescription('Words of Jesus in red')
+      const redLetterIcon = redLetter.querySelector('[data-tour="toc-red-letter-icon"]')
+      expect(redLetterIcon).toHaveClass('h-5', 'w-5', 'text-red-700', 'dark:text-red-400')
 
       openBibleReaderSection()
       expect(bibleReader).toHaveAttribute('aria-expanded', 'false')
