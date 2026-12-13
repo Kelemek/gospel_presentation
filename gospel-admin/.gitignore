@@ -47,3 +47,10 @@ next-env.d.ts
 
 # Sentry Config File
 .sentryclirc
+
+# Greek Learn generation output
+scripts/greek-learn/state/
+scripts/greek-learn/work/
+scripts/greek-learn/review/
+__pycache__/
+*.pyc

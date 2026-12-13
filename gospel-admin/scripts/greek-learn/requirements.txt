@@ -1,0 +1,6 @@
+numpy
+torch
+transformers
+librosa
+praat-parselmouth
+scipy

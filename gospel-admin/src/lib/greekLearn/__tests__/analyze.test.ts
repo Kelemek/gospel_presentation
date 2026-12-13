@@ -289,6 +289,7 @@ describe('greekLearn analyze', () => {
         ipa: '',
         ipaTts: '',
         ssmlIpa: '',
+        ahOmicronTokIndexes: [],
       })
     }
 
