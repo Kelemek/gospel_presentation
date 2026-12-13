@@ -212,7 +212,7 @@ describe('greekLearn analyze', () => {
     expectPronunciation('λόγος', 'LO-gos', 'lah-goss', 'ˈlɔɡɔs', 0)
     expectPronunciation('θεὸς', 'theh-OS', 'thé-oss', 'θɛˈɔs', 1)
     expectPronunciation('θεοῦ', 'theh-OO', 'thé-ooh', 'θɛˈuː', 1)
-    const unmarked = expectPronunciation('λογος', 'lo-gos', 'luh-goss', 'lɔɡɔs', -1)
+    const unmarked = expectPronunciation('λογος', 'lo-gos', 'lah-goss', 'lɔɡɔs', -1)
     expect(unmarked.respelling).toBe(unmarked.respelling.toLowerCase())
   })
 
@@ -224,12 +224,31 @@ describe('greekLearn analyze', () => {
     expect(word.chunks.some((chunk) => chunk.glyph === 'ι')).toBe(false)
   })
 
+  it('spells an unstressed omicron like a stressed omicron in the same syllable', () => {
+    const article = expectPronunciation('ὁ', 'ho', 'hah', 'hɔ', -1)
+    expect(article.ahOmicronTokIndexes).toEqual([0])
+    const relative = expectPronunciation('ὅ', 'HO', 'hah', 'ˈhɔ', 0)
+    expect(relative.ahOmicronTokIndexes).toEqual([0])
+    const closed = expectPronunciation('ὄν', 'ON', 'on', 'ˈɔn', 0)
+    expect(closed.ahOmicronTokIndexes).toEqual([])
+    const name = expectPronunciation('ὄνομα', 'O-no-mah', 'ah-nah-mah', 'ˈɔnɔmɑ', 0)
+    expect(name.ahOmicronTokIndexes).toEqual([0, 2])
+    const apostle = expectPronunciation(
+      'ἀπόστολος',
+      'ah-PO-sto-los',
+      'ah-pah-stah-loss',
+      'ɑˈpɔstɔlɔs',
+      1,
+    )
+    expect(apostle.ahOmicronTokIndexes).toEqual([2, 5])
+  })
+
   it('matches the fixture pronunciations', () => {
     const fixtures: Array<[string, string, string, string, number]> = [
       ['Ὦ', 'OH', 'oh', 'ˈoː', 0],
       ['βάθος', 'BAH-thos', 'bah-thoss', 'ˈbɑθɔs', 0],
       ['πλούτου', 'PLOO-too', 'ploo-tooh', 'ˈpluːtuː', 0],
-      ['σοφίας', 'so-FEE-ahs', 'suh-fee-ahss', 'sɔˈfiɑs', 1],
+      ['σοφίας', 'so-FEE-ahs', 'sah-fee-ahss', 'sɔˈfiɑs', 1],
       ['γνώσεως', 'NOH-seh-ohs', 'noh-seh-ohss', 'ˈnoːsɛoːs', 0],
       ['θεοῦ', 'theh-OO', 'thé-ooh', 'θɛˈuː', 1],
       ['ὥρα', 'HOH-rah', 'hoh-rah', 'ˈhoːrɑ', 0],
