@@ -27,6 +27,10 @@ describe('GreekLearnTab', () => {
     expect(screen.getByText('βάθος')).toBeInTheDocument()
     expect(screen.getByText('BAH-thos')).toBeInTheDocument()
     expect(screen.getByText('/ˈbɑθɔs/')).toBeInTheDocument()
+    const pronunciation = screen.getByTestId('greek-learn-pronunciation')
+    const tiles = screen.getByTestId('greek-learn-letter-tiles')
+    expect(pronunciation).toContainElement(screen.getByText('/ˈbɑθɔs/'))
+    expect(pronunciation).not.toContainElement(tiles)
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
     expect(screen.getByText('beta')).toBeInTheDocument()
     expect(screen.getByText('theta')).toBeInTheDocument()
@@ -35,6 +39,15 @@ describe('GreekLearnTab', () => {
       screen.getByText('Audio is a computer voice approximating this pronunciation.'),
     ).toBeInTheDocument()
     expect(screen.getByText('βάθος').className).toContain('dark:text-slate-100')
+  })
+
+  it('keeps IPA in the pronunciation block separate from letter tiles for ὁ', () => {
+    render(<GreekLearnTab text="ὁ" />)
+    const pronunciation = screen.getByTestId('greek-learn-pronunciation')
+    expect(pronunciation).toContainElement(screen.getByText('ho'))
+    expect(pronunciation).toContainElement(screen.getByText('/hɔ/'))
+    expect(pronunciation).not.toContainElement(screen.getByTestId('greek-learn-letter-tiles'))
+    expect(screen.getByText('rough breathing')).toBeInTheDocument()
   })
 
   it('renders one diphthong tile and a breathing tile', () => {
