@@ -44,6 +44,7 @@ export type GreekForm = {
   respellingPlain: string
   characters: number
   classes: string[]
+  omicronAh: boolean[]
   syllableCount: number
   stressSyllable: number
 }
@@ -102,16 +103,17 @@ export function formsFromSurfaces(surfaces: readonly string[]): GreekForm[] {
     let frequency = 0
     for (const count of counts.values()) frequency += count
     const form = pickSurface(counts)
-    const { analysis, classes } = expectPronunciation(form)
+    const pronunciation = expectPronunciation(form)
     forms.push({
       clipKey,
       form,
       frequency,
-      respellingPlain: analysis.respellingPlain,
-      characters: analysis.respellingPlain.length,
-      classes,
-      syllableCount: analysis.syllables.length,
-      stressSyllable: analysis.stressSyllable,
+      respellingPlain: pronunciation.analysis.respellingPlain,
+      characters: pronunciation.analysis.respellingPlain.length,
+      classes: pronunciation.classes,
+      omicronAh: pronunciation.omicronAh,
+      syllableCount: pronunciation.analysis.syllables.length,
+      stressSyllable: pronunciation.analysis.stressSyllable,
     })
   }
   forms.sort((a, b) => b.frequency - a.frequency || a.clipKey.localeCompare(b.clipKey))

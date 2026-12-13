@@ -394,4 +394,31 @@ describe('greek learn pass gate', () => {
     expect(phonemeDistance(['au', 't', 'oi'], expectPronunciation('αὐτοί').classes)).toBe(0)
     expect(phonemeDistance(['aʊ', 't', 'ɔɪ'], expectPronunciation('αὐτοί').classes)).toBeGreaterThan(0)
   })
+
+  it('accepts a, o, open o, and script a only on an omicron spelled ah', () => {
+    const logon = expectPronunciation('λόγον')
+    expect(logon.analysis.respellingPlain).toBe('lah-gon')
+    expect(logon.omicronAh.filter(Boolean)).toHaveLength(1)
+    const heard = (replacements: Record<number, string>) =>
+      logon.classes.map((token, index) => replacements[index] ?? token)
+    expect(phonemeDistance(heard({ 1: 'a' }), logon.classes, logon.omicronAh)).toBe(0)
+    expect(phonemeDistance(heard({ 1: 'ɑ' }), logon.classes, logon.omicronAh)).toBe(0)
+    expect(phonemeDistance(heard({ 1: 'ɔ' }), logon.classes, logon.omicronAh)).toBe(0)
+    expect(phonemeDistance(heard({ 1: 'e' }), logon.classes, logon.omicronAh)).toBeGreaterThan(0)
+    const closed = phonemeDistance(heard({ 3: 'a' }), logon.classes, logon.omicronAh)
+    expect(closed).toBeGreaterThan(0)
+    const father = expectPronunciation('πατήρ')
+    const alphaAsO = father.classes.map((token, index) => (index === father.classes.indexOf('a') ? 'o' : token))
+    expect(phonemeDistance(alphaAsO, father.classes, father.omicronAh)).toBeGreaterThan(0)
+    const distance = phonemeDistance(heard({ 3: 'e', 4: 'm' }), logon.classes, logon.omicronAh)
+    expect(
+      passesScores({
+        respellingPlain: logon.analysis.respellingPlain,
+        distance,
+        nuclei: logon.analysis.syllables.length,
+        syllableCount: logon.analysis.syllables.length,
+        classCount: logon.classes.length,
+      }),
+    ).toBe(false)
+  })
 })

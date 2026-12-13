@@ -2,7 +2,7 @@ import { createHash } from 'crypto'
 
 import type { MicroUsd } from './cost'
 import { addMicroUsd, costMicroUsd, wouldExceedSpendCap } from './cost'
-import { expectPronunciation, passesScores } from './passGate'
+import { expectPronunciation, passesScores, scoreTake } from './passGate'
 
 export type StateRow = {
   textHash: string
@@ -151,6 +151,46 @@ export function planFormTakes(input: {
   return { synthesize: [], uploadTake: best.take, flag: false, missingAudio: false }
 }
 
+export function hearingKey(textHash: string, take: number): string {
+  return `${textHash}:${take}`
+}
+
+export function rescoreFromHearings(
+  rows: readonly StateRow[],
+  hearings: ReadonlyMap<string, { classes: readonly string[]; nuclei: number; stress: number | null }>,
+): { rows: StateRow[]; flipped: number; unscored: number } {
+  let flipped = 0
+  let unscored = 0
+  const next = rows.map((row) => {
+    const heard = hearings.get(hearingKey(row.textHash, row.take))
+    if (!heard) {
+      unscored += 1
+      return row
+    }
+    const pronunciation = expectPronunciation(row.form)
+    const scored = scoreTake({
+      respellingPlain: row.respellingPlain,
+      heard: heard.classes,
+      expected: pronunciation.classes,
+      nuclei: heard.nuclei,
+      syllableCount: pronunciation.analysis.syllables.length,
+      expectedStress: pronunciation.analysis.stressSyllable,
+      heardStress: heard.stress,
+      omicronAh: pronunciation.omicronAh,
+    })
+    if (scored.pass !== row.passed) flipped += 1
+    return {
+      ...row,
+      passed: scored.pass,
+      distance: scored.distance,
+      nuclei: heard.nuclei,
+      syllables: pronunciation.analysis.syllables.length,
+      heardStress: heard.stress,
+    }
+  })
+  return { rows: next, flipped, unscored }
+}
+
 export function applyStoredPass(row: StateRow): StateRow {
   const passed = passesScores({
     respellingPlain: row.respellingPlain,
@@ -213,6 +253,7 @@ export type RetryJob = {
   clipKey: string
   form: string
   classes: readonly string[]
+  omicronAh: readonly boolean[]
   syllableCount: number
   stressSyllable: number
   nextTakes: readonly number[]
@@ -268,6 +309,7 @@ export function planRetryFailed(input: {
       clipKey: sample.clipKey,
       form: sample.form,
       classes: pronunciation.classes,
+      omicronAh: pronunciation.omicronAh,
       syllableCount: pronunciation.analysis.syllables.length,
       stressSyllable: pronunciation.analysis.stressSyllable,
       nextTakes,

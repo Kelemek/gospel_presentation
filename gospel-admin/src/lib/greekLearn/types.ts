@@ -51,6 +51,7 @@ export type GreekLearnAnalysis = {
   ipa: string
   ipaTts: string
   ssmlIpa: string
+  ahOmicronTokIndexes: number[]
 }
 
 export type LearnLanguageId = 'grc'

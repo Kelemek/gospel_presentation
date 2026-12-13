@@ -7,18 +7,21 @@ import {
   subMicroUsd,
   wouldExceedSpendCap,
 } from '../cost'
+import { expectPronunciation } from '../passGate'
 import {
   addSpend,
   applyStoredPass,
+  hearingKey,
   nextSpendAllowed,
   parseStateFile,
   planFormTakes,
   planRescore,
   planRetryFailed,
+  rescoreFromHearings,
   spentFromRows,
   takeTextHash,
+  type StateRow,
 } from '../state'
-import type { StateRow } from '../state'
 
 function row(partial: Partial<StateRow> & Pick<StateRow, 'take' | 'passed' | 'distance'>): StateRow {
   return {
@@ -285,6 +288,67 @@ describe('greek learn rescore', () => {
     })
     expect(passing.jobs).toEqual([])
     expect(passing.failingForms).toBe(0)
+  })
+
+  it('rescores a cached hearing and uploads every form that shares the respelling', () => {
+    const logon = expectPronunciation('λόγον')
+    const stored = row({
+      take: 1,
+      passed: false,
+      distance: 0.8,
+      form: 'λόγον',
+      respellingPlain: logon.analysis.respellingPlain,
+      clipKey: 'logon',
+      textHash: 'logon-hash',
+      nuclei: 1,
+      syllables: 1,
+    })
+    const heard = logon.classes.map((token, index) => (logon.omicronAh[index] ? 'a' : token))
+    const rescored = rescoreFromHearings(
+      [stored],
+      new Map([[hearingKey(stored.textHash, stored.take), { classes: heard, nuclei: 2, stress: 0 }]]),
+    )
+    expect(rescored.flipped).toBe(1)
+    expect(rescored.unscored).toBe(0)
+    expect(rescored.rows[0]?.passed).toBe(true)
+    expect(rescored.rows[0]?.distance).toBe(0)
+    const shared = planRescore(rescored.rows, new Set(['logon']), () => true, [
+      { clipKey: 'logon', respellingPlain: logon.analysis.respellingPlain },
+      { clipKey: 'logon-shared', respellingPlain: logon.analysis.respellingPlain },
+    ])
+    expect(shared.upload.map((item) => item.clipKey)).toEqual(['logon-shared'])
+    const kept = rescoreFromHearings([stored], new Map())
+    expect(kept.unscored).toBe(1)
+    expect(kept.rows[0]).toEqual(stored)
+    const vowelError = logon.classes.map((token, index) => (index === 3 ? 'e' : index === 4 ? 'm' : token))
+    const failed = rescoreFromHearings(
+      [stored],
+      new Map([[hearingKey(stored.textHash, stored.take), { classes: vowelError, nuclei: 2, stress: 0 }]]),
+    )
+    expect(failed.rows[0]?.passed).toBe(false)
+    expect(failed.rows[0]?.distance).toBeGreaterThan(0)
+  })
+
+  it('turns a stored diphthong miss into a pass when the hearing is already normalized', () => {
+    const autoi = expectPronunciation('αὐτοί')
+    const stored = row({
+      take: 2,
+      passed: false,
+      distance: 0.67,
+      form: 'αὐτοί',
+      respellingPlain: autoi.analysis.respellingPlain,
+      clipKey: 'autoi',
+      textHash: 'autoi-hash',
+      nuclei: 2,
+      syllables: 2,
+    })
+    const rescored = rescoreFromHearings(
+      [stored],
+      new Map([[hearingKey(stored.textHash, stored.take), { classes: ['au', 't', 'oi'], nuclei: 2, stress: 1 }]]),
+    )
+    expect(rescored.rows[0]?.passed).toBe(true)
+    expect(rescored.rows[0]?.distance).toBe(0)
+    expect(applyStoredPass(stored).passed).toBe(false)
   })
 
   it('reports missing audio for the best passing take when the file is gone', () => {

@@ -5,6 +5,7 @@ export const PHONEME_DISTANCE_LIMIT = 0.2
 export const ONE_EDIT_MAX_PHONEMES = 4
 
 const VOWEL_LETTER = new Set(['a', 'e', 'i', 'o', 'u', 'y', 'é'])
+const OMICRON_AH_HEARD = new Set(['a', 'o', 'ɔ', 'ɑ', 'ɔː', 'ɑː'])
 
 const CLASS_BY_KEY: Record<string, readonly string[]> = {
   α: ['a'],
@@ -60,7 +61,16 @@ export function hiatusJoins(respellingPlain: string): number {
   return joins
 }
 
-export function editDistance(heard: readonly string[], expected: readonly string[]): number {
+function tokensMatch(heardToken: string, expectedToken: string, fold: boolean): boolean {
+  if (heardToken === expectedToken) return true
+  return fold && expectedToken === 'o' && OMICRON_AH_HEARD.has(heardToken)
+}
+
+export function editDistance(
+  heard: readonly string[],
+  expected: readonly string[],
+  omicronAh: readonly boolean[] = [],
+): number {
   const cols = expected.length + 1
   const prev = new Array<number>(cols)
   const cur = new Array<number>(cols)
@@ -69,7 +79,7 @@ export function editDistance(heard: readonly string[], expected: readonly string
     cur[0] = i
     const heardToken = heard[i - 1]
     for (let j = 1; j < cols; j++) {
-      const swap = heardToken === expected[j - 1] ? 0 : 1
+      const swap = tokensMatch(heardToken, expected[j - 1], omicronAh[j - 1] === true) ? 0 : 1
       const insert = cur[j - 1] + 1
       const drop = prev[j] + 1
       const replace = prev[j - 1] + swap
@@ -80,9 +90,13 @@ export function editDistance(heard: readonly string[], expected: readonly string
   return prev[cols - 1]
 }
 
-export function phonemeDistance(heard: readonly string[], expected: readonly string[]): number {
+export function phonemeDistance(
+  heard: readonly string[],
+  expected: readonly string[],
+  omicronAh: readonly boolean[] = [],
+): number {
   if (expected.length === 0) return heard.length === 0 ? 0 : 1
-  return editDistance(heard, expected) / expected.length
+  return editDistance(heard, expected, omicronAh) / expected.length
 }
 
 export function distanceWithinRule(distance: number, classCount: number | undefined): boolean {
@@ -131,8 +145,9 @@ export function scoreTake(input: {
   syllableCount: number
   expectedStress: number
   heardStress: number | null
+  omicronAh?: readonly boolean[]
 }): { pass: boolean; distance: number; stressContradicted: boolean } {
-  const distance = phonemeDistance(input.heard, input.expected)
+  const distance = phonemeDistance(input.heard, input.expected, input.omicronAh ?? [])
   const stressContradicted = stressIsContradicted(input.expectedStress, input.heardStress)
   return {
     pass: passesScores({
@@ -167,10 +182,22 @@ export function expectedClasses(analysis: GreekLearnAnalysis): string[] {
   return tokens
 }
 
+export function omicronAhMask(analysis: GreekLearnAnalysis): boolean[] {
+  const ah = new Set(analysis.ahOmicronTokIndexes)
+  const mask: boolean[] = []
+  for (const chunk of analysis.chunks) {
+    const tokens = classesForChunk(chunk)
+    const fold = ah.has(chunk.tokIndex)
+    for (const token of tokens) mask.push(fold && token === 'o')
+  }
+  return mask
+}
+
 export function expectPronunciation(form: string): {
   analysis: GreekLearnAnalysis
   classes: string[]
+  omicronAh: boolean[]
 } {
   const analysis = analyze(form)
-  return { analysis, classes: expectedClasses(analysis) }
+  return { analysis, classes: expectedClasses(analysis), omicronAh: omicronAhMask(analysis) }
 }

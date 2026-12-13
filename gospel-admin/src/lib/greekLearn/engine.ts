@@ -43,9 +43,10 @@ type SyllablePiece = {
   ipaTts: string
   key?: string
   vowel?: boolean
+  tokIndex?: number
 }
 
-type TtsBit = { key?: string; vowel: boolean; alt: string }
+type TtsBit = { key?: string; vowel: boolean; alt: string; tokIndex: number }
 
 const GAMMA_NASAL_SOUND: SoundRow = [
   'n as in ring (nasal γ before ξ/χ)',
@@ -313,6 +314,7 @@ export function analyze(
         key: c.key,
         vowel: !!c.vowel,
         alt: c.alt,
+        tokIndex: c.tokIndex ?? -1,
       })
     }
   }
@@ -325,6 +327,9 @@ export function analyze(
         alt: c.resp.slice(1),
         ipa: c.ipa.slice(1),
         ipaTts: c.ipaTts.slice(1),
+        key: c.key,
+        vowel: c.vowel,
+        tokIndex: c.tokIndex,
       })
     } else {
       add(parts[si], c)
@@ -335,6 +340,7 @@ export function analyze(
     .join('-')
   const mark = (k: 'ipa' | 'ipaTts') =>
     parts.map((p, i) => (i === stressIdx ? 'ˈ' : '') + p[k]).join('')
+  const ahOmicronTokIndexes: number[] = []
   const respellingPlain = ttsBits
     .map((bits, si) => {
       const closed = bits.length > 0 && !bits[bits.length - 1].vowel
@@ -344,7 +350,9 @@ export function analyze(
           const atEnd = last && bi === bits.length - 1
           const prev = bits[bi - 1]
           if (b.key === 'ο' && TTS['ο'] == null) {
-            return closed ? 'o' : si === stressIdx ? 'ah' : 'uh'
+            const spelled = closed ? 'o' : si === stressIdx ? 'ah' : 'uh'
+            if (spelled === 'ah' && b.tokIndex >= 0) ahOmicronTokIndexes.push(b.tokIndex)
+            return spelled
           }
           if (b.key === 'ε') {
             return !closed && prev && prev.alt.endsWith('h') ? 'é' : 'eh'
@@ -377,5 +385,6 @@ export function analyze(
     ipa,
     ipaTts,
     ssmlIpa: ipaTts,
+    ahOmicronTokIndexes,
   }
 }

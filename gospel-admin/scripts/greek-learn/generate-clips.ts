@@ -39,11 +39,13 @@ import { ScorePool } from './scorePool'
 import {
   addSpend,
   applyStoredPass,
+  hearingKey,
   nextSpendAllowed,
   parseStateFile,
   planFormTakes,
   planRescore,
   planRetryFailed,
+  rescoreFromHearings,
   takeTextHash,
 } from './state'
 import type { RetryJob, StateRow } from './state'
@@ -249,6 +251,56 @@ function writeState(rows: readonly StateRow[]): void {
   fs.renameSync(tmp, STATE_PATH)
 }
 
+async function runRescoreAudio(args: GenerateArgs): Promise<void> {
+  assertRealRunTools()
+  const stateRows = fs.existsSync(STATE_PATH) ? parseStateFile(fs.readFileSync(STATE_PATH, 'utf8')) : []
+  const cpus = os.cpus().length
+  const scoreWorkers = args.scoreWorkers ?? defaultScoreWorkers(cpus)
+  const scoreThreads = threadsPerScoreWorker(cpus, scoreWorkers)
+  const pool = new ScorePool(
+    'python3',
+    [SCORE_SCRIPT, '--serve', '--threads', String(scoreThreads)],
+    scoreWorkers,
+    scoreThreads,
+  )
+  const hearings = new Map<string, { classes: string[]; nuclei: number; stress: number | null }>()
+  try {
+    for (const row of stateRows) {
+      const file = takeFile(row.textHash, row.take)
+      if (!fs.existsSync(file)) continue
+      hearings.set(hearingKey(row.textHash, row.take), await pool.score(file))
+    }
+  } finally {
+    await pool.stop()
+  }
+  const rescored = rescoreFromHearings(stateRows, hearings)
+  if (hearings.size > 0) writeState(rescored.rows)
+  const catalog = loadCatalog()
+  const published = rescored.rows.some((row) => row.passed)
+    ? await listPublishedClipKeys(supabaseOrigin(), requireEnv('SUPABASE_SERVICE_KEY'))
+    : new Set<string>()
+  const plan = planRescore(
+    rescored.rows,
+    published,
+    (row) => fs.existsSync(takeFile(row.textHash, row.take)),
+    catalog,
+  )
+  if (plan.upload.length > 0) {
+    const ffmpeg = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' })
+    if (ffmpeg.status !== 0) throw new Error('ffmpeg is not available')
+    const key = requireEnv('SUPABASE_SERVICE_KEY')
+    const origin = supabaseOrigin()
+    for (const row of plan.upload) {
+      const dest = encodedFile(row.clipKey)
+      encodeClip(takeFile(row.textHash, row.take), dest)
+      await uploadClip(origin, key, row.clipKey, dest)
+    }
+  }
+  process.stdout.write(
+    `rescore-audio rows ${rescored.rows.length}\nflipped ${rescored.flipped}\nunscored ${rescored.unscored}\nupload ${plan.upload.length}\nmissingAudio ${plan.missingAudio.length}\n`,
+  )
+}
+
 async function runRescore(): Promise<void> {
   const stateRows = fs.existsSync(STATE_PATH) ? parseStateFile(fs.readFileSync(STATE_PATH, 'utf8')) : []
   const rescored = stateRows.map(applyStoredPass)
@@ -375,6 +427,7 @@ async function runRetry(args: GenerateArgs): Promise<void> {
           syllableCount: job.syllableCount,
           expectedStress: job.stressSyllable,
           heardStress: heard.stress,
+          omicronAh: job.omicronAh,
         })
         const row: StateRow = {
           textHash: job.textHash,
@@ -465,6 +518,11 @@ async function main(): Promise<void> {
   }
   const blocked = runtimeBlockReason(process.env)
   if (blocked) throw new Error(`Refusing to run because ${blocked} is set`)
+
+  if (args.rescoreAudio) {
+    await runRescoreAudio(args)
+    return
+  }
 
   if (args.rescore) {
     await runRescore()
@@ -606,6 +664,7 @@ async function main(): Promise<void> {
           syllableCount: form.syllableCount,
           expectedStress: form.stressSyllable,
           heardStress: heard.stress,
+          omicronAh: form.omicronAh,
         })
         const row: StateRow = {
           textHash,

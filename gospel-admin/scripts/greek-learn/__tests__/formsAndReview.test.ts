@@ -22,6 +22,7 @@ function form(partial: Partial<GreekForm> & Pick<GreekForm, 'clipKey' | 'form' |
   return {
     respellingPlain: 'x'.repeat(partial.characters),
     classes: [],
+    omicronAh: [],
     syllableCount: 1,
     stressSyllable: -1,
     ...partial,
@@ -129,6 +130,10 @@ describe('greek learn cli', () => {
     expect(parseArgs([]).rescore).toBe(false)
     expect(parseArgs(['--score-workers', '3']).scoreWorkers).toBe(3)
     expect(parseArgs(['--rescore']).rescore).toBe(true)
+    expect(parseArgs(['--rescore-audio']).rescoreAudio).toBe(true)
+    expect(() => parseArgs(['--rescore-audio', '--rescore'])).toThrow(
+      '--rescore-audio cannot be combined with --rescore or --retry-failed',
+    )
     expect(parseArgs(['--retry-failed']).retryFailed).toBe(true)
     expect(parseArgs(['--retry-failed']).extraTakes).toBe(3)
     expect(parseArgs(['--retry-failed', '--extra-takes', '2']).extraTakes).toBe(2)

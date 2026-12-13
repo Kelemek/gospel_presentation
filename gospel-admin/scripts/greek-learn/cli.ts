@@ -23,6 +23,7 @@ export type GenerateArgs = {
   voice: string
   scoreWorkers: number | null
   rescore: boolean
+  rescoreAudio: boolean
   retryFailed: boolean
   extraTakes: number
   help: boolean
@@ -43,6 +44,7 @@ export function defaultArgs(): GenerateArgs {
     voice: DEFAULT_VOICE,
     scoreWorkers: null,
     rescore: false,
+    rescoreAudio: false,
     retryFailed: false,
     extraTakes: DEFAULT_TAKES,
     help: false,
@@ -115,6 +117,9 @@ export function parseArgs(argv: readonly string[]): GenerateArgs {
       case '--rescore':
         args.rescore = true
         break
+      case '--rescore-audio':
+        args.rescoreAudio = true
+        break
       case '--retry-failed':
         args.retryFailed = true
         break
@@ -154,6 +159,9 @@ export function parseArgs(argv: readonly string[]): GenerateArgs {
   if (!args.voice) throw new Error('--voice cannot be empty')
   if (args.rescore && args.retryFailed) {
     throw new Error('--rescore and --retry-failed cannot be combined')
+  }
+  if (args.rescoreAudio && (args.rescore || args.retryFailed)) {
+    throw new Error('--rescore-audio cannot be combined with --rescore or --retry-failed')
   }
   if (extraTakesGiven && !args.retryFailed) {
     throw new Error('--extra-takes requires --retry-failed')
@@ -233,7 +241,7 @@ export function helpText(): string {
     'Generate Greek Learn clips from New Testament STEPBible forms.',
     'Cost model: characters × takes × $15 / 1,000,000. Hard cap $20.',
     'Early stop is the default. --no-early-stop records every take and keeps the best.',
-    'Flags: --dry-run --voice --takes --top --limit --only --concurrency --score-workers --rescore',
+    'Flags: --dry-run --voice --takes --top --limit --only --concurrency --score-workers --rescore --rescore-audio',
     '--retry-failed --extra-takes N --max-chars --no-early-stop --review-pack N --prune --help',
   ].join('\n')
 }
