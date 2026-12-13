@@ -214,11 +214,11 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
             ) : null}
           </div>
 
-          <div data-tour="toc-scripture-reader" className={itemClassName}>
+          <div data-tour="toc-bible-reader" className={itemClassName}>
             <button
               type="button"
-              id="scripture-reader"
-              data-tour="toc-scripture-reader-toggle"
+              id="bible-reader"
+              data-tour="toc-bible-reader-toggle"
               onClick={() => setIsScriptureReaderOpen(!isScriptureReaderOpen)}
               className={itemRowClassName}
               aria-expanded={isScriptureReaderOpen}
@@ -231,13 +231,13 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
                   d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
                 />
               </svg>
-              <span className="font-medium">Scripture reader</span>
+              <span className="font-medium">Bible Reader</span>
               <Chevron expanded={isScriptureReaderOpen} />
             </button>
             {isScriptureReaderOpen ? (
               <div
-                data-tour="toc-scripture-reader-panel"
-                aria-labelledby="scripture-reader"
+                data-tour="toc-bible-reader-panel"
+                aria-labelledby="bible-reader"
                 className="bg-slate-50 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-600"
               >
                 <div className="border-b border-slate-100 dark:border-slate-600">

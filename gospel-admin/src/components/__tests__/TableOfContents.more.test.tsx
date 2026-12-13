@@ -46,8 +46,8 @@ function settingsPanel(): HTMLElement {
   return panel
 }
 
-function openScriptureReaderSection() {
-  fireEvent.click(screen.getByRole('button', { name: /^Scripture reader$/i }))
+function openBibleReaderSection() {
+  fireEvent.click(screen.getByRole('button', { name: /^Bible Reader$/i }))
 }
 
 // Mock Next.js router like the primary TableOfContents tests do
@@ -655,7 +655,7 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
     })
 
-    it('lists Bible Translation, Scripture reader, Theme, Text size, Keep screen awake, then Print Version', () => {
+    it('lists Bible Translation, Bible Reader, Theme, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -664,10 +664,10 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute('aria-expanded', 'true')
       const panel = within(settingsPanel())
       const translation = panel.getByRole('button', { name: /Bible Translation/i })
-      const scriptureReader = panel.getByRole('button', { name: /^Scripture reader$/i })
+      const bibleReader = panel.getByRole('button', { name: /^Bible Reader$/i })
       const items = [
         translation,
-        scriptureReader,
+        bibleReader,
         panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Text size/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
@@ -676,22 +676,22 @@ describe('TableOfContents additional behaviors', () => {
       items.slice(1).forEach((item, i) => {
         expect(items[i].compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       })
-      expect(scriptureReader).toHaveAttribute('data-tour', 'toc-scripture-reader-toggle')
-      expect(scriptureReader).toHaveAttribute('aria-expanded', 'false')
+      expect(bibleReader).toHaveAttribute('data-tour', 'toc-bible-reader-toggle')
+      expect(bibleReader).toHaveAttribute('aria-expanded', 'false')
       expect(panel.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
     })
 
-    it('expands and collapses Scripture reader and exposes switches inside the panel', () => {
+    it('expands and collapses Bible Reader and exposes switches inside the panel', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
       openSettings()
-      const scriptureReader = screen.getByRole('button', { name: /^Scripture reader$/i })
-      expect(scriptureReader).toHaveAttribute('aria-expanded', 'false')
+      const bibleReader = screen.getByRole('button', { name: /^Bible Reader$/i })
+      expect(bibleReader).toHaveAttribute('aria-expanded', 'false')
 
-      openScriptureReaderSection()
-      expect(scriptureReader).toHaveAttribute('aria-expanded', 'true')
-      const readerPanel = document.querySelector('[data-tour="toc-scripture-reader-panel"]')
+      openBibleReaderSection()
+      expect(bibleReader).toHaveAttribute('aria-expanded', 'true')
+      const readerPanel = document.querySelector('[data-tour="toc-bible-reader-panel"]')
       expect(readerPanel).toBeInTheDocument()
 
       const verseNumbers = screen.getByRole('switch', { name: /Verse numbers/i })
@@ -701,8 +701,8 @@ describe('TableOfContents additional behaviors', () => {
       expect(verseNumbers).toHaveAccessibleDescription('Show verse numbers')
       expect(redLetter).toHaveAccessibleDescription('Words of Jesus in red')
 
-      openScriptureReaderSection()
-      expect(scriptureReader).toHaveAttribute('aria-expanded', 'false')
+      openBibleReaderSection()
+      expect(bibleReader).toHaveAttribute('aria-expanded', 'false')
       expect(screen.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
       expect(settingsPanel()).toBeInTheDocument()
     })
@@ -712,7 +712,7 @@ describe('TableOfContents additional behaviors', () => {
       renderToc(<TableOfContents sections={[]} />)
 
       openSettings()
-      openScriptureReaderSection()
+      openBibleReaderSection()
       const toggle = screen.getByRole('switch', { name: /Verse numbers/i })
       expect(toggle).toHaveAttribute('aria-checked', 'true')
 
@@ -731,7 +731,7 @@ describe('TableOfContents additional behaviors', () => {
       renderToc(<TableOfContents sections={[]} />)
 
       openSettings()
-      openScriptureReaderSection()
+      openBibleReaderSection()
       const toggle = screen.getByRole('switch', { name: /Red letter/i })
       expect(toggle).toHaveAttribute('aria-checked', 'true')
 
@@ -752,7 +752,7 @@ describe('TableOfContents additional behaviors', () => {
       renderToc(<TableOfContents sections={[]} />)
 
       openSettings()
-      openScriptureReaderSection()
+      openBibleReaderSection()
       expect(screen.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('aria-checked', 'false')
       expect(screen.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('aria-checked', 'false')
     })
