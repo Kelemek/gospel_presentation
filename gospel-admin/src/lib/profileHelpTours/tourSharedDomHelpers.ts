@@ -203,23 +203,33 @@ export function closeScriptureReaderOptionsForTour(): void {
     ?.click()
 }
 
-function scriptureReaderOptionsCheckbox(
-  selector: string
-): HTMLInputElement | null {
-  const row = document.querySelector<HTMLElement>(selector)
-  return row?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null
+function scriptureReaderOptionsSwitch(selector: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(selector)
+}
+
+function setScriptureReaderOptionsSwitchChecked(
+  selector: string,
+  checked: boolean
+): void {
+  const control = scriptureReaderOptionsSwitch(selector)
+  if (!control || control.getAttribute('role') !== 'switch') return
+  const isChecked = control.getAttribute('aria-checked') === 'true'
+  if (isChecked === checked) return
+  control.click()
 }
 
 export function setScriptureReaderTourVerseNumbersChecked(checked: boolean): void {
-  const input = scriptureReaderOptionsCheckbox(tourSelectors.SCRIPTURE_READER_OPTIONS_VERSE_NUMBERS)
-  if (!input || input.checked === checked) return
-  input.click()
+  setScriptureReaderOptionsSwitchChecked(
+    tourSelectors.SCRIPTURE_READER_OPTIONS_VERSE_NUMBERS,
+    checked
+  )
 }
 
 export function setScriptureReaderTourRedLetterChecked(checked: boolean): void {
-  const input = scriptureReaderOptionsCheckbox(tourSelectors.SCRIPTURE_READER_OPTIONS_RED_LETTER)
-  if (!input || input.checked === checked) return
-  input.click()
+  setScriptureReaderOptionsSwitchChecked(
+    tourSelectors.SCRIPTURE_READER_OPTIONS_RED_LETTER,
+    checked
+  )
 }
 
 export type ScriptureReaderTourDisplayPrefsSnapshot = {
@@ -234,7 +244,7 @@ export function captureScriptureReaderTourDisplayPrefs(): ScriptureReaderTourDis
   }
 }
 
-/** Restore device reader display prefs after the Bible Reader tour demo (storage + open panel checkboxes). */
+/** Restore device reader display prefs after the Bible Reader tour demo (storage + open panel switches). */
 export function restoreScriptureReaderTourDisplayPrefs(
   snapshot: ScriptureReaderTourDisplayPrefsSnapshot | null
 ): void {

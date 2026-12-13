@@ -17,6 +17,14 @@ import {
 } from '@/lib/publicResourcesMenuClient'
 import { getScreenWakeLockSnapshot, resetScreenWakeLockForTests } from '@/lib/screenWakeLock'
 import { installFakeScreenWakeLock, uninstallFakeScreenWakeLock } from '@/lib/testing/fakeScreenWakeLock'
+import {
+  SCRIPTURE_SHOW_VERSE_NUMBERS_STORAGE_KEY,
+  writeScriptureShowVerseNumbersToStorage,
+} from '@/lib/scriptureVerseNumbersPreference'
+import {
+  SCRIPTURE_SHOW_WORDS_OF_CHRIST_STORAGE_KEY,
+  writeScriptureShowWordsOfChristToStorage,
+} from '@/lib/scriptureWordsOfChristPreference'
 
 function renderToc(ui: React.ReactElement) {
   return render(
@@ -36,6 +44,10 @@ function settingsPanel(): HTMLElement {
   const panel = document.querySelector<HTMLElement>('[data-tour="toc-settings-panel"]')
   if (!panel) throw new Error('Settings panel is not open')
   return panel
+}
+
+function openBibleReaderSection() {
+  fireEvent.click(screen.getByRole('button', { name: /^Bible Reader$/i }))
 }
 
 // Mock Next.js router like the primary TableOfContents tests do
@@ -640,9 +652,10 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.queryByRole('button', { name: /Text size/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Print Version/i })).not.toBeInTheDocument()
       expect(screen.queryByRole('switch', { name: /Keep screen awake/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
     })
 
-    it('lists Bible Translation, Theme, Text size, Keep screen awake, then Print Version', () => {
+    it('lists Bible Translation, Bible Reader, Theme, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -650,8 +663,11 @@ describe('TableOfContents additional behaviors', () => {
 
       expect(screen.getByRole('button', { name: /^Settings$/ })).toHaveAttribute('aria-expanded', 'true')
       const panel = within(settingsPanel())
+      const translation = panel.getByRole('button', { name: /Bible Translation/i })
+      const bibleReader = panel.getByRole('button', { name: /^Bible Reader$/i })
       const items = [
-        panel.getByRole('button', { name: /Bible Translation/i }),
+        translation,
+        bibleReader,
         panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Text size/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
@@ -660,6 +676,87 @@ describe('TableOfContents additional behaviors', () => {
       items.slice(1).forEach((item, i) => {
         expect(items[i].compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       })
+      expect(bibleReader).toHaveAttribute('data-tour', 'toc-bible-reader-toggle')
+      expect(bibleReader).toHaveAttribute('aria-expanded', 'false')
+      expect(panel.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
+    })
+
+    it('expands and collapses Bible Reader and exposes switches inside the panel', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      const bibleReader = screen.getByRole('button', { name: /^Bible Reader$/i })
+      expect(bibleReader).toHaveAttribute('aria-expanded', 'false')
+
+      openBibleReaderSection()
+      expect(bibleReader).toHaveAttribute('aria-expanded', 'true')
+      const readerPanel = document.querySelector('[data-tour="toc-bible-reader-panel"]')
+      expect(readerPanel).toBeInTheDocument()
+
+      const verseNumbers = screen.getByRole('switch', { name: /Verse numbers/i })
+      const redLetter = screen.getByRole('switch', { name: /Red letter/i })
+      expect(verseNumbers).toHaveAttribute('data-tour', 'toc-verse-numbers')
+      expect(redLetter).toHaveAttribute('data-tour', 'toc-red-letter')
+      expect(verseNumbers).toHaveAccessibleDescription('Show verse numbers')
+      expect(redLetter).toHaveAccessibleDescription('Words of Jesus in red')
+      const redLetterIcon = redLetter.querySelector('[data-tour="toc-red-letter-icon"]')
+      expect(redLetterIcon).toHaveClass('h-5', 'w-5', 'text-red-700', 'dark:text-red-400')
+
+      openBibleReaderSection()
+      expect(bibleReader).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
+      expect(settingsPanel()).toBeInTheDocument()
+    })
+
+    it('Verse numbers switch flips aria-checked and saves without closing the menu', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      openBibleReaderSection()
+      const toggle = screen.getByRole('switch', { name: /Verse numbers/i })
+      expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+      fireEvent.click(toggle)
+      expect(screen.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('aria-checked', 'false')
+      expect(localStorage.getItem(SCRIPTURE_SHOW_VERSE_NUMBERS_STORAGE_KEY)).toBe('false')
+      expect(settingsPanel()).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('switch', { name: /Verse numbers/i }))
+      expect(screen.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('aria-checked', 'true')
+      expect(localStorage.getItem(SCRIPTURE_SHOW_VERSE_NUMBERS_STORAGE_KEY)).toBe('true')
+    })
+
+    it('Red letter switch flips aria-checked and saves without closing the menu', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      openBibleReaderSection()
+      const toggle = screen.getByRole('switch', { name: /Red letter/i })
+      expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+      fireEvent.click(toggle)
+      expect(screen.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('aria-checked', 'false')
+      expect(localStorage.getItem(SCRIPTURE_SHOW_WORDS_OF_CHRIST_STORAGE_KEY)).toBe('false')
+      expect(settingsPanel()).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('switch', { name: /Red letter/i }))
+      expect(screen.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('aria-checked', 'true')
+      expect(localStorage.getItem(SCRIPTURE_SHOW_WORDS_OF_CHRIST_STORAGE_KEY)).toBe('true')
+    })
+
+    it('reflects reader display preferences written outside the Settings menu', () => {
+      writeScriptureShowVerseNumbersToStorage(false)
+      writeScriptureShowWordsOfChristToStorage(false)
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      openBibleReaderSection()
+      expect(screen.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('aria-checked', 'false')
+      expect(screen.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('aria-checked', 'false')
     })
 
     it('Theme toggle shows the current theme and lists an icon and name for each choice', () => {
