@@ -71,8 +71,6 @@ def passes(row):
         return False
     if not (syllables - joins <= nuclei <= syllables):
         return False
-    if row["stressContradicted"]:
-        return False
     return True
 
 

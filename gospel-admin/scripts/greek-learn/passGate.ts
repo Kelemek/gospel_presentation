@@ -94,18 +94,25 @@ export function stressIsContradicted(expectedStress: number, heardStress: number
   return heardStress !== expectedStress
 }
 
+export const PASS_RULE = 'distance-and-syllables' as const
+
 export function passesScores(input: {
   respellingPlain: string
   distance: number
   nuclei: number
   syllableCount: number
-  stressContradicted: boolean
 }): boolean {
-  return (
-    input.distance <= PHONEME_DISTANCE_LIMIT &&
-    syllableWindowOk(input.syllableCount, input.nuclei, hiatusJoins(input.respellingPlain)) &&
-    !input.stressContradicted
-  )
+  switch (PASS_RULE) {
+    case 'distance-and-syllables':
+      return (
+        input.distance <= PHONEME_DISTANCE_LIMIT &&
+        syllableWindowOk(input.syllableCount, input.nuclei, hiatusJoins(input.respellingPlain))
+      )
+    default: {
+      const unreachable: never = PASS_RULE
+      return unreachable
+    }
+  }
 }
 
 export function scoreTake(input: {
@@ -125,7 +132,6 @@ export function scoreTake(input: {
       distance,
       nuclei: input.nuclei,
       syllableCount: input.syllableCount,
-      stressContradicted,
     }),
     distance,
     stressContradicted,

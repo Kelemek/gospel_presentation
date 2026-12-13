@@ -6,6 +6,7 @@ import path from 'path'
 import {
   expectPronunciation,
   hiatusJoins,
+  PASS_RULE,
   passesScores,
   phonemeDistance,
   stressIsContradicted,
@@ -35,11 +36,15 @@ const FIXTURES = path.join(__dirname, '..', 'fixtures')
 const SCORE_SCRIPT = path.join(__dirname, '..', 'score_takes.py')
 
 const PASS_IDS = [
+  'pilot-00',
+  'pilot-01',
   'pilot-02',
   'pilot-03',
+  'pilot-04',
   'pilot-05',
   'pilot-06',
   'pilot-08',
+  'pilot-10',
   'pilot-11',
   'pilot-12',
   'pilot-13',
@@ -48,8 +53,10 @@ const PASS_IDS = [
   'pilot-20',
   'pilot-21',
   'pilot-23',
+  'pilot-24',
   'pilot-25',
   'pilot-27',
+  'pilot-29',
   'pilot-30',
   'pilot-32',
   'pilot-33',
@@ -58,6 +65,8 @@ const PASS_IDS = [
   'pilot-36',
   'pilot-37',
   'pilot-38',
+  'pilot-39',
+  'pilot-40',
   'pilot-41',
   'pilot-42',
   'pilot-43',
@@ -86,7 +95,6 @@ function storedGate(row: PilotRow): boolean {
     distance: row.dist,
     nuclei: row.nrec,
     syllableCount: row.syl,
-    stressContradicted: row.stress_ok === false,
   })
 }
 
@@ -131,14 +139,12 @@ describe('greek learn pass gate', () => {
       distance: 0.2,
       nuclei: 1,
       syllableCount: 1,
-      stressContradicted: false,
     })
     const over = passesScores({
       respellingPlain: 'kai',
       distance: 0.2 + Number.EPSILON,
       nuclei: 1,
       syllableCount: 1,
-      stressContradicted: false,
     })
     expect(atLimit).toBe(true)
     expect(over).toBe(false)
@@ -152,14 +158,17 @@ describe('greek learn pass gate', () => {
     expect(stressIsContradicted(1, 1)).toBe(false)
   })
 
-  it('fails an extra syllable and a contradicted stress, and ignores a missing stress', () => {
+  it('passes on distance and syllable count under the one pass rule', () => {
+    expect(PASS_RULE).toBe('distance-and-syllables')
+  })
+
+  it('fails an extra syllable and still passes when heard stress disagrees', () => {
     expect(
       passesScores({
         respellingPlain: 'sahl-peenks',
         distance: 0,
         nuclei: 3,
         syllableCount: 2,
-        stressContradicted: false,
       }),
     ).toBe(false)
     expect(
@@ -168,16 +177,15 @@ describe('greek learn pass gate', () => {
         distance: 0.2,
         nuclei: 2,
         syllableCount: 2,
-        stressContradicted: true,
       }),
-    ).toBe(false)
+    ).toBe(true)
+    expect(stressIsContradicted(0, 1)).toBe(true)
     expect(
       passesScores({
         respellingPlain: 'soo',
         distance: 0,
         nuclei: 1,
         syllableCount: 1,
-        stressContradicted: false,
       }),
     ).toBe(true)
   })
@@ -189,7 +197,6 @@ describe('greek learn pass gate', () => {
         distance: 0,
         nuclei: 1,
         syllableCount: 2,
-        stressContradicted: false,
       }),
     ).toBe(true)
     expect(
@@ -198,7 +205,6 @@ describe('greek learn pass gate', () => {
         distance: 0,
         nuclei: 0,
         syllableCount: 2,
-        stressContradicted: false,
       }),
     ).toBe(false)
   })
@@ -221,9 +227,10 @@ describe('greek learn pass gate', () => {
   it('accepts the listening rows whose stored scores meet the gate', () => {
     const passed = pilot.filter(storedGate).map((row) => row.id)
     expect(passed).toEqual(PASS_IDS)
-    for (const id of ['pilot-00', 'pilot-07', 'pilot-18', 'pilot-26']) {
+    for (const id of ['pilot-07', 'pilot-09', 'pilot-18', 'pilot-26']) {
       expect(passed).not.toContain(id)
     }
+    expect(passed).toContain('pilot-00')
   })
 
   it('does not treat a historical bench pass as this gate', () => {
@@ -237,7 +244,6 @@ describe('greek learn pass gate', () => {
           distance: gar.g_dist,
           nuclei: gar.g_nuc,
           syllableCount: gar.syl,
-          stressContradicted: false,
         }),
     ).toBe(false)
   })
@@ -249,21 +255,18 @@ describe('greek learn pass gate', () => {
         distance: 0,
         nuclei: 1,
         syllableCount: 2,
-        stressContradicted: false,
       },
       {
         respellingPlain: 'kai',
         distance: 0.25,
         nuclei: 1,
         syllableCount: 1,
-        stressContradicted: false,
       },
       {
         respellingPlain: 'hoo-pehr',
         distance: 0,
         nuclei: 2,
         syllableCount: 2,
-        stressContradicted: true,
       },
     ]
     const file = path.join(os.tmpdir(), 'greek-learn-gate.json')

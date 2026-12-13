@@ -2,6 +2,7 @@ import { createHash } from 'crypto'
 
 import type { MicroUsd } from './cost'
 import { addMicroUsd, costMicroUsd, wouldExceedSpendCap } from './cost'
+import { passesScores } from './passGate'
 
 export type StateRow = {
   textHash: string
@@ -148,6 +149,40 @@ export function planFormTakes(input: {
     return { synthesize: [], uploadTake: null, flag: false, missingAudio: true }
   }
   return { synthesize: [], uploadTake: best.take, flag: false, missingAudio: false }
+}
+
+export function applyStoredPass(row: StateRow): StateRow {
+  const passed = passesScores({
+    respellingPlain: row.respellingPlain,
+    distance: row.distance,
+    nuclei: row.nuclei,
+    syllableCount: row.syllables,
+  })
+  return passed === row.passed ? row : { ...row, passed }
+}
+
+export function planRescore(
+  rows: readonly StateRow[],
+  published: ReadonlySet<string>,
+  hasAudio: (row: StateRow) => boolean,
+): { rows: StateRow[]; upload: StateRow[]; missingAudio: StateRow[] } {
+  const next = rows.map(applyStoredPass)
+  const byClip = new Map<string, StateRow[]>()
+  for (const row of next) {
+    const group = byClip.get(row.clipKey) ?? []
+    group.push(row)
+    byClip.set(row.clipKey, group)
+  }
+  const upload: StateRow[] = []
+  const missingAudio: StateRow[] = []
+  for (const [clipKey, group] of byClip) {
+    if (published.has(clipKey)) continue
+    const best = bestPassingTake(group)
+    if (!best) continue
+    if (hasAudio(best)) upload.push(best)
+    else missingAudio.push(best)
+  }
+  return { rows: next, upload, missingAudio }
 }
 
 export function nextSpendAllowed(spent: MicroUsd, respellingPlain: string): boolean {

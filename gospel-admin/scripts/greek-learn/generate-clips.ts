@@ -34,7 +34,15 @@ import { benchClipKeys, selectReviewPack } from './reviewPack'
 import type { PackCandidate } from './reviewPack'
 import { EncodeClipError, encodeClip } from './encodeClip'
 import { ScorePool } from './scorePool'
-import { addSpend, nextSpendAllowed, parseStateFile, planFormTakes, takeTextHash } from './state'
+import {
+  addSpend,
+  applyStoredPass,
+  nextSpendAllowed,
+  parseStateFile,
+  planFormTakes,
+  planRescore,
+  takeTextHash,
+} from './state'
 import type { StateRow } from './state'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
@@ -219,6 +227,39 @@ function appendRow(row: StateRow): void {
   fs.appendFileSync(STATE_PATH, `${JSON.stringify(row)}\n`)
 }
 
+function writeState(rows: readonly StateRow[]): void {
+  const body = rows.map((row) => JSON.stringify(row)).join('\n') + (rows.length > 0 ? '\n' : '')
+  const tmp = `${STATE_PATH}.tmp`
+  fs.mkdirSync(path.dirname(STATE_PATH), { recursive: true })
+  fs.writeFileSync(tmp, body)
+  fs.renameSync(tmp, STATE_PATH)
+}
+
+async function runRescore(): Promise<void> {
+  const stateRows = fs.existsSync(STATE_PATH) ? parseStateFile(fs.readFileSync(STATE_PATH, 'utf8')) : []
+  const rescored = stateRows.map(applyStoredPass)
+  const flipped = rescored.reduce((count, row, index) => count + (row.passed === stateRows[index]?.passed ? 0 : 1), 0)
+  if (flipped > 0) writeState(rescored)
+  const published = rescored.some((row) => row.passed)
+    ? await listPublishedClipKeys(supabaseOrigin(), requireEnv('SUPABASE_SERVICE_KEY'))
+    : new Set<string>()
+  const plan = planRescore(rescored, published, (row) => fs.existsSync(takeFile(row.textHash, row.take)))
+  if (plan.upload.length > 0) {
+    const ffmpeg = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' })
+    if (ffmpeg.status !== 0) throw new Error('ffmpeg is not available')
+    const key = requireEnv('SUPABASE_SERVICE_KEY')
+    const origin = supabaseOrigin()
+    for (const row of plan.upload) {
+      const dest = encodedFile(row.clipKey)
+      encodeClip(takeFile(row.textHash, row.take), dest)
+      await uploadClip(origin, key, row.clipKey, dest)
+    }
+  }
+  process.stdout.write(
+    `rescore rows ${rescored.length}\nflipped ${flipped}\nupload ${plan.upload.length}\nmissingAudio ${plan.missingAudio.length}\n`,
+  )
+}
+
 function writeCsv(file: string, header: string, lines: string[]): void {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, `${header}\n${lines.join('\n')}${lines.length ? '\n' : ''}`)
@@ -245,6 +286,11 @@ async function main(): Promise<void> {
   }
   const blocked = runtimeBlockReason(process.env)
   if (blocked) throw new Error(`Refusing to run because ${blocked} is set`)
+
+  if (args.rescore) {
+    await runRescore()
+    return
+  }
 
   if (args.prune && !args.dryRun) {
     const existing = fs.existsSync(STATE_PATH) ? parseStateFile(fs.readFileSync(STATE_PATH, 'utf8')) : []

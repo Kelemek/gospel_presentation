@@ -21,6 +21,7 @@ export type GenerateArgs = {
   earlyStop: boolean
   voice: string
   scoreWorkers: number | null
+  rescore: boolean
   help: boolean
 }
 
@@ -38,6 +39,7 @@ export function defaultArgs(): GenerateArgs {
     earlyStop: true,
     voice: DEFAULT_VOICE,
     scoreWorkers: null,
+    rescore: false,
     help: false,
   }
 }
@@ -103,6 +105,9 @@ export function parseArgs(argv: readonly string[]): GenerateArgs {
       case '--score-workers':
         args.scoreWorkers = readPositiveInt(argv, i, flag)
         i += 1
+        break
+      case '--rescore':
+        args.rescore = true
         break
       case '--max-chars':
         args.maxChars = readPositiveInt(argv, i, flag)
@@ -178,7 +183,7 @@ export function helpText(): string {
     'Generate Greek Learn clips from New Testament STEPBible forms.',
     'Cost model: characters × takes × $15 / 1,000,000. Hard cap $20.',
     'Early stop is the default. --no-early-stop records every take and keeps the best.',
-    'Flags: --dry-run --voice --takes --top --limit --only --concurrency --score-workers',
+    'Flags: --dry-run --voice --takes --top --limit --only --concurrency --score-workers --rescore',
     '--max-chars --no-early-stop --review-pack N --prune --help',
   ].join('\n')
 }

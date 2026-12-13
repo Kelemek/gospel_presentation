@@ -1,3 +1,6 @@
+import fs from 'fs'
+import path from 'path'
+
 import {
   SPEND_CAP_MICRO_USD,
   addMicroUsd,
@@ -7,7 +10,15 @@ import {
   subMicroUsd,
   wouldExceedSpendCap,
 } from '../cost'
-import { addSpend, nextSpendAllowed, parseStateFile, planFormTakes, takeTextHash } from '../state'
+import {
+  addSpend,
+  applyStoredPass,
+  nextSpendAllowed,
+  parseStateFile,
+  planFormTakes,
+  planRescore,
+  takeTextHash,
+} from '../state'
 import type { StateRow } from '../state'
 
 function row(partial: Partial<StateRow> & Pick<StateRow, 'take' | 'passed' | 'distance'>): StateRow {
@@ -144,5 +155,76 @@ describe('greek learn generation state', () => {
     const spent = costMicroUsd(1_333_333, 1)
     expect(nextSpendAllowed(spent, 'a')).toBe(false)
     expect(nextSpendAllowed(costMicroUsd(0, 1), 'kai')).toBe(true)
+  })
+})
+
+describe('greek learn rescore', () => {
+  it('marks a stored take passing from distance and syllables and keeps heard stress', () => {
+    const recorded = row({ take: 1, passed: false, distance: 0.2, heardStress: 0 })
+    const next = applyStoredPass(recorded)
+    expect(next.passed).toBe(true)
+    expect(next.heardStress).toBe(0)
+    expect(next).toMatchObject({
+      textHash: recorded.textHash,
+      clipKey: recorded.clipKey,
+      take: 1,
+      distance: 0.2,
+      nuclei: 2,
+      syllables: 2,
+      form: recorded.form,
+      respellingPlain: recorded.respellingPlain,
+    })
+    expect(applyStoredPass(next)).toBe(next)
+  })
+
+  it('leaves a take failed when the syllable count is still wrong', () => {
+    const recorded = row({ take: 1, passed: false, distance: 0, nuclei: 3, syllables: 2 })
+    expect(applyStoredPass(recorded).passed).toBe(false)
+  })
+
+  it('uploads the closest newly passing take and skips a clip already in the bucket', () => {
+    const failingStress = [
+      row({ take: 1, passed: false, distance: 0.2, heardStress: 0 }),
+      row({ take: 2, passed: false, distance: 0.05, heardStress: 0 }),
+      row({ take: 3, passed: false, distance: 0, nuclei: 3, syllables: 2, heardStress: 0 }),
+    ]
+    const alreadyThere = row({
+      take: 1,
+      passed: false,
+      distance: 0,
+      clipKey: 'published',
+      textHash: 'other',
+      heardStress: 0,
+    })
+    const plan = planRescore([...failingStress, alreadyThere], new Set(['published']), (candidate) => candidate.take === 2)
+    expect(plan.upload.map((candidate) => candidate.take)).toEqual([2])
+    expect(plan.missingAudio).toEqual([])
+    expect(plan.rows.filter((candidate) => candidate.clipKey === 'clip' && candidate.passed).map((candidate) => candidate.take)).toEqual([
+      1, 2,
+    ])
+    const again = planRescore(plan.rows, new Set(['clip', 'published']), () => true)
+    expect(again.upload).toEqual([])
+    expect(again.missingAudio).toEqual([])
+    expect(again.rows).toEqual(plan.rows)
+  })
+
+  it('reports missing audio for the best passing take when the file is gone', () => {
+    const plan = planRescore([row({ take: 2, passed: false, distance: 0.1, heardStress: 1 })], new Set(), () => false)
+    expect(plan.upload).toEqual([])
+    expect(plan.missingAudio).toEqual([expect.objectContaining({ take: 2, passed: true, heardStress: 1 })])
+  })
+
+  it('keeps rescore off the speech API and the phoneme model', () => {
+    const source = fs.readFileSync(path.join(__dirname, '../generate-clips.ts'), 'utf8')
+    const start = source.indexOf('async function runRescore')
+    const end = source.indexOf('function writeCsv')
+    const body = source.slice(start, end)
+    expect(start).toBeGreaterThan(0)
+    expect(end).toBeGreaterThan(start)
+    expect(body).not.toContain('TTS_URL')
+    expect(body).not.toContain('XAI_API_KEY')
+    expect(body).not.toContain('ScorePool')
+    expect(body).not.toContain('score_takes')
+    expect(body).not.toContain('fetchTts')
   })
 })
