@@ -74,5 +74,6 @@
   "The menu has a new Settings group at the bottom. Bible Translation, Text size and Print Version moved there, and a new Keep screen awake switch stops the screen from sleeping while the app is open.",
   "Theme (Light, Blossom, Dark, Black) moved from the top bar into Menu → Settings, and the top-bar buttons are a little bigger on phones.",
   "Bug fix: Fixed the iPhone share sheet popping up a second time after closing it.",
-  "Word study has a new Learn tab for Greek words. See each letter, how to say it in English, and hear the word read aloud."
+  "Word study has a new Learn tab for Greek words. See each letter, how to say it in English, and hear the word read aloud.",
+  "You can turn verse numbers and red-letter words on or off from Settings in the menu, as well as from the scripture reader long-press display options."
 ]

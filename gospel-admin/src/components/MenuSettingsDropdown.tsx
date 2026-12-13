@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Printer } from '@capgo/capacitor-printer'
 import { useTranslation, type BibleTranslation } from '@/contexts/TranslationContext'
@@ -14,6 +14,17 @@ import {
   getScreenWakeLockSnapshot,
   subscribeScreenWakeLock,
 } from '@/lib/screenWakeLock'
+import {
+  readScriptureShowVerseNumbersFromStorage,
+  subscribeScriptureShowVerseNumbers,
+  writeScriptureShowVerseNumbersToStorage,
+} from '@/lib/scriptureVerseNumbersPreference'
+import {
+  readScriptureShowWordsOfChristFromStorage,
+  subscribeScriptureShowWordsOfChrist,
+  writeScriptureShowWordsOfChristToStorage,
+} from '@/lib/scriptureWordsOfChristPreference'
+import { MenuSettingsSwitchRow } from '@/components/MenuSettingsSwitchRow'
 
 const TEXT_SIZE_OPTIONS: ReadonlyArray<{ value: TextSize; label: string }> = [
   { value: 'normal', label: 'Normal' },
@@ -28,9 +39,6 @@ const itemClassName = 'border-b border-slate-100 dark:border-slate-600 last:bord
 
 const itemRowClassName =
   'flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-sm text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors'
-
-const switchRowClassName =
-  'flex w-full cursor-pointer items-start gap-2 px-4 py-3 text-sm text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent'
 
 function Chevron({ expanded }: { expanded: boolean }) {
   return (
@@ -116,8 +124,16 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
     getScreenWakeLockSnapshot,
     getScreenWakeLockServerSnapshot
   )
-  const keepAwakeLabelId = useId()
-  const keepAwakeHelperId = useId()
+  const showVerseNumbers = useSyncExternalStore(
+    subscribeScriptureShowVerseNumbers,
+    readScriptureShowVerseNumbersFromStorage,
+    () => true
+  )
+  const showWordsOfChrist = useSyncExternalStore(
+    subscribeScriptureShowWordsOfChrist,
+    readScriptureShowWordsOfChristFromStorage,
+    () => true
+  )
 
   const handlePrint = async () => {
     if (Capacitor.isNativePlatform()) {
@@ -198,6 +214,39 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
           </div>
 
           <div className={itemClassName}>
+            <MenuSettingsSwitchRow
+              label="Verse numbers"
+              checked={showVerseNumbers}
+              onToggle={() => writeScriptureShowVerseNumbersToStorage(!showVerseNumbers)}
+              dataTour="toc-verse-numbers"
+              icon={
+                <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"
+                  />
+                </svg>
+              }
+            />
+          </div>
+
+          <div className={itemClassName}>
+            <MenuSettingsSwitchRow
+              label="Red letter"
+              checked={showWordsOfChrist}
+              onToggle={() => writeScriptureShowWordsOfChristToStorage(!showWordsOfChrist)}
+              dataTour="toc-red-letter"
+              icon={
+                <svg className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" fill="currentColor" viewBox="0 0 24 24" aria-hidden>
+                  <path d="M11.4 21H5a2 2 0 01-2-2V5a2 2 0 012-2h6.4A9 9 0 1111.4 21zM5 5v14h6.4a7 7 0 100-14H5zm7.6 5.2l-3 5.8h1.5l.6-1.3h2.8l.6 1.3h1.5l-3-5.8h-1zm-.4 3.5l.9-1.8.9 1.8h-1.8z" />
+                </svg>
+              }
+            />
+          </div>
+
+          <div className={itemClassName}>
             <button
               type="button"
               data-tour="theme-toggle"
@@ -256,43 +305,24 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
           </div>
 
           <div className={itemClassName}>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={keepScreenAwake}
-              aria-labelledby={keepAwakeLabelId}
-              aria-describedby={keepAwakeUnsupported ? keepAwakeHelperId : undefined}
-              data-tour="toc-keep-awake"
+            <MenuSettingsSwitchRow
+              label="Keep screen awake"
+              checked={keepScreenAwake}
+              onToggle={() => setKeepScreenAwake(!keepScreenAwake)}
+              dataTour="toc-keep-awake"
               disabled={keepAwakeUnsupported}
-              onClick={() => setKeepScreenAwake(!keepScreenAwake)}
-              className={switchRowClassName}
-            >
-              <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-              </svg>
-              <span className="min-w-0 flex-1">
-                <span id={keepAwakeLabelId} className="block font-medium">
-                  Keep screen awake
-                </span>
-                {keepAwakeUnsupported ? (
-                  <span id={keepAwakeHelperId} className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
-                    Not supported on this device or browser.
-                  </span>
-                ) : null}
-              </span>
-              <span
-                aria-hidden
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                  keepScreenAwake ? 'bg-blue-600 dark:bg-blue-500' : 'bg-slate-300 dark:bg-slate-600'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 rounded-full bg-white dark:bg-slate-100 shadow transition-transform ${
-                    keepScreenAwake ? 'translate-x-5' : 'translate-x-0.5'
-                  }`}
-                />
-              </span>
-            </button>
+              description={keepAwakeUnsupported ? 'Not supported on this device or browser.' : undefined}
+              icon={
+                <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
+                  />
+                </svg>
+              }
+            />
           </div>
 
           <div className={itemClassName}>

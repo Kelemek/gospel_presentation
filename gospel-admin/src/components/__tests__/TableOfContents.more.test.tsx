@@ -17,6 +17,14 @@ import {
 } from '@/lib/publicResourcesMenuClient'
 import { getScreenWakeLockSnapshot, resetScreenWakeLockForTests } from '@/lib/screenWakeLock'
 import { installFakeScreenWakeLock, uninstallFakeScreenWakeLock } from '@/lib/testing/fakeScreenWakeLock'
+import {
+  SCRIPTURE_SHOW_VERSE_NUMBERS_STORAGE_KEY,
+  writeScriptureShowVerseNumbersToStorage,
+} from '@/lib/scriptureVerseNumbersPreference'
+import {
+  SCRIPTURE_SHOW_WORDS_OF_CHRIST_STORAGE_KEY,
+  writeScriptureShowWordsOfChristToStorage,
+} from '@/lib/scriptureWordsOfChristPreference'
 
 function renderToc(ui: React.ReactElement) {
   return render(
@@ -642,7 +650,7 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.queryByRole('switch', { name: /Keep screen awake/i })).not.toBeInTheDocument()
     })
 
-    it('lists Bible Translation, Theme, Text size, Keep screen awake, then Print Version', () => {
+    it('lists Bible Translation, Verse numbers, Red letter, Theme, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -652,6 +660,8 @@ describe('TableOfContents additional behaviors', () => {
       const panel = within(settingsPanel())
       const items = [
         panel.getByRole('button', { name: /Bible Translation/i }),
+        panel.getByRole('switch', { name: /Verse numbers/i }),
+        panel.getByRole('switch', { name: /Red letter/i }),
         panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Text size/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
@@ -660,6 +670,55 @@ describe('TableOfContents additional behaviors', () => {
       items.slice(1).forEach((item, i) => {
         expect(items[i].compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       })
+      expect(panel.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('data-tour', 'toc-verse-numbers')
+      expect(panel.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('data-tour', 'toc-red-letter')
+    })
+
+    it('Verse numbers switch flips aria-checked and saves without closing the menu', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      const toggle = screen.getByRole('switch', { name: /Verse numbers/i })
+      expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+      fireEvent.click(toggle)
+      expect(screen.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('aria-checked', 'false')
+      expect(localStorage.getItem(SCRIPTURE_SHOW_VERSE_NUMBERS_STORAGE_KEY)).toBe('false')
+      expect(settingsPanel()).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('switch', { name: /Verse numbers/i }))
+      expect(screen.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('aria-checked', 'true')
+      expect(localStorage.getItem(SCRIPTURE_SHOW_VERSE_NUMBERS_STORAGE_KEY)).toBe('true')
+    })
+
+    it('Red letter switch flips aria-checked and saves without closing the menu', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      const toggle = screen.getByRole('switch', { name: /Red letter/i })
+      expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+      fireEvent.click(toggle)
+      expect(screen.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('aria-checked', 'false')
+      expect(localStorage.getItem(SCRIPTURE_SHOW_WORDS_OF_CHRIST_STORAGE_KEY)).toBe('false')
+      expect(settingsPanel()).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('switch', { name: /Red letter/i }))
+      expect(screen.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('aria-checked', 'true')
+      expect(localStorage.getItem(SCRIPTURE_SHOW_WORDS_OF_CHRIST_STORAGE_KEY)).toBe('true')
+    })
+
+    it('reflects reader display preferences written outside the Settings menu', () => {
+      writeScriptureShowVerseNumbersToStorage(false)
+      writeScriptureShowWordsOfChristToStorage(false)
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      expect(screen.getByRole('switch', { name: /Verse numbers/i })).toHaveAttribute('aria-checked', 'false')
+      expect(screen.getByRole('switch', { name: /Red letter/i })).toHaveAttribute('aria-checked', 'false')
     })
 
     it('Theme toggle shows the current theme and lists an icon and name for each choice', () => {

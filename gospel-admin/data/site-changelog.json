@@ -1638,5 +1638,10 @@
     "releasedAt": "2026-12-12",
     "committedAt": "2026-12-12T20:49:45.180Z",
     "message": "Word study has a new Learn tab for Greek words. See each letter, how to say it in English, and hear the word read aloud."
+  },
+  {
+    "releasedAt": "2026-12-13",
+    "committedAt": "2026-12-13T13:49:37.539Z",
+    "message": "You can turn verse numbers and red-letter words on or off from Settings in the menu, as well as from the scripture reader long-press display options."
   }
 ]
