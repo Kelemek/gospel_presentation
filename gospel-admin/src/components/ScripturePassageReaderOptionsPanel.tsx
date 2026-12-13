@@ -2,6 +2,13 @@
 
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { MenuSettingsSwitchRow } from '@/components/MenuSettingsSwitchRow'
+import {
+  ScriptureReaderRedLetterSwitchIcon,
+  ScriptureReaderVerseNumbersSwitchIcon,
+  scriptureReaderRedLetterHelper,
+  scriptureReaderVerseNumbersHelper,
+} from '@/components/scriptureReaderDisplaySwitchIcons'
 
 export interface ScripturePassageReaderOptionsPanelProps {
   open: boolean
@@ -10,33 +17,6 @@ export interface ScripturePassageReaderOptionsPanelProps {
   onShowVerseNumbersChange: (show: boolean) => void
   showWordsOfChrist: boolean
   onShowWordsOfChristChange: (show: boolean) => void
-}
-
-function OptionRow({
-  label,
-  checked,
-  onChange,
-  dataTour,
-}: {
-  label: string
-  checked: boolean
-  onChange: (next: boolean) => void
-  dataTour?: string
-}) {
-  return (
-    <label
-      data-tour={dataTour}
-      className="flex items-center justify-between gap-4 py-2.5 px-3 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700/60 cursor-pointer"
-    >
-      <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{label}</span>
-      <input
-        type="checkbox"
-        className="h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-500 dark:bg-slate-800"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-    </label>
-  )
 }
 
 export default function ScripturePassageReaderOptionsPanel({
@@ -79,23 +59,31 @@ export default function ScripturePassageReaderOptionsPanel({
         aria-label="Scripture reader display"
         data-tour="scripture-reader-options-panel"
         tabIndex={-1}
-        className="relative w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-600 p-3 outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        className="relative w-full max-w-sm rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-600 pt-3 pb-1 px-0 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 overflow-hidden"
       >
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 px-3 pt-1 pb-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 px-4 pt-1 pb-2">
           Reader display
         </p>
-        <OptionRow
-          label="Verse numbers"
-          checked={showVerseNumbers}
-          onChange={onShowVerseNumbersChange}
-          dataTour="scripture-reader-options-verse-numbers"
-        />
-        <OptionRow
-          label="Red letter"
-          checked={showWordsOfChrist}
-          onChange={onShowWordsOfChristChange}
-          dataTour="scripture-reader-options-red-letter"
-        />
+        <div className="border-t border-slate-100 dark:border-slate-600">
+          <div className="border-b border-slate-100 dark:border-slate-600">
+            <MenuSettingsSwitchRow
+              label="Verse numbers"
+              checked={showVerseNumbers}
+              onToggle={() => onShowVerseNumbersChange(!showVerseNumbers)}
+              dataTour="scripture-reader-options-verse-numbers"
+              description={scriptureReaderVerseNumbersHelper}
+              icon={<ScriptureReaderVerseNumbersSwitchIcon />}
+            />
+          </div>
+          <MenuSettingsSwitchRow
+            label="Red letter"
+            checked={showWordsOfChrist}
+            onToggle={() => onShowWordsOfChristChange(!showWordsOfChrist)}
+            dataTour="scripture-reader-options-red-letter"
+            description={scriptureReaderRedLetterHelper}
+            icon={<ScriptureReaderRedLetterSwitchIcon />}
+          />
+        </div>
       </div>
     </div>,
     document.body

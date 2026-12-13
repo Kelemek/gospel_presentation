@@ -25,6 +25,12 @@ import {
   writeScriptureShowWordsOfChristToStorage,
 } from '@/lib/scriptureWordsOfChristPreference'
 import { MenuSettingsSwitchRow } from '@/components/MenuSettingsSwitchRow'
+import {
+  ScriptureReaderRedLetterSwitchIcon,
+  ScriptureReaderVerseNumbersSwitchIcon,
+  scriptureReaderRedLetterHelper,
+  scriptureReaderVerseNumbersHelper,
+} from '@/components/scriptureReaderDisplaySwitchIcons'
 
 const TEXT_SIZE_OPTIONS: ReadonlyArray<{ value: TextSize; label: string }> = [
   { value: 'normal', label: 'Normal' },
@@ -52,10 +58,6 @@ function Chevron({ expanded }: { expanded: boolean }) {
 
 const THEME_ROW_ICON_CLASS = 'w-5 h-5 shrink-0'
 
-const MENU_SETTINGS_SWITCH_ICON_BOX = 'flex h-5 w-5 shrink-0 items-center justify-center'
-
-/** Matches `.scripture-woc` in `scripturePassageHtml.ts` */
-const SCRIPTURE_WOC_TEXT_COLOR_CLASS = 'text-red-700 dark:text-red-400'
 
 type SettingsListOption<T extends string> = {
   value: T
@@ -251,17 +253,8 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
                     checked={showVerseNumbers}
                     onToggle={() => writeScriptureShowVerseNumbersToStorage(!showVerseNumbers)}
                     dataTour="toc-verse-numbers"
-                    description="Show verse numbers"
-                    icon={
-                      <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"
-                        />
-                      </svg>
-                    }
+                    description={scriptureReaderVerseNumbersHelper}
+                    icon={<ScriptureReaderVerseNumbersSwitchIcon />}
                   />
                 </div>
                 <MenuSettingsSwitchRow
@@ -269,16 +262,8 @@ export default function MenuSettingsDropdown({ rowClassName }: { rowClassName: s
                   checked={showWordsOfChrist}
                   onToggle={() => writeScriptureShowWordsOfChristToStorage(!showWordsOfChrist)}
                   dataTour="toc-red-letter"
-                  description="Words of Jesus in red"
-                  icon={
-                    <span
-                      data-tour="toc-red-letter-icon"
-                      className={`${MENU_SETTINGS_SWITCH_ICON_BOX} font-serif text-[17px] font-semibold leading-none ${SCRIPTURE_WOC_TEXT_COLOR_CLASS}`}
-                      aria-hidden
-                    >
-                      A
-                    </span>
-                  }
+                  description={scriptureReaderRedLetterHelper}
+                  icon={<ScriptureReaderRedLetterSwitchIcon iconDataTour="toc-red-letter-icon" />}
                 />
               </div>
             ) : null}
