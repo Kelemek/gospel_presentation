@@ -56,7 +56,7 @@ const WORK_DIR = path.join(SCRIPT_DIR, 'work')
 const REVIEW_DIR = path.join(SCRIPT_DIR, 'review')
 const BENCH_PATH = path.join(SCRIPT_DIR, 'fixtures', 'bench-words.json')
 const SCORE_SCRIPT = path.join(SCRIPT_DIR, 'score_takes.py')
-const CACHE_CONTROL = 'public, max-age=31536000'
+const CACHE_CONTROL = 'public, max-age=3600'
 
 type Outcome = {
   form: GreekForm
