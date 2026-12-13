@@ -9,6 +9,7 @@ import { ENGINE_REV } from '@/lib/greekLearn'
 import {
   clipObjectPath,
   formatDryRun,
+  formatRetryDryRun,
   helpText,
   defaultScoreWorkers,
   isTransientNetworkError,
@@ -20,6 +21,7 @@ import {
   ttsRequestBody,
   TTS_URL,
 } from './cli'
+import type { GenerateArgs } from './cli'
 import { costMicroUsd, estimateCost, microUsdToDollars, subMicroUsd } from './cost'
 import {
   formsFromSurfaces,
@@ -41,9 +43,10 @@ import {
   parseStateFile,
   planFormTakes,
   planRescore,
+  planRetryFailed,
   takeTextHash,
 } from './state'
-import type { StateRow } from './state'
+import type { RetryJob, StateRow } from './state'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const STATE_PATH = path.join(SCRIPT_DIR, 'state', 'takes.jsonl')
@@ -222,6 +225,17 @@ function localTakeSet(textHash: string, takes: number): Set<number> {
   return present
 }
 
+function loadCatalog(): GreekForm[] {
+  const root = wordsRoot()
+  const missing = missingNtBooks(root)
+  if (missing.length > 0) {
+    throw new Error(
+      `New Testament STEPBible books are missing (${missing.join(', ')}). From gospel-admin run npm run import-stepbible`,
+    )
+  }
+  return mergeBenchForms(loadNtForms(root), formsFromSurfaces(readBenchWords()))
+}
+
 function appendRow(row: StateRow): void {
   fs.mkdirSync(path.dirname(STATE_PATH), { recursive: true })
   fs.appendFileSync(STATE_PATH, `${JSON.stringify(row)}\n`)
@@ -240,10 +254,16 @@ async function runRescore(): Promise<void> {
   const rescored = stateRows.map(applyStoredPass)
   const flipped = rescored.reduce((count, row, index) => count + (row.passed === stateRows[index]?.passed ? 0 : 1), 0)
   if (flipped > 0) writeState(rescored)
+  const catalog = loadCatalog()
   const published = rescored.some((row) => row.passed)
     ? await listPublishedClipKeys(supabaseOrigin(), requireEnv('SUPABASE_SERVICE_KEY'))
     : new Set<string>()
-  const plan = planRescore(rescored, published, (row) => fs.existsSync(takeFile(row.textHash, row.take)))
+  const plan = planRescore(
+    rescored,
+    published,
+    (row) => fs.existsSync(takeFile(row.textHash, row.take)),
+    catalog,
+  )
   if (plan.upload.length > 0) {
     const ffmpeg = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' })
     if (ffmpeg.status !== 0) throw new Error('ffmpeg is not available')
@@ -258,6 +278,165 @@ async function runRescore(): Promise<void> {
   process.stdout.write(
     `rescore rows ${rescored.length}\nflipped ${flipped}\nupload ${plan.upload.length}\nmissingAudio ${plan.missingAudio.length}\n`,
   )
+}
+
+async function runRetry(args: GenerateArgs): Promise<void> {
+  const catalog = loadCatalog()
+  const stateRows = fs.existsSync(STATE_PATH) ? parseStateFile(fs.readFileSync(STATE_PATH, 'utf8')) : []
+  const plan = planRetryFailed({ forms: catalog, rows: stateRows, extraTakes: args.extraTakes })
+  if (args.dryRun) {
+    process.stdout.write(
+      `${formatRetryDryRun({
+        forms: plan.failingForms,
+        respellings: plan.jobs.length,
+        characters: plan.characters,
+        extraTakes: args.extraTakes,
+        priorCharacters: plan.priorCharacters,
+        priorSpent: plan.priorSpent,
+        estimate: estimateCost(plan.characters, args.extraTakes, args.earlyStop),
+      })}\n`,
+    )
+    return
+  }
+  if (plan.jobs.length === 0) {
+    process.stdout.write(`retry forms 0\njobs 0\nspentUsd ${microUsdToDollars(plan.priorSpent).toFixed(4)}\n`)
+    return
+  }
+  assertRealRunTools()
+  const apiKey = requireEnv('XAI_API_KEY')
+  const serviceKey = requireEnv('SUPABASE_SERVICE_KEY')
+  const origin = supabaseOrigin()
+  const cpus = os.cpus().length
+  const scoreWorkers = args.scoreWorkers ?? defaultScoreWorkers(cpus)
+  const scoreThreads = threadsPerScoreWorker(cpus, scoreWorkers)
+  const pool = new ScorePool(
+    'python3',
+    [SCORE_SCRIPT, '--serve', '--threads', String(scoreThreads)],
+    scoreWorkers,
+    scoreThreads,
+  )
+  try {
+    const published = await listPublishedClipKeys(origin, serviceKey)
+    const rows = plan.rows.slice()
+    const rowsByHash = new Map<string, StateRow[]>()
+    for (const row of rows) {
+      const list = rowsByHash.get(row.textHash) ?? []
+      list.push(row)
+      rowsByHash.set(row.textHash, list)
+    }
+    let spent = plan.priorSpent
+    let capped = false
+    let chain = Promise.resolve()
+    const exclusive = <T>(task: () => T): Promise<T> => {
+      const run = chain.then(task)
+      chain = run.then(
+        () => undefined,
+        () => undefined,
+      )
+      return run
+    }
+    const reserve = (respellingPlain: string): boolean => {
+      if (capped) return false
+      if (!nextSpendAllowed(spent, respellingPlain)) {
+        capped = true
+        return false
+      }
+      spent = addSpend(spent, respellingPlain)
+      return true
+    }
+    const refund = (respellingPlain: string): void => {
+      spent = subMicroUsd(spent, costMicroUsd(respellingPlain.length, 1))
+    }
+    const runJob = async (job: RetryJob): Promise<void> => {
+      if (capped) return
+      const recorded = rowsByHash.get(job.textHash) ?? []
+      rowsByHash.set(job.textHash, recorded)
+      for (const take of job.nextTakes) {
+        if (capped) return
+        const file = takeFile(job.textHash, take)
+        if (!fs.existsSync(file)) {
+          const allowed = await exclusive(() => reserve(job.respellingPlain))
+          if (!allowed) return
+          try {
+            const audio = await fetchTts(job.respellingPlain, job.voice, apiKey)
+            fs.mkdirSync(WORK_DIR, { recursive: true })
+            fs.writeFileSync(file, audio)
+          } catch (error) {
+            await exclusive(() => refund(job.respellingPlain))
+            throw error
+          }
+        }
+        const heard = await pool.score(file)
+        const scored = scoreTake({
+          respellingPlain: job.respellingPlain,
+          heard: heard.classes,
+          expected: job.classes,
+          nuclei: heard.nuclei,
+          syllableCount: job.syllableCount,
+          expectedStress: job.stressSyllable,
+          heardStress: heard.stress,
+        })
+        const row: StateRow = {
+          textHash: job.textHash,
+          clipKey: job.clipKey,
+          take,
+          voice: job.voice,
+          engineRev: job.engineRev,
+          passed: scored.pass,
+          distance: scored.distance,
+          nuclei: heard.nuclei,
+          syllables: job.syllableCount,
+          heardStress: heard.stress,
+          form: job.form,
+          respellingPlain: job.respellingPlain,
+        }
+        await exclusive(() => {
+          appendRow(row)
+          recorded.push(row)
+          rows.push(row)
+        })
+        if (args.earlyStop && scored.pass) return
+      }
+    }
+    let cursor = 0
+    let abortError: Error | null = null
+    const workers = Array.from({ length: Math.min(args.concurrency, plan.jobs.length) }, async () => {
+      while (cursor < plan.jobs.length) {
+        if (abortError || capped) return
+        const index = cursor
+        cursor += 1
+        try {
+          await runJob(plan.jobs[index])
+        } catch (error) {
+          abortError = error instanceof Error ? error : new Error('retry failed')
+          return
+        }
+      }
+    })
+    await Promise.all(workers)
+    if (abortError) throw abortError
+    const uploadPlan = planRescore(
+      rows,
+      published,
+      (row) => fs.existsSync(takeFile(row.textHash, row.take)),
+      catalog,
+    )
+    writeState(uploadPlan.rows)
+    if (uploadPlan.upload.length > 0) {
+      const ffmpeg = spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' })
+      if (ffmpeg.status !== 0) throw new Error('ffmpeg is not available')
+      for (const row of uploadPlan.upload) {
+        const dest = encodedFile(row.clipKey)
+        encodeClip(takeFile(row.textHash, row.take), dest)
+        await uploadClip(origin, serviceKey, row.clipKey, dest)
+      }
+    }
+    process.stdout.write(
+      `retry forms ${plan.failingForms}\njobs ${plan.jobs.length}\nupload ${uploadPlan.upload.length}\nspentUsd ${microUsdToDollars(spent).toFixed(4)}\n`,
+    )
+  } finally {
+    await pool.stop()
+  }
 }
 
 function writeCsv(file: string, header: string, lines: string[]): void {
@@ -289,6 +468,11 @@ async function main(): Promise<void> {
 
   if (args.rescore) {
     await runRescore()
+    return
+  }
+
+  if (args.retryFailed) {
+    await runRetry(args)
     return
   }
 

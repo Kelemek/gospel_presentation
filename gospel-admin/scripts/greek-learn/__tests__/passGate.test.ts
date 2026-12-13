@@ -378,5 +378,20 @@ describe('greek learn pass gate', () => {
     const mapped = spawnSync('python3', [SCORE_SCRIPT, '--normalize', 'ɔ g ð ɹ'], { encoding: 'utf8' })
     expect(mapped.status).toBe(0)
     expect(JSON.parse(mapped.stdout)).toEqual(['o', 'ɡ', 'θ', 'r'])
+    const diphthongs = spawnSync('python3', [SCORE_SCRIPT, '--normalize', 'aɪ aʊ eɪ ɔɪ oʊ a ɪ a ʊ ɔ ɪ e ɪ'], {
+      encoding: 'utf8',
+    })
+    expect(diphthongs.status).toBe(0)
+    expect(JSON.parse(diphthongs.stdout)).toEqual(['ai', 'au', 'e', 'oi', 'o', 'ai', 'au', 'oi', 'e'])
+  })
+
+  it('expects au and ai for the diphthongs that the recognizer spells with an upsilon or iota sign', () => {
+    expect(expectPronunciation('αὐτοῦ').classes).toEqual(['au', 't', 'u'])
+    expect(expectPronunciation('αὐτοί').classes).toEqual(['au', 't', 'oi'])
+    expect(expectPronunciation('αὐτόν').classes).toEqual(['au', 't', 'o', 'n'])
+    expect(expectPronunciation('ἔσται').classes).toEqual(['e', 's', 't', 'ai'])
+    expect(expectPronunciation('εἶναι').classes).toEqual(['e', 'n', 'ai'])
+    expect(phonemeDistance(['au', 't', 'oi'], expectPronunciation('αὐτοί').classes)).toBe(0)
+    expect(phonemeDistance(['aʊ', 't', 'ɔɪ'], expectPronunciation('αὐτοί').classes)).toBeGreaterThan(0)
   })
 })

@@ -166,24 +166,131 @@ export function planRescore(
   rows: readonly StateRow[],
   published: ReadonlySet<string>,
   hasAudio: (row: StateRow) => boolean,
+  forms: readonly { clipKey: string; respellingPlain: string }[] = [],
 ): { rows: StateRow[]; upload: StateRow[]; missingAudio: StateRow[] } {
   const next = rows.map(applyStoredPass)
-  const byClip = new Map<string, StateRow[]>()
+  const bestByRespelling = new Map<string, StateRow>()
+  const targets = new Map<string, string>()
   for (const row of next) {
-    const group = byClip.get(row.clipKey) ?? []
-    group.push(row)
-    byClip.set(row.clipKey, group)
+    targets.set(row.clipKey, row.respellingPlain)
+    if (!row.passed) continue
+    const current = bestByRespelling.get(row.respellingPlain)
+    if (
+      !current ||
+      row.distance < current.distance ||
+      (row.distance === current.distance && row.take < current.take)
+    ) {
+      bestByRespelling.set(row.respellingPlain, row)
+    }
   }
+  for (const form of forms) targets.set(form.clipKey, form.respellingPlain)
   const upload: StateRow[] = []
   const missingAudio: StateRow[] = []
-  for (const [clipKey, group] of byClip) {
+  for (const clipKey of [...targets.keys()].sort((a, b) => a.localeCompare(b))) {
     if (published.has(clipKey)) continue
-    const best = bestPassingTake(group)
+    const respelling = targets.get(clipKey)
+    if (!respelling) continue
+    const best = bestByRespelling.get(respelling)
     if (!best) continue
-    if (hasAudio(best)) upload.push(best)
-    else missingAudio.push(best)
+    const source = clipKey === best.clipKey ? best : { ...best, clipKey }
+    if (hasAudio(best)) upload.push(source)
+    else missingAudio.push(source)
   }
   return { rows: next, upload, missingAudio }
+}
+
+export type RetryForm = {
+  clipKey: string
+  form: string
+  respellingPlain: string
+}
+
+export type RetryJob = {
+  respellingPlain: string
+  textHash: string
+  voice: string
+  engineRev: number
+  clipKey: string
+  form: string
+  classes: readonly string[]
+  syllableCount: number
+  stressSyllable: number
+  nextTakes: readonly number[]
+}
+
+export function spentFromRows(rows: readonly StateRow[]): { characters: number; spent: MicroUsd } {
+  let characters = 0
+  let spent = costMicroUsd(0, 1)
+  for (const row of rows) {
+    characters += row.respellingPlain.length
+    spent = addSpend(spent, row.respellingPlain)
+  }
+  return { characters, spent }
+}
+
+export function planRetryFailed(input: {
+  forms: readonly RetryForm[]
+  rows: readonly StateRow[]
+  extraTakes: number
+}): {
+  rows: StateRow[]
+  failingForms: number
+  jobs: RetryJob[]
+  priorCharacters: number
+  priorSpent: MicroUsd
+  characters: number
+} {
+  const next = input.rows.map(applyStoredPass)
+  const spent = spentFromRows(next)
+  const passingRespelling = new Set<string>()
+  const byHash = new Map<string, StateRow[]>()
+  for (const row of next) {
+    if (row.passed) passingRespelling.add(row.respellingPlain)
+    const group = byHash.get(row.textHash) ?? []
+    group.push(row)
+    byHash.set(row.textHash, group)
+  }
+  const jobs: RetryJob[] = []
+  const failingRespelling = new Set<string>()
+  for (const group of byHash.values()) {
+    const sample = group.reduce((lowest, row) => (row.take < lowest.take ? row : lowest))
+    if (passingRespelling.has(sample.respellingPlain)) continue
+    failingRespelling.add(sample.respellingPlain)
+    const pronunciation = expectPronunciation(sample.form)
+    const maxTake = group.reduce((max, row) => (row.take > max ? row.take : max), 0)
+    const nextTakes: number[] = []
+    for (let offset = 1; offset <= input.extraTakes; offset += 1) nextTakes.push(maxTake + offset)
+    jobs.push({
+      respellingPlain: sample.respellingPlain,
+      textHash: sample.textHash,
+      voice: sample.voice,
+      engineRev: sample.engineRev,
+      clipKey: sample.clipKey,
+      form: sample.form,
+      classes: pronunciation.classes,
+      syllableCount: pronunciation.analysis.syllables.length,
+      stressSyllable: pronunciation.analysis.stressSyllable,
+      nextTakes,
+    })
+  }
+  jobs.sort((a, b) => a.respellingPlain.localeCompare(b.respellingPlain) || a.textHash.localeCompare(b.textHash))
+  const failingKeys = new Set<string>()
+  for (const form of input.forms) {
+    if (failingRespelling.has(form.respellingPlain)) failingKeys.add(form.clipKey)
+  }
+  for (const row of next) {
+    if (failingRespelling.has(row.respellingPlain)) failingKeys.add(row.clipKey)
+  }
+  let characters = 0
+  for (const job of jobs) characters += job.respellingPlain.length
+  return {
+    rows: next,
+    failingForms: failingKeys.size,
+    jobs,
+    priorCharacters: spent.characters,
+    priorSpent: spent.spent,
+    characters,
+  }
 }
 
 export function nextSpendAllowed(spent: MicroUsd, respellingPlain: string): boolean {

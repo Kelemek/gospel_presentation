@@ -3,8 +3,16 @@ import path from 'path'
 
 import { greekClipKey } from '@/lib/greekLearn'
 
-import { formatDryRun, parseArgs, retryDelayMs, runtimeBlockReason, shouldRetryStatus, ttsRequestBody } from '../cli'
-import { costMicroUsd } from '../cost'
+import {
+  formatDryRun,
+  formatRetryDryRun,
+  parseArgs,
+  retryDelayMs,
+  runtimeBlockReason,
+  shouldRetryStatus,
+  ttsRequestBody,
+} from '../cli'
+import { costMicroUsd, estimateCost, microUsdToDollars } from '../cost'
 import { mergeBenchForms, readChapterSurfaces, selectWorkForms } from '../forms'
 import type { GreekForm } from '../forms'
 import { benchClipKeys, selectReviewPack } from '../reviewPack'
@@ -121,6 +129,11 @@ describe('greek learn cli', () => {
     expect(parseArgs([]).rescore).toBe(false)
     expect(parseArgs(['--score-workers', '3']).scoreWorkers).toBe(3)
     expect(parseArgs(['--rescore']).rescore).toBe(true)
+    expect(parseArgs(['--retry-failed']).retryFailed).toBe(true)
+    expect(parseArgs(['--retry-failed']).extraTakes).toBe(3)
+    expect(parseArgs(['--retry-failed', '--extra-takes', '2']).extraTakes).toBe(2)
+    expect(() => parseArgs(['--extra-takes', '2'])).toThrow('--extra-takes requires --retry-failed')
+    expect(() => parseArgs(['--rescore', '--retry-failed'])).toThrow('--rescore and --retry-failed cannot be combined')
     expect(parseArgs(['--voice', 'Helix']).voice).toBe('helix')
     expect(parseArgs(['--no-early-stop']).earlyStop).toBe(false)
     expect(parseArgs(['--only', 'καί, θεός']).only).toEqual(['καί', 'θεός'])
@@ -150,6 +163,22 @@ describe('greek learn cli', () => {
     expect(text).toContain('floorMicroUsd 150')
     expect(text).toContain('ceilingMicroUsd 450')
     expect(text).toContain('dry-run spends nothing')
+    const retry = formatRetryDryRun({
+      forms: 4,
+      respellings: 2,
+      characters: 10,
+      extraTakes: 3,
+      priorCharacters: 20,
+      priorSpent: costMicroUsd(20, 1),
+      estimate: estimateCost(10, 3, true),
+    })
+    expect(retry).toContain('forms 4')
+    expect(retry).toContain('characters 10')
+    expect(retry).toContain('priorCharacters 20')
+    expect(retry).toContain(`floorUsd ${microUsdToDollars(costMicroUsd(10, 1)).toFixed(4)}`)
+    expect(retry).toContain(`ceilingUsd ${microUsdToDollars(costMicroUsd(10, 3)).toFixed(4)}`)
+    expect(retry).toContain('priorPlusCeilingWithinCap yes')
+    expect(retry).toContain('dry-run spends nothing')
   })
 
   it('builds the speech request and backs off on 429', () => {

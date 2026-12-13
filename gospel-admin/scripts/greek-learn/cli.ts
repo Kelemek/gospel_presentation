@@ -4,9 +4,10 @@ import {
   MAX_TAKES,
   SPEND_CAP_MICRO_USD,
   SPEND_CAP_USD,
+  addMicroUsd,
   microUsdToDollars,
 } from './cost'
-import type { CostEstimate } from './cost'
+import type { CostEstimate, MicroUsd } from './cost'
 
 export type GenerateArgs = {
   top: number | null
@@ -22,6 +23,8 @@ export type GenerateArgs = {
   voice: string
   scoreWorkers: number | null
   rescore: boolean
+  retryFailed: boolean
+  extraTakes: number
   help: boolean
 }
 
@@ -40,6 +43,8 @@ export function defaultArgs(): GenerateArgs {
     voice: DEFAULT_VOICE,
     scoreWorkers: null,
     rescore: false,
+    retryFailed: false,
+    extraTakes: DEFAULT_TAKES,
     help: false,
   }
 }
@@ -70,6 +75,7 @@ function readPositiveInt(argv: readonly string[], index: number, flag: string): 
 
 export function parseArgs(argv: readonly string[]): GenerateArgs {
   const args = defaultArgs()
+  let extraTakesGiven = false
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i]
     switch (flag) {
@@ -109,6 +115,14 @@ export function parseArgs(argv: readonly string[]): GenerateArgs {
       case '--rescore':
         args.rescore = true
         break
+      case '--retry-failed':
+        args.retryFailed = true
+        break
+      case '--extra-takes':
+        args.extraTakes = readPositiveInt(argv, i, flag)
+        extraTakesGiven = true
+        i += 1
+        break
       case '--max-chars':
         args.maxChars = readPositiveInt(argv, i, flag)
         i += 1
@@ -138,6 +152,12 @@ export function parseArgs(argv: readonly string[]): GenerateArgs {
     throw new Error(`--takes cannot exceed ${MAX_TAKES}`)
   }
   if (!args.voice) throw new Error('--voice cannot be empty')
+  if (args.rescore && args.retryFailed) {
+    throw new Error('--rescore and --retry-failed cannot be combined')
+  }
+  if (extraTakesGiven && !args.retryFailed) {
+    throw new Error('--extra-takes requires --retry-failed')
+  }
   return args
 }
 
@@ -178,13 +198,43 @@ export function formatDryRun(report: DryRunReport): string {
   ].join('\n')
 }
 
+export type RetryDryRunReport = {
+  forms: number
+  respellings: number
+  characters: number
+  extraTakes: number
+  priorCharacters: number
+  priorSpent: MicroUsd
+  estimate: CostEstimate
+}
+
+export function formatRetryDryRun(report: RetryDryRunReport): string {
+  const combined = addMicroUsd(report.priorSpent, report.estimate.ceiling)
+  const floor = microUsdToDollars(report.estimate.floor).toFixed(4)
+  const ceiling = microUsdToDollars(report.estimate.ceiling).toFixed(4)
+  const within = combined <= SPEND_CAP_MICRO_USD ? 'yes' : 'no'
+  return [
+    `forms ${report.forms}`,
+    `respellings ${report.respellings}`,
+    `characters ${report.characters}`,
+    `extraTakes ${report.extraTakes}`,
+    `priorCharacters ${report.priorCharacters}`,
+    `priorSpentUsd ${microUsdToDollars(report.priorSpent).toFixed(4)}`,
+    `floorUsd ${floor}`,
+    `ceilingUsd ${ceiling}`,
+    `priorPlusCeilingUsd ${microUsdToDollars(combined).toFixed(4)}`,
+    `priorPlusCeilingWithinCap ${within}`,
+    'dry-run spends nothing',
+  ].join('\n')
+}
+
 export function helpText(): string {
   return [
     'Generate Greek Learn clips from New Testament STEPBible forms.',
     'Cost model: characters × takes × $15 / 1,000,000. Hard cap $20.',
     'Early stop is the default. --no-early-stop records every take and keeps the best.',
     'Flags: --dry-run --voice --takes --top --limit --only --concurrency --score-workers --rescore',
-    '--max-chars --no-early-stop --review-pack N --prune --help',
+    '--retry-failed --extra-takes N --max-chars --no-early-stop --review-pack N --prune --help',
   ].join('\n')
 }
 

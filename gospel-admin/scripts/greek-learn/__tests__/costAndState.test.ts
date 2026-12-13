@@ -14,6 +14,8 @@ import {
   parseStateFile,
   planFormTakes,
   planRescore,
+  planRetryFailed,
+  spentFromRows,
   takeTextHash,
 } from '../state'
 import type { StateRow } from '../state'
@@ -210,6 +212,7 @@ describe('greek learn rescore', () => {
       distance: 0,
       clipKey: 'published',
       textHash: 'other',
+      respellingPlain: 'published-word',
       heardStress: 0,
     })
     const plan = planRescore([...failingStress, alreadyThere], new Set(['published']), (candidate) => candidate.take === 2)
@@ -222,6 +225,66 @@ describe('greek learn rescore', () => {
     expect(again.upload).toEqual([])
     expect(again.missingAudio).toEqual([])
     expect(again.rows).toEqual(plan.rows)
+  })
+
+  it('uploads every form that shares a passing respelling and skips keys already published', () => {
+    const passing = row({
+      take: 1,
+      passed: true,
+      distance: 0,
+      clipKey: 'kai',
+      textHash: 'shared',
+      form: 'καί',
+      respellingPlain: 'kai',
+      nuclei: 1,
+      syllables: 1,
+    })
+    const forms = [
+      { clipKey: 'kai', respellingPlain: 'kai' },
+      { clipKey: 'kai-grave', respellingPlain: 'kai' },
+    ]
+    const plan = planRescore([passing], new Set(), () => true, forms)
+    expect(plan.upload.map((candidate) => candidate.clipKey)).toEqual(['kai', 'kai-grave'])
+    expect(plan.upload.every((candidate) => candidate.textHash === 'shared' && candidate.take === 1)).toBe(true)
+    const again = planRescore(plan.rows, new Set(['kai', 'kai-grave']), () => true, forms)
+    expect(again.upload).toEqual([])
+  })
+
+  it('plans extra takes for a respelling whose takes all failed and counts prior characters once', () => {
+    const failed = [1, 2, 3].map((take) =>
+      row({
+        take,
+        passed: false,
+        distance: 0.9,
+        clipKey: 'estai',
+        textHash: 'estai-hash',
+        form: 'ἔσται',
+        respellingPlain: 'eh-stai',
+        nuclei: 2,
+        syllables: 2,
+      }),
+    )
+    const forms = [
+      { clipKey: 'estai', form: 'ἔσται', respellingPlain: 'eh-stai' },
+      { clipKey: 'estai-oxia', form: 'ἔσται', respellingPlain: 'eh-stai' },
+      { clipKey: 'untouched', form: 'λόγος', respellingPlain: 'loh-goss' },
+    ]
+    const plan = planRetryFailed({ forms, rows: failed, extraTakes: 3 })
+    expect(plan.failingForms).toBe(2)
+    expect(plan.jobs).toHaveLength(1)
+    expect(plan.jobs[0].nextTakes).toEqual([4, 5, 6])
+    expect(plan.jobs[0].classes).toEqual(['e', 's', 't', 'ai'])
+    expect(plan.characters).toBe('eh-stai'.length)
+    expect(plan.priorCharacters).toBe('eh-stai'.length * 3)
+    expect(plan.priorSpent).toBe(costMicroUsd('eh-stai'.length * 3, 1))
+    expect(spentFromRows(failed).characters).toBe(plan.priorCharacters)
+    const passing = planRetryFailed({
+      forms,
+      rows: [...failed, row({ take: 1, passed: true, distance: 0, respellingPlain: 'eh-stai', textHash: 'estai-hash' })],
+      extraTakes: 3,
+    })
+    expect(passing.jobs).toEqual([])
+    expect(passing.failingForms).toBe(0)
   })
 
   it('reports missing audio for the best passing take when the file is gone', () => {

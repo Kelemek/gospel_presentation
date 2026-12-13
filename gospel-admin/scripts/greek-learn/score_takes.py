@@ -26,6 +26,13 @@ MAP = {
     "eː": "e",
     "g": "ɡ",
     "ð": "θ",
+    "aɪ": "ai",
+    "aʊ": "au",
+    "ɔɪ": "oi",
+    ("a", "ɪ"): "ai",
+    ("a", "ʊ"): "au",
+    ("ɔ", "ɪ"): "oi",
+    ("e", "ɪ"): "e",
 }
 
 
@@ -84,7 +91,20 @@ def passes(row):
 
 
 def normalize(ipa):
-    return [MAP.get(token, token) for token in ipa.split() if token]
+    raw = [token for token in ipa.split() if token]
+    out = []
+    index = 0
+    while index < len(raw):
+        if index + 1 < len(raw):
+            pair = MAP.get((raw[index], raw[index + 1]))
+            if pair is not None:
+                out.append(pair)
+                index += 2
+                continue
+        token = raw[index]
+        out.append(MAP.get(token, token))
+        index += 1
+    return out
 
 
 def cmd_gate(path):
