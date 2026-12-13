@@ -47,6 +47,24 @@ describe('GreekLearnTab', () => {
     expect(screen.getByText("silent: no sound (no 'h')")).toBeInTheDocument()
   })
 
+  it('shows the seminary respelling when the spoken spelling is shorter', () => {
+    const { rerender } = render(<GreekLearnTab text="ἀλλ᾽" />)
+    expect(screen.getByText('ahll')).toBeInTheDocument()
+    expect(screen.queryByText('ahl')).not.toBeInTheDocument()
+    expect(screen.getByText('a as in father')).toBeInTheDocument()
+    expect(screen.getAllByText('l as in lamp')).toHaveLength(2)
+
+    rerender(<GreekLearnTab text="τοῖς" />)
+    expect(screen.getByText('TOYS')).toBeInTheDocument()
+    expect(screen.getByText('οι')).toBeInTheDocument()
+    expect(screen.getByText('oi as in oil')).toBeInTheDocument()
+
+    rerender(<GreekLearnTab text="οἶκον" />)
+    expect(screen.getByText('OY-kon')).toBeInTheDocument()
+    expect(screen.queryByText('oi-kon')).not.toBeInTheDocument()
+    expect(screen.getByText('oi as in oil')).toBeInTheDocument()
+  })
+
   it('shows the silent gamma tile and NOH-seh-ohs for γνώσεως', () => {
     render(<GreekLearnTab text="γνώσεως" />)
     expect(screen.getByText('NOH-seh-ohs')).toBeInTheDocument()
