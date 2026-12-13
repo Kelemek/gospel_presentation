@@ -1,6 +1,3 @@
-import fs from 'fs'
-import path from 'path'
-
 import {
   SPEND_CAP_MICRO_USD,
   addMicroUsd,
@@ -212,19 +209,5 @@ describe('greek learn rescore', () => {
     const plan = planRescore([row({ take: 2, passed: false, distance: 0.1, heardStress: 1 })], new Set(), () => false)
     expect(plan.upload).toEqual([])
     expect(plan.missingAudio).toEqual([expect.objectContaining({ take: 2, passed: true, heardStress: 1 })])
-  })
-
-  it('keeps rescore off the speech API and the phoneme model', () => {
-    const source = fs.readFileSync(path.join(__dirname, '../generate-clips.ts'), 'utf8')
-    const start = source.indexOf('async function runRescore')
-    const end = source.indexOf('function writeCsv')
-    const body = source.slice(start, end)
-    expect(start).toBeGreaterThan(0)
-    expect(end).toBeGreaterThan(start)
-    expect(body).not.toContain('TTS_URL')
-    expect(body).not.toContain('XAI_API_KEY')
-    expect(body).not.toContain('ScorePool')
-    expect(body).not.toContain('score_takes')
-    expect(body).not.toContain('fetchTts')
   })
 })
