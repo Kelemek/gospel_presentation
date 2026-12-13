@@ -282,7 +282,7 @@ describe('greekLearn analyze', () => {
     expect(chi.resp).toBe('kh')
     expect(chi.alt).toBe('k')
     expect(chi.ipa).toBe('x')
-    expect(analyze('οἶκος').respellingPlain).toBe('oy-koss')
+    expect(analyze('οἶκος').respellingPlain).toBe('oi-koss')
   })
 
   it('drops punctuation, case, and non-Greek text without throwing', () => {
