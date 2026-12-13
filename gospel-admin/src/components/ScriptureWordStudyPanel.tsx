@@ -67,6 +67,14 @@ type ConcordanceState =
 
 const CONCORDANCE_PAGE_SIZE = 50
 
+function detailAfterSelectingWord(
+  currentDetail: LexiconDetail,
+  language: string | undefined
+): 'brief' | 'full' | 'learn' {
+  if (currentDetail === 'learn' && language === 'grc') return 'learn'
+  return readWordStudyLexiconDetailForLanguage(language)
+}
+
 function WordStudyFieldLabel({ children }: { children: string }) {
   return (
     <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -300,10 +308,11 @@ function ScriptureWordStudyPanelContent({
       })
       return
     }
-    const lexiconDetail = readWordStudyLexiconDetailForLanguage(study?.language)
+    const nextDetail = detailAfterSelectingWord(detail, study?.language)
     setExpandedStrongs(key)
-    setDetail(lexiconDetail)
-    void loadLexicon(key, lexiconDetail)
+    setDetail(nextDetail)
+    if (nextDetail === 'learn') return
+    void loadLexicon(key, nextDetail)
   }
 
   const concordanceCountLabel =
