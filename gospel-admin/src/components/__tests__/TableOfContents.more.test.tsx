@@ -50,6 +50,10 @@ function openBibleReaderSection() {
   fireEvent.click(screen.getByRole('button', { name: /^Bible Reader$/i }))
 }
 
+function openMemorizeSettingsSection() {
+  fireEvent.click(within(settingsPanel()).getByRole('button', { name: /^Memorize$/i }))
+}
+
 // Mock Next.js router like the primary TableOfContents tests do
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
@@ -655,7 +659,7 @@ describe('TableOfContents additional behaviors', () => {
       expect(screen.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
     })
 
-    it('lists Bible Translation, Bible Reader, Theme, Text size, Keep screen awake, then Print Version', () => {
+    it('lists Bible Translation, Bible Reader, Memorize, Theme, Text size, Keep screen awake, then Print Version', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -665,9 +669,11 @@ describe('TableOfContents additional behaviors', () => {
       const panel = within(settingsPanel())
       const translation = panel.getByRole('button', { name: /Bible Translation/i })
       const bibleReader = panel.getByRole('button', { name: /^Bible Reader$/i })
+      const memorizeSettings = panel.getByRole('button', { name: /^Memorize$/i })
       const items = [
         translation,
         bibleReader,
+        memorizeSettings,
         panel.getByRole('button', { name: /theme:/i }),
         panel.getByRole('button', { name: /Text size/i }),
         panel.getByRole('switch', { name: /Keep screen awake/i }),
@@ -678,7 +684,32 @@ describe('TableOfContents additional behaviors', () => {
       })
       expect(bibleReader).toHaveAttribute('data-tour', 'toc-bible-reader-toggle')
       expect(bibleReader).toHaveAttribute('aria-expanded', 'false')
+      expect(memorizeSettings).toHaveAttribute('data-tour', 'toc-memorize-settings-toggle')
+      expect(memorizeSettings).toHaveAttribute('aria-expanded', 'false')
       expect(panel.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
+      expect(panel.queryByRole('switch', { name: /Strict Mode/i })).not.toBeInTheDocument()
+    })
+
+    it('expands and collapses Memorize settings and exposes the Strict Mode switch', () => {
+      const TableOfContents = require('../TableOfContents').default
+      renderToc(<TableOfContents sections={[]} />)
+
+      openSettings()
+      const panel = within(settingsPanel())
+      const memorizeSettings = panel.getByRole('button', { name: /^Memorize$/i })
+      expect(memorizeSettings).toHaveAttribute('aria-expanded', 'false')
+
+      openMemorizeSettingsSection()
+      expect(memorizeSettings).toHaveAttribute('aria-expanded', 'true')
+      expect(document.querySelector('[data-tour="toc-memorize-settings-panel"]')).toBeInTheDocument()
+      const strictSwitch = panel.getByRole('switch', { name: /Strict Mode/i })
+      expect(strictSwitch).toHaveAttribute('data-tour', 'memorize-mode-strict')
+      expect(strictSwitch).toHaveAccessibleDescription(/Blanks stay hidden until you answer correctly/i)
+
+      openMemorizeSettingsSection()
+      expect(memorizeSettings).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('switch', { name: /Strict Mode/i })).not.toBeInTheDocument()
+      expect(settingsPanel()).toBeInTheDocument()
     })
 
     it('expands and collapses Bible Reader and exposes switches inside the panel', () => {
