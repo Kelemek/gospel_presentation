@@ -1,17 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { MenuSettingsSwitchRow } from '@/components/MenuSettingsSwitchRow'
 import { useMemorizationStrictMode } from '@/hooks/useMemorizationStrictMode'
 
-const MEMORIZATION_MODE_TOAST_MS = 9000
-
-const MEMORIZATION_MODE_MESSAGES = {
-  normal:
-    'Normal mode auto-reveals blanks after three wrong guesses. You can advance to the next round even if you made mistakes.',
-  strict:
-    'Strict mode keeps blanks hidden until you answer correctly. Finish each round with no errors before you can advance.',
-} as const
+export const memorizationStrictModeHelper =
+  'Blanks stay hidden until you answer correctly. Off auto-reveals after three wrong guesses.'
 
 const memorizeBookIcon = (
   <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
@@ -26,66 +19,17 @@ const memorizeBookIcon = (
 
 export function MemorizationPracticeModeSettings() {
   const [strictMode, setStrictMode] = useMemorizationStrictMode()
-  const [modeToast, setModeToast] = useState<'normal' | 'strict' | null>(null)
-  const modeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const showModeToast = useCallback((mode: 'normal' | 'strict') => {
-    if (modeToastTimerRef.current) {
-      clearTimeout(modeToastTimerRef.current)
-    }
-    setModeToast(mode)
-    modeToastTimerRef.current = setTimeout(() => {
-      setModeToast(null)
-      modeToastTimerRef.current = null
-    }, MEMORIZATION_MODE_TOAST_MS)
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (modeToastTimerRef.current) {
-        clearTimeout(modeToastTimerRef.current)
-      }
-    }
-  }, [])
-
-  const selectNormal = () => {
-    setStrictMode(false)
-    showModeToast('normal')
-  }
-
-  const selectStrict = () => {
-    setStrictMode(true)
-    showModeToast('strict')
-  }
 
   return (
     <div data-tour="toc-memorize-settings-panel" className="px-0">
-      <div className="border-b border-slate-100 dark:border-slate-600">
-        <MenuSettingsSwitchRow
-          label="Normal Mode"
-          checked={!strictMode}
-          onToggle={selectNormal}
-          dataTour="memorize-mode-normal"
-          icon={memorizeBookIcon}
-        />
-      </div>
       <MenuSettingsSwitchRow
         label="Strict Mode"
         checked={strictMode}
-        onToggle={selectStrict}
+        onToggle={() => setStrictMode(!strictMode)}
         dataTour="memorize-mode-strict"
+        description={memorizationStrictModeHelper}
         icon={memorizeBookIcon}
       />
-      {modeToast ? (
-        <p
-          role="status"
-          aria-live="polite"
-          data-testid="memorize-mode-toast"
-          className="mx-4 mb-3 rounded-lg border border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40 px-3 py-2.5 text-xs sm:text-sm text-blue-900 dark:text-blue-100 leading-snug"
-        >
-          {MEMORIZATION_MODE_MESSAGES[modeToast]}
-        </p>
-      ) : null}
     </div>
   )
 }

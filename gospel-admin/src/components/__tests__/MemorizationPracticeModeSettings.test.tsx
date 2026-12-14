@@ -4,7 +4,10 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemorizationPracticeModeSettings } from '@/components/MemorizationPracticeModeSettings'
+import {
+  MemorizationPracticeModeSettings,
+  memorizationStrictModeHelper,
+} from '@/components/MemorizationPracticeModeSettings'
 import { resetGospelClientStorageForTests } from '@/lib/gospelClientStorage'
 import { installTestLocalStorage } from '@/lib/testing/testLocalStorage'
 import {
@@ -18,25 +21,24 @@ describe('MemorizationPracticeModeSettings', () => {
     installTestLocalStorage()
   })
 
-  it('shows Normal Mode and Strict Mode switches and persists strict selection', async () => {
-    const user = userEvent.setup()
+  it('shows a single Strict Mode switch defaulting off with helper text', () => {
     render(<MemorizationPracticeModeSettings />)
-    const normal = screen.getByRole('switch', { name: /Normal Mode/i })
+    expect(screen.queryByRole('switch', { name: /Normal Mode/i })).not.toBeInTheDocument()
     const strict = screen.getByRole('switch', { name: /Strict Mode/i })
-    expect(normal).toHaveAttribute('aria-checked', 'true')
     expect(strict).toHaveAttribute('aria-checked', 'false')
-    await user.click(strict)
-    expect(strict).toHaveAttribute('aria-checked', 'true')
-    expect(normal).toHaveAttribute('aria-checked', 'false')
-    expect(window.localStorage.getItem(MEMORIZATION_STRICT_MODE_STORAGE_KEY)).toBe('true')
-    expect(readMemorizationStrictModeFromStorage()).toBe(true)
-    expect(screen.getByTestId('memorize-mode-toast')).toHaveTextContent(/no errors before you can advance/i)
+    expect(strict).toHaveAccessibleDescription(memorizationStrictModeHelper)
   })
 
-  it('shows normal mode explanation toast when Normal Mode is chosen', async () => {
+  it('toggles strict mode and persists to localStorage', async () => {
     const user = userEvent.setup()
     render(<MemorizationPracticeModeSettings />)
-    await user.click(screen.getByRole('switch', { name: /Normal Mode/i }))
-    expect(screen.getByTestId('memorize-mode-toast')).toHaveTextContent(/auto-reveals blanks/i)
+    const strict = screen.getByRole('switch', { name: /Strict Mode/i })
+    await user.click(strict)
+    expect(strict).toHaveAttribute('aria-checked', 'true')
+    expect(window.localStorage.getItem(MEMORIZATION_STRICT_MODE_STORAGE_KEY)).toBe('true')
+    expect(readMemorizationStrictModeFromStorage()).toBe(true)
+    await user.click(strict)
+    expect(strict).toHaveAttribute('aria-checked', 'false')
+    expect(window.localStorage.getItem(MEMORIZATION_STRICT_MODE_STORAGE_KEY)).toBe('false')
   })
 })

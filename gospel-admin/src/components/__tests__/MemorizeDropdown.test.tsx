@@ -91,9 +91,7 @@ describe('MemorizeDropdown', () => {
     const user = userEvent.setup()
     render(<MemorizeDropdown />)
     await user.click(screen.getByRole('button', { name: /memorize/i }))
-    expect(screen.queryByRole('switch', { name: /Normal Mode/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: /Strict Mode/i })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('memorize-mode-toast')).not.toBeInTheDocument()
   })
 
   it('lists bible books item with book count instead of translation', async () => {

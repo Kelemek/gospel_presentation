@@ -687,10 +687,10 @@ describe('TableOfContents additional behaviors', () => {
       expect(memorizeSettings).toHaveAttribute('data-tour', 'toc-memorize-settings-toggle')
       expect(memorizeSettings).toHaveAttribute('aria-expanded', 'false')
       expect(panel.queryByRole('switch', { name: /Verse numbers/i })).not.toBeInTheDocument()
-      expect(panel.queryByRole('switch', { name: /Normal Mode/i })).not.toBeInTheDocument()
+      expect(panel.queryByRole('switch', { name: /Strict Mode/i })).not.toBeInTheDocument()
     })
 
-    it('expands and collapses Memorize settings and exposes mode switches', () => {
+    it('expands and collapses Memorize settings and exposes the Strict Mode switch', () => {
       const TableOfContents = require('../TableOfContents').default
       renderToc(<TableOfContents sections={[]} />)
 
@@ -702,12 +702,13 @@ describe('TableOfContents additional behaviors', () => {
       openMemorizeSettingsSection()
       expect(memorizeSettings).toHaveAttribute('aria-expanded', 'true')
       expect(document.querySelector('[data-tour="toc-memorize-settings-panel"]')).toBeInTheDocument()
-      expect(panel.getByRole('switch', { name: /Normal Mode/i })).toHaveAttribute('data-tour', 'memorize-mode-normal')
-      expect(panel.getByRole('switch', { name: /Strict Mode/i })).toHaveAttribute('data-tour', 'memorize-mode-strict')
+      const strictSwitch = panel.getByRole('switch', { name: /Strict Mode/i })
+      expect(strictSwitch).toHaveAttribute('data-tour', 'memorize-mode-strict')
+      expect(strictSwitch).toHaveAccessibleDescription(/Blanks stay hidden until you answer correctly/i)
 
       openMemorizeSettingsSection()
       expect(memorizeSettings).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.queryByRole('switch', { name: /Normal Mode/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: /Strict Mode/i })).not.toBeInTheDocument()
       expect(settingsPanel()).toBeInTheDocument()
     })
 
