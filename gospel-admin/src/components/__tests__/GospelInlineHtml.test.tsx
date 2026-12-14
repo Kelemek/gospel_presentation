@@ -3,11 +3,20 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
+const mockRouterPush = jest.fn()
+const mockRouterReplace = jest.fn()
+
 jest.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => false },
 }))
 
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockRouterPush, replace: mockRouterReplace }),
+}))
+
+import { Capacitor } from '@capacitor/core'
 import GospelInlineHtml from '@/components/GospelInlineHtml'
+import { CapacitorKeepLinksInApp } from '@/components/CapacitorKeepLinksInApp'
 
 describe('GospelInlineHtml', () => {
   beforeEach(() => {
@@ -50,6 +59,34 @@ describe('GospelInlineHtml', () => {
     const link = await screen.findByRole('link', { name: 'Four Rules of Communication' })
     fireEvent.click(link)
     expect(onFourRulesClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens Four Rules from a button when an iPhone touch would swallow a hash link', async () => {
+    Capacitor.isNativePlatform = () => true
+    const onFourRulesClick = jest.fn()
+    const { unmount } = render(
+      <>
+        <CapacitorKeepLinksInApp />
+        <GospelInlineHtml
+          html="<p>Read Four Rules of Communication today.</p>"
+          onComaClick={jest.fn()}
+          onFourRulesClick={onFourRulesClick}
+        />
+      </>
+    )
+
+    await screen.findByText('Four Rules of Communication')
+    const control = screen.getByTitle('View the Four Rules of Communication')
+    fireEvent.touchStart(control, { touches: [{ clientX: 4, clientY: 4 }] })
+    fireEvent.touchEnd(control, { changedTouches: [{ clientX: 4, clientY: 4 }] })
+    fireEvent.click(control)
+    expect(onFourRulesClick).toHaveBeenCalledTimes(1)
+    expect(control.tagName).toBe('BUTTON')
+    expect(mockRouterPush).not.toHaveBeenCalled()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+
+    unmount()
+    Capacitor.isNativePlatform = () => false
   })
 
   it('portals scripture button with ScriptureHoverModal and calls onScriptureClick with anchors', async () => {
