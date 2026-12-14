@@ -3,11 +3,20 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
+const mockRouterPush = jest.fn()
+const mockRouterReplace = jest.fn()
+
 jest.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => false },
 }))
 
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockRouterPush, replace: mockRouterReplace }),
+}))
+
+import { Capacitor } from '@capacitor/core'
 import GospelInlineHtml from '@/components/GospelInlineHtml'
+import { CapacitorKeepLinksInApp } from '@/components/CapacitorKeepLinksInApp'
 
 describe('GospelInlineHtml', () => {
   beforeEach(() => {
@@ -17,13 +26,12 @@ describe('GospelInlineHtml', () => {
     })
   })
 
-  it('portals a COMA link and calls onComaClick', async () => {
+  it('portals a COMA button and calls onComaClick', async () => {
     const onComaClick = jest.fn()
     render(<GospelInlineHtml html="<p>Use COMA in counseling.</p>" onComaClick={onComaClick} onScriptureClick={jest.fn()} />)
 
-    const link = await screen.findByRole('link', { name: /COMA/i })
-    expect(link).toHaveAttribute('href', '#')
-    fireEvent.click(link)
+    const button = await screen.findByRole('button', { name: /COMA/i })
+    fireEvent.click(button)
     expect(onComaClick).toHaveBeenCalledTimes(1)
   })
 
@@ -31,12 +39,12 @@ describe('GospelInlineHtml', () => {
     const onComaClick = jest.fn()
     render(<GospelInlineHtml html="<p>Study C.O.M.A. method.</p>" onComaClick={onComaClick} onScriptureClick={jest.fn()} />)
 
-    const link = await screen.findByRole('link', { name: 'C.O.M.A.' })
-    fireEvent.click(link)
+    const button = await screen.findByRole('button', { name: 'C.O.M.A.' })
+    fireEvent.click(button)
     expect(onComaClick).toHaveBeenCalled()
   })
 
-  it('portals Four Rules link and calls onFourRulesClick', async () => {
+  it('portals a Four Rules button and calls onFourRulesClick', async () => {
     const onFourRulesClick = jest.fn()
     render(
       <GospelInlineHtml
@@ -47,9 +55,37 @@ describe('GospelInlineHtml', () => {
       />
     )
 
-    const link = await screen.findByRole('link', { name: 'Four Rules of Communication' })
-    fireEvent.click(link)
+    const button = await screen.findByRole('button', { name: 'Four Rules of Communication' })
+    fireEvent.click(button)
     expect(onFourRulesClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens Four Rules from a button when an iPhone touch would swallow a hash link', async () => {
+    Capacitor.isNativePlatform = () => true
+    const onFourRulesClick = jest.fn()
+    const { unmount } = render(
+      <>
+        <CapacitorKeepLinksInApp />
+        <GospelInlineHtml
+          html="<p>Read Four Rules of Communication today.</p>"
+          onComaClick={jest.fn()}
+          onFourRulesClick={onFourRulesClick}
+        />
+      </>
+    )
+
+    await screen.findByText('Four Rules of Communication')
+    const control = screen.getByTitle('View the Four Rules of Communication')
+    fireEvent.touchStart(control, { touches: [{ clientX: 4, clientY: 4 }] })
+    fireEvent.touchEnd(control, { changedTouches: [{ clientX: 4, clientY: 4 }] })
+    fireEvent.click(control)
+    expect(onFourRulesClick).toHaveBeenCalledTimes(1)
+    expect(control.tagName).toBe('BUTTON')
+    expect(mockRouterPush).not.toHaveBeenCalled()
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+
+    unmount()
+    Capacitor.isNativePlatform = () => false
   })
 
   it('portals scripture button with ScriptureHoverModal and calls onScriptureClick with anchors', async () => {
