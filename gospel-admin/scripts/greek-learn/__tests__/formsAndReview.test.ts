@@ -134,6 +134,15 @@ describe('greek learn cli', () => {
     expect(() => parseArgs(['--rescore-audio', '--rescore'])).toThrow(
       '--rescore-audio cannot be combined with --rescore or --retry-failed',
     )
+    expect(parseArgs([]).rescoreState).toBe(false)
+    expect(parseArgs([]).writeState).toBe(false)
+    expect(parseArgs(['--rescore-state']).rescoreState).toBe(true)
+    expect(parseArgs(['--rescore-state']).writeState).toBe(false)
+    expect(parseArgs(['--rescore-state', '--write']).writeState).toBe(true)
+    expect(() => parseArgs(['--write'])).toThrow('--write requires --rescore-state')
+    expect(() => parseArgs(['--rescore-state', '--rescore-audio'])).toThrow(
+      '--rescore-state cannot be combined with --rescore, --rescore-audio, or --retry-failed',
+    )
     expect(parseArgs(['--retry-failed']).retryFailed).toBe(true)
     expect(parseArgs(['--retry-failed']).extraTakes).toBe(3)
     expect(parseArgs(['--retry-failed', '--extra-takes', '2']).extraTakes).toBe(2)

@@ -24,6 +24,8 @@ export type GenerateArgs = {
   scoreWorkers: number | null
   rescore: boolean
   rescoreAudio: boolean
+  rescoreState: boolean
+  writeState: boolean
   retryFailed: boolean
   extraTakes: number
   help: boolean
@@ -45,6 +47,8 @@ export function defaultArgs(): GenerateArgs {
     scoreWorkers: null,
     rescore: false,
     rescoreAudio: false,
+    rescoreState: false,
+    writeState: false,
     retryFailed: false,
     extraTakes: DEFAULT_TAKES,
     help: false,
@@ -120,6 +124,12 @@ export function parseArgs(argv: readonly string[]): GenerateArgs {
       case '--rescore-audio':
         args.rescoreAudio = true
         break
+      case '--rescore-state':
+        args.rescoreState = true
+        break
+      case '--write':
+        args.writeState = true
+        break
       case '--retry-failed':
         args.retryFailed = true
         break
@@ -162,6 +172,14 @@ export function parseArgs(argv: readonly string[]): GenerateArgs {
   }
   if (args.rescoreAudio && (args.rescore || args.retryFailed)) {
     throw new Error('--rescore-audio cannot be combined with --rescore or --retry-failed')
+  }
+  if (args.writeState && !args.rescoreState) {
+    throw new Error('--write requires --rescore-state')
+  }
+  if (args.rescoreState && (args.rescore || args.rescoreAudio || args.retryFailed)) {
+    throw new Error(
+      '--rescore-state cannot be combined with --rescore, --rescore-audio, or --retry-failed',
+    )
   }
   if (extraTakesGiven && !args.retryFailed) {
     throw new Error('--extra-takes requires --retry-failed')
@@ -242,6 +260,7 @@ export function helpText(): string {
     'Cost model: characters × takes × $15 / 1,000,000. Hard cap $20.',
     'Early stop is the default. --no-early-stop records every take and keeps the best.',
     'Flags: --dry-run --voice --takes --top --limit --only --concurrency --score-workers --rescore --rescore-audio',
+    '--rescore-state --write',
     '--retry-failed --extra-takes N --max-chars --no-early-stop --review-pack N --prune --help',
   ].join('\n')
 }

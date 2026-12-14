@@ -302,9 +302,14 @@ describe('greek learn pass gate', () => {
   })
 
   it('matches stored pilot distances except the rows the prototype rounded differently', () => {
+    const oiHeardAsO = new Set(['pilot-18', 'pilot-51', 'pilot-53'])
     const far: string[] = []
     for (const row of pilot) {
       const distance = phonemeDistance(tokens(row.rec), tokens(row.exp))
+      if (oiHeardAsO.has(row.id)) {
+        expect(distance).toBe(0)
+        continue
+      }
       if (Math.abs(distance - row.dist) > 0.005 + 1e-9) far.push(row.id)
     }
     expect(far.sort()).toEqual(['pilot-06', 'pilot-23', 'pilot-25', 'pilot-45', 'pilot-56'])
@@ -383,6 +388,9 @@ describe('greek learn pass gate', () => {
     })
     expect(diphthongs.status).toBe(0)
     expect(JSON.parse(diphthongs.stdout)).toEqual(['ai', 'au', 'e', 'oi', 'o', 'ai', 'au', 'oi', 'e'])
+    const closeOi = spawnSync('python3', [SCORE_SCRIPT, '--normalize', 'oɪ'], { encoding: 'utf8' })
+    expect(closeOi.status).toBe(0)
+    expect(JSON.parse(closeOi.stdout)).toEqual(['oi'])
   })
 
   it('expects au and ai for the diphthongs that the recognizer spells with an upsilon or iota sign', () => {
@@ -393,6 +401,52 @@ describe('greek learn pass gate', () => {
     expect(expectPronunciation('εἶναι').classes).toEqual(['e', 'n', 'ai'])
     expect(phonemeDistance(['au', 't', 'oi'], expectPronunciation('αὐτοί').classes)).toBe(0)
     expect(phonemeDistance(['aʊ', 't', 'ɔɪ'], expectPronunciation('αὐτοί').classes)).toBeGreaterThan(0)
+  })
+
+  function gate(form: ReturnType<typeof expectPronunciation>, heard: string[]) {
+    const distance = phonemeDistance(heard, form.classes)
+    return {
+      distance,
+      pass: passesScores({
+        respellingPlain: form.analysis.respellingPlain,
+        distance,
+        nuclei: form.analysis.syllables.length,
+        syllableCount: form.analysis.syllables.length,
+        classCount: form.classes.length,
+      }),
+    }
+  }
+
+  it('scores οι heard as o, or as o plus i or j, within one edit', () => {
+    const tois = expectPronunciation('τοῖς')
+    expect(tois.analysis.respellingPlain).toBe('toys')
+    expect(tois.classes).toEqual(['t', 'oi', 's'])
+    expect(gate(tois, ['t', 'o', 'z'])).toEqual({ distance: 1 / 3, pass: true })
+    expect(gate(tois, ['t', 'o', 'i', 's'])).toEqual({ distance: 0, pass: true })
+    expect(gate(tois, ['t', 'o', 'j', 's'])).toEqual({ distance: 0, pass: true })
+
+    const oikon = expectPronunciation('οἶκον')
+    expect(oikon.analysis.respellingPlain).toBe('oi-kon')
+    expect(oikon.classes).toEqual(['oi', 'k', 'o', 'n'])
+    expect(gate(oikon, ['o', 'k', 'a', 'n'])).toEqual({ distance: 0.25, pass: true })
+    expect(gate(oikon, ['o', 'i', 'k', 'o', 'n'])).toEqual({ distance: 0, pass: true })
+
+    const hoios = expectPronunciation('οἷος')
+    expect(hoios.classes).toEqual(['h', 'oi', 'o', 's'])
+    expect(gate(hoios, ['h', 'o', 'i', 'a', 's'])).toEqual({ distance: 0.25, pass: true })
+    const hoioi = expectPronunciation('οἷοι')
+    expect(hoioi.classes).toEqual(['h', 'oi', 'oi'])
+    expect(gate(hoioi, ['h', 'o', 'i', 'o', 'i'])).toEqual({ distance: 0, pass: true })
+  })
+
+  it('still fails a non-οι word on a wrong sound', () => {
+    const angel = expectPronunciation('ἄγγελος')
+    expect(angel.classes).toEqual(['a', 'n', 'ɡ', 'e', 'l', 'o', 's'])
+    expect(gate(angel, ['a', 'n', 'ɡ', 'a', 'l', 'a', 's'])).toEqual({
+      distance: 2 / 7,
+      pass: false,
+    })
+    expect(phonemeDistance(['k', 'o', 'i'], ['k', 'o', 'i'])).toBe(0)
   })
 
   it('accepts a, o, open o, and script a only on an omicron spelled ah', () => {
