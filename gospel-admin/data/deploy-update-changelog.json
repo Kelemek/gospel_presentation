@@ -76,5 +76,6 @@
   "Bug fix: Fixed the iPhone share sheet popping up a second time after closing it.",
   "Word study has a new Learn tab for Greek words. See each letter, how to say it in English, and hear the word read aloud.",
   "Turn verse numbers and red-letter words on or off from Menu Settings → Bible Reader or from the scripture reader long-press Reader display panel—the same toggles keep your choices in sync.",
-  "Memorize strict mode now lives in Settings > Memorize as a single Strict Mode switch, which is off by default."
+  "Memorize strict mode now lives in Settings > Memorize as a single Strict Mode switch, which is off by default.",
+  "Bug fix: The Four Rules of Communication link at the conference table now opens on iPhone."
 ]

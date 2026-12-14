@@ -26,13 +26,12 @@ describe('GospelInlineHtml', () => {
     })
   })
 
-  it('portals a COMA link and calls onComaClick', async () => {
+  it('portals a COMA button and calls onComaClick', async () => {
     const onComaClick = jest.fn()
     render(<GospelInlineHtml html="<p>Use COMA in counseling.</p>" onComaClick={onComaClick} onScriptureClick={jest.fn()} />)
 
-    const link = await screen.findByRole('link', { name: /COMA/i })
-    expect(link).toHaveAttribute('href', '#')
-    fireEvent.click(link)
+    const button = await screen.findByRole('button', { name: /COMA/i })
+    fireEvent.click(button)
     expect(onComaClick).toHaveBeenCalledTimes(1)
   })
 
@@ -40,12 +39,12 @@ describe('GospelInlineHtml', () => {
     const onComaClick = jest.fn()
     render(<GospelInlineHtml html="<p>Study C.O.M.A. method.</p>" onComaClick={onComaClick} onScriptureClick={jest.fn()} />)
 
-    const link = await screen.findByRole('link', { name: 'C.O.M.A.' })
-    fireEvent.click(link)
+    const button = await screen.findByRole('button', { name: 'C.O.M.A.' })
+    fireEvent.click(button)
     expect(onComaClick).toHaveBeenCalled()
   })
 
-  it('portals Four Rules link and calls onFourRulesClick', async () => {
+  it('portals a Four Rules button and calls onFourRulesClick', async () => {
     const onFourRulesClick = jest.fn()
     render(
       <GospelInlineHtml
@@ -56,8 +55,8 @@ describe('GospelInlineHtml', () => {
       />
     )
 
-    const link = await screen.findByRole('link', { name: 'Four Rules of Communication' })
-    fireEvent.click(link)
+    const button = await screen.findByRole('button', { name: 'Four Rules of Communication' })
+    fireEvent.click(button)
     expect(onFourRulesClick).toHaveBeenCalledTimes(1)
   })
 

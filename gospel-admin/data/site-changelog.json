@@ -1648,5 +1648,10 @@
     "releasedAt": "2026-12-14",
     "committedAt": "2026-12-14T03:09:10.598Z",
     "message": "Memorize strict mode now lives in Settings > Memorize as a single Strict Mode switch, which is off by default."
+  },
+  {
+    "releasedAt": "2026-12-14",
+    "committedAt": "2026-12-14T14:19:13.946Z",
+    "message": "Bug fix: The Four Rules of Communication link at the conference table now opens on iPhone."
   }
 ]

@@ -148,10 +148,9 @@ export default function GospelInlineHtml({
   const portalNodes: ReactNode[] = portals.map((t) => {
     if (t.kind === 'coma') {
       return createPortal(
-        <a
-          href="#"
+        <button
+          type="button"
           onClick={(e) => {
-            e.preventDefault()
             e.stopPropagation()
             onComaClick()
           }}
@@ -160,17 +159,16 @@ export default function GospelInlineHtml({
           title="Learn about the C.O.M.A. method"
         >
           {t.label}
-        </a>,
+        </button>,
         t.el,
         t.key
       )
     }
     if (t.kind === 'fourRules') {
       return createPortal(
-        <a
-          href="#"
+        <button
+          type="button"
           onClick={(e) => {
-            e.preventDefault()
             e.stopPropagation()
             onFourRulesClick?.()
           }}
@@ -179,7 +177,7 @@ export default function GospelInlineHtml({
           title="View the Four Rules of Communication"
         >
           Four Rules of Communication
-        </a>,
+        </button>,
         t.el,
         t.key
       )
