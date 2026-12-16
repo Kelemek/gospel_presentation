@@ -16,6 +16,7 @@ export type BuildMemorizationPracticeSessionStateArgs = {
     'verse' | 'onClose' | 'onOpenSpurgeonStudy' | 'onPersistInProgress' | 'onClearInProgress'
   >
   strictMode: boolean
+  completionProgressCount: number
   verseModel: MemorizationPracticeVerseModel
   round: MemorizationPracticeRoundSlice
   mode: MemorizationPracticeModeSlice
@@ -31,6 +32,7 @@ export type BuildMemorizationPracticeSessionStateArgs = {
 export function buildMemorizationPracticeSessionState({
   props,
   strictMode,
+  completionProgressCount,
   verseModel,
   round,
   mode,
@@ -45,6 +47,7 @@ export function buildMemorizationPracticeSessionState({
   return {
     verse,
     strictMode,
+    completionProgressCount,
     onClose,
     onOpenSpurgeonStudy,
     verseModel,

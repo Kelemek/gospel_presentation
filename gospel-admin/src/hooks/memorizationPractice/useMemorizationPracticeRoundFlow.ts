@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import {
   isPracticePhaseActiveRound,
   isPracticePhaseIntro,
@@ -23,6 +24,7 @@ import { buildMemorizationPracticeSessionState } from '@/lib/buildMemorizationPr
 import { buildMemorizationPracticeTypingBag } from '@/lib/buildMemorizationPracticeTypingBag'
 import type { MemorizationPracticeSessionProps } from '@/lib/memorizationPracticeSessionTypes'
 import type { MemorizationPracticeSessionState } from '@/lib/memorizationPracticeSessionContract'
+import { countCompletedSessions } from '@/lib/verseMemorizationStorage'
 
 export function useMemorizationPracticeRoundFlow({
   verse,
@@ -36,6 +38,8 @@ export function useMemorizationPracticeRoundFlow({
   const verseModel = useMemorizationPracticeVerseModel(verse)
   const { isBibleBooks, reorderChunks, typableIndices, memorizeAndroidHost, reciteModeAvailable } =
     verseModel
+  const [completionProgressCount, setCompletionProgressCount] = useState(0)
+  const completedCountFallback = countCompletedSessions(verse) + 1
 
   const {
     phase,
@@ -128,6 +132,8 @@ export function useMemorizationPracticeRoundFlow({
     completeRound,
     finishPracticePhase,
     onComplete,
+    setCompletionProgressCount,
+    completedCountFallback,
     wrongAttemptsRef: core.wrongAttemptsRef,
     correctKeystrokesRef: core.correctKeystrokesRef,
     resetRoundUiState: core.resetRoundUiState,
@@ -216,6 +222,7 @@ export function useMemorizationPracticeRoundFlow({
   return buildMemorizationPracticeSessionState({
     props: { verse, onClose, onOpenSpurgeonStudy, onPersistInProgress, onClearInProgress },
     strictMode,
+    completionProgressCount,
     verseModel,
     round: {
       phase,

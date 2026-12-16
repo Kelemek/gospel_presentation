@@ -1653,5 +1653,10 @@
     "releasedAt": "2026-12-14",
     "committedAt": "2026-12-14T14:19:13.946Z",
     "message": "Bug fix: The Four Rules of Communication link at the conference table now opens on iPhone."
+  },
+  {
+    "releasedAt": "2026-12-16",
+    "committedAt": "2026-12-16T20:48:42.549Z",
+    "message": "Memorize now shows a row of stars for completed sessions. Each finished session fills one star, up to ten. At ten sessions the row says Mastered."
   }
 ]

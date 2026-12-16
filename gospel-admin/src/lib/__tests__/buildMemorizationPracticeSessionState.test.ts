@@ -26,6 +26,7 @@ describe('buildMemorizationPracticeSessionState', () => {
         onClearInProgress,
       },
       strictMode: false,
+      completionProgressCount: 4,
       verseModel: {
         isBibleBooks: false,
         tokens: [],
@@ -146,6 +147,7 @@ describe('buildMemorizationPracticeSessionState', () => {
     })
 
     expect(session.verse.id).toBe('v1')
+    expect(session.completionProgressCount).toBe(4)
     expect(session.mode.beginPracticeWithMode).toBe(beginPracticeWithMode)
     expect(session.actions.onPersistInProgress).toBe(onPersistInProgress)
     expect(session.actions.onClearInProgress).toBe(onClearInProgress)

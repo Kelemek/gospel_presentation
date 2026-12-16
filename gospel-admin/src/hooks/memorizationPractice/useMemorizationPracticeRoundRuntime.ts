@@ -72,7 +72,9 @@ type UseMemorizationPracticeRoundRuntimeOptions = {
     wrongAttempts: number
     correctKeystrokes: number
     completed: boolean
-  }) => void
+  }) => number
+  setCompletionProgressCount: (count: number) => void
+  completedCountFallback: number
   wrongAttemptsRef: MutableRefObject<number>
   correctKeystrokesRef: MutableRefObject<number>
   resetRoundUiState: (options?: { clearCompletedWithErrors?: boolean }) => void
@@ -116,6 +118,8 @@ export function useMemorizationPracticeRoundRuntime(options: UseMemorizationPrac
     completeRound,
     finishPracticePhase,
     onComplete,
+    setCompletionProgressCount,
+    completedCountFallback,
     wrongAttemptsRef,
     correctKeystrokesRef,
     resetRoundUiState,
@@ -191,21 +195,25 @@ export function useMemorizationPracticeRoundRuntime(options: UseMemorizationPrac
     }
     if (completedRef.current) return
     completedRef.current = true
-    onComplete({
+    const returned = onComplete({
       wrongAttempts: wrongAttemptsRef.current,
       correctKeystrokes: correctKeystrokesRef.current,
       completed: true,
     })
+    const nextCount = Number.isFinite(returned) ? returned : completedCountFallback
+    setCompletionProgressCount(nextCount)
     startTransition(() => {
       finishPracticePhase(pickRandomAllDoneMessage())
     })
   }, [
     completedRef,
+    completedCountFallback,
     correctKeystrokesRef,
     finishPracticePhase,
     onComplete,
     phaseRef,
     roundIndex,
+    setCompletionProgressCount,
     strictModeRef,
     wrongAttemptsRef,
   ])

@@ -5,10 +5,13 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ProfileContentModals from '@/components/ProfileContentModals'
+import { resetGospelClientStorageForTests } from '@/lib/gospelClientStorage'
+import { installTestLocalStorage } from '@/lib/testing/testLocalStorage'
 import {
   makeProfileContentModalsProps,
   sampleMemorizedVerse,
 } from '@/lib/testFixtures/profileContentModalsProps'
+import { addMemorizedVerse, loadMemorizedVerses } from '@/lib/verseMemorizationStorage'
 
 let lastScriptureModalProps: Record<string, unknown> | null = null
 let lastBibleReaderProps: Record<string, unknown> | null = null
@@ -190,5 +193,32 @@ describe('ProfileContentModals', () => {
     expect(lastMemorizationPracticeProps?.onOpenSpurgeonStudy).toBe(
       props.scripture.onOpenSpurgeonStudy
     )
+  })
+
+  it('returns the stored completed count from practice onComplete', () => {
+    resetGospelClientStorageForTests()
+    installTestLocalStorage()
+    addMemorizedVerse('John 3:16', 'For God so loved the world.', 'esv')
+    const verse = loadMemorizedVerses()[0]
+    render(
+      <ProfileContentModals
+        {...makeProfileContentModalsProps({
+          study: {
+            memorizationPractice: {
+              verse,
+              onClose: jest.fn(),
+              onUpdated: jest.fn(),
+            },
+          },
+        })}
+      />
+    )
+
+    const onComplete = lastMemorizationPracticeProps?.onComplete as (result: {
+      wrongAttempts: number
+      correctKeystrokes: number
+      completed: boolean
+    }) => number
+    expect(onComplete({ wrongAttempts: 0, correctKeystrokes: 3, completed: true })).toBe(1)
   })
 })

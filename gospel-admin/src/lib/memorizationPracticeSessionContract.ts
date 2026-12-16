@@ -138,6 +138,7 @@ export type MemorizationPracticeActionsSlice = {
 export type MemorizationPracticeSessionState = {
   verse: MemorizedVerse
   strictMode: boolean
+  completionProgressCount: number
   onClose: () => void
   onOpenSpurgeonStudy?: (reference: string) => void
   verseModel: MemorizationPracticeVerseModel

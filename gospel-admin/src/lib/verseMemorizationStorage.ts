@@ -15,12 +15,16 @@ import { VERSE_MEMORIZATION_STORAGE_KEY as MEMORIZATION_KEY } from '@/lib/gospel
 import { idbGetItem, isIndexedDbWritable } from '@/lib/gospelClientKvStore'
 import { scripturePassagePlainText } from '@/lib/scriptureWordsOfChristMarkup'
 import { stripHtmlTags } from '@/lib/stripHtmlTags'
+import {
+  masterLevelFromCompletedCount,
+  type MemorizationMasterLevel,
+} from '@/lib/memorizationMastery'
 import { MEMORIZATION_FULL_HIDE_ROUND } from '@/lib/memorizationPracticeUtils'
 
 export const VERSE_MEMORIZATION_STORAGE_KEY = MEMORIZATION_KEY
 export const VERSE_MEMORIZATION_SCHEMA_VERSION = 1
 
-export type MemorizationMasterLevel = 'learning' | 'practicing' | 'mastered'
+export type { MemorizationMasterLevel }
 
 export interface MemorizationPracticeSessionRecord {
   date: number
@@ -363,10 +367,7 @@ export function countCompletedSessions(verse: MemorizedVerse): number {
 }
 
 export function getMasterLevel(verse: MemorizedVerse): MemorizationMasterLevel {
-  const n = countCompletedSessions(verse)
-  if (n < 3) return 'learning'
-  if (n < 9) return 'practicing'
-  return 'mastered'
+  return masterLevelFromCompletedCount(countCompletedSessions(verse))
 }
 
 export async function tryAddMemorizedVerse(
