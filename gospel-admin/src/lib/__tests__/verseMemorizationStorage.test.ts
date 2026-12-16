@@ -149,27 +149,20 @@ describe('verseMemorizationStorage', () => {
       lastPracticedAt: null,
       practiceSessions: [],
     }
+    const withCompleted = (count: number) => ({
+      ...base,
+      practiceSessions: Array.from({ length: count }, () => ({
+        date: 1,
+        wrongAttempts: 0,
+        correctKeystrokes: 5,
+        completed: true,
+      })),
+    })
     expect(getMasterLevel(base)).toBe('learning')
-    const practicing = {
-      ...base,
-      practiceSessions: Array.from({ length: 3 }, () => ({
-        date: 1,
-        wrongAttempts: 0,
-        correctKeystrokes: 5,
-        completed: true,
-      })),
-    }
-    expect(getMasterLevel(practicing)).toBe('practicing')
-    const mastered = {
-      ...base,
-      practiceSessions: Array.from({ length: 9 }, () => ({
-        date: 1,
-        wrongAttempts: 0,
-        correctKeystrokes: 5,
-        completed: true,
-      })),
-    }
-    expect(getMasterLevel(mastered)).toBe('mastered')
+    expect(getMasterLevel(withCompleted(2))).toBe('learning')
+    expect(getMasterLevel(withCompleted(3))).toBe('practicing')
+    expect(getMasterLevel(withCompleted(9))).toBe('practicing')
+    expect(getMasterLevel(withCompleted(10))).toBe('mastered')
   })
 
   it('persists under expected storage key', () => {
