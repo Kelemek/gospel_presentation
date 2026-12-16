@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef, useState } from 'react'
 import {
   isPracticePhaseActiveRound,
   isPracticePhaseIntro,
@@ -23,6 +24,7 @@ import { buildMemorizationPracticeSessionState } from '@/lib/buildMemorizationPr
 import { buildMemorizationPracticeTypingBag } from '@/lib/buildMemorizationPracticeTypingBag'
 import type { MemorizationPracticeSessionProps } from '@/lib/memorizationPracticeSessionTypes'
 import type { MemorizationPracticeSessionState } from '@/lib/memorizationPracticeSessionContract'
+import { countCompletedSessions } from '@/lib/verseMemorizationStorage'
 
 export function useMemorizationPracticeRoundFlow({
   verse,
@@ -36,6 +38,10 @@ export function useMemorizationPracticeRoundFlow({
   const verseModel = useMemorizationPracticeVerseModel(verse)
   const { isBibleBooks, reorderChunks, typableIndices, memorizeAndroidHost, reciteModeAvailable } =
     verseModel
+  const [completionProgressCount, setCompletionProgressCount] = useState(0)
+  const completionCountFallbackRef = useRef(0)
+  // eslint-disable-next-line react-hooks/refs -- Finish reads this count. Verse stays out of effect deps.
+  completionCountFallbackRef.current = countCompletedSessions(verse) + 1
 
   const {
     phase,
@@ -128,6 +134,8 @@ export function useMemorizationPracticeRoundFlow({
     completeRound,
     finishPracticePhase,
     onComplete,
+    setCompletionProgressCount,
+    completionCountFallbackRef,
     wrongAttemptsRef: core.wrongAttemptsRef,
     correctKeystrokesRef: core.correctKeystrokesRef,
     resetRoundUiState: core.resetRoundUiState,
@@ -216,6 +224,7 @@ export function useMemorizationPracticeRoundFlow({
   return buildMemorizationPracticeSessionState({
     props: { verse, onClose, onOpenSpurgeonStudy, onPersistInProgress, onClearInProgress },
     strictMode,
+    completionProgressCount,
     verseModel,
     round: {
       phase,

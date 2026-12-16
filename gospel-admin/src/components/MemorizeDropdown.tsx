@@ -4,13 +4,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import AddMemorizedBibleBooksModal from '@/components/AddMemorizedBibleBooksModal'
 import AddMemorizedVerseModal from '@/components/AddMemorizedVerseModal'
-import { bibleBooksCountLabel, isBibleBooksMemorizationItem } from '@/lib/bibleBooksMemorization'
+import { MemorizeProgressStars } from '@/components/MemorizeProgressStars'
 import MemorizationPracticeSession from '@/components/MemorizationPracticeSession'
+import { bibleBooksCountLabel, isBibleBooksMemorizationItem } from '@/lib/bibleBooksMemorization'
 import { useAlertModal } from '@/contexts/AlertModalContext'
 import { useTranslation } from '@/contexts/TranslationContext'
 import {
   GOSPEL_MEMORIZATION_CHANGED_EVENT,
   clearMemorizationInProgress,
+  countCompletedSessions,
   getMasterLevel,
   loadMemorizedVerses,
   removeMemorizedVerse,
@@ -131,8 +133,8 @@ export default function MemorizeDropdown({
                     : v.translation.toUpperCase()}
                   {v.lastPracticedAt != null ? ` · Last: ${formatDate(v.lastPracticedAt)}` : ''}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-500 mt-0.5 block">
-                  Sessions: {v.practiceSessions.filter((s) => s.completed).length} completed
+                <span className="mt-0.5 block">
+                  <MemorizeProgressStars completedCount={countCompletedSessions(v)} />
                 </span>
               </button>
               <button
@@ -293,12 +295,16 @@ export default function MemorizeDropdown({
               )
             }}
             onComplete={(result) => {
-              updatePracticeStats(practiceVerse.id, {
+              const updated = updatePracticeStats(practiceVerse.id, {
                 wrongAttempts: result.wrongAttempts,
                 correctKeystrokes: result.correctKeystrokes,
                 completed: result.completed,
               })
               refresh()
+              if (updated == null) {
+                return countCompletedSessions(practiceVerse) + (result.completed ? 1 : 0)
+              }
+              return countCompletedSessions(updated)
             }}
           />,
           document.body

@@ -131,6 +131,7 @@ export function MemorizationPracticeSessionView({ session }: MemorizationPractic
                 recite={session.recite}
                 typing={typing}
                 onClose={session.onClose}
+                completedCount={session.completionProgressCount}
               />
             )}
 

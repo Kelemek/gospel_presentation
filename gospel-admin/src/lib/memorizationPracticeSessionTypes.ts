@@ -17,7 +17,7 @@ export interface MemorizationPracticeSessionResult {
 export interface MemorizationPracticeSessionProps {
   verse: MemorizedVerse
   onClose: () => void
-  onComplete: (result: MemorizationPracticeSessionResult) => void
+  onComplete: (result: MemorizationPracticeSessionResult) => number
   /** Persist multi-round progress (localStorage); do not replace the open `verse` prop on each call to avoid re-hydrating mid-session. */
   onPersistInProgress?: (payload: MemorizationInProgressSavePayload) => void
   /** Clear saved in-progress for this verse (e.g. Start over). */

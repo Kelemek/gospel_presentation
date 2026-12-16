@@ -31,6 +31,7 @@ export type MemorizationPracticeActiveRoundPanelProps = {
   recite: MemorizationPracticeReciteSlice
   typing: MemorizationPracticeTypingSlice
   onClose: () => void
+  completedCount: number
 }
 
 export function MemorizationPracticeActiveRoundPanel({
@@ -42,6 +43,7 @@ export function MemorizationPracticeActiveRoundPanel({
   recite,
   typing,
   onClose,
+  completedCount,
 }: MemorizationPracticeActiveRoundPanelProps) {
   const {
     isBibleBooks,
@@ -223,7 +225,11 @@ export function MemorizationPracticeActiveRoundPanel({
       ) : null}
 
       {isPracticePhaseDone(phase) && (
-        <MemorizationPracticeDonePanel phase={phase} onClose={onClose} />
+        <MemorizationPracticeDonePanel
+          phase={phase}
+          onClose={onClose}
+          completedCount={completedCount}
+        />
       )}
     </div>
   )

@@ -12,6 +12,7 @@ import { isVerseBookmarkColorId } from '@/lib/profileContentDomHelpers'
 import type { VersePinColorId } from '@/lib/versePinStorage'
 import {
   clearMemorizationInProgress,
+  countCompletedSessions,
   loadMemorizedVerses,
   saveMemorizationInProgress,
   updatePracticeStats,
@@ -167,11 +168,16 @@ export default function ProfileContentModals({ scripture, study }: ProfileConten
                 )
               }}
               onComplete={(result) => {
-                updatePracticeStats(memorizationPractice.verse!.id, {
+                const verse = memorizationPractice.verse!
+                const updated = updatePracticeStats(verse.id, {
                   wrongAttempts: result.wrongAttempts,
                   correctKeystrokes: result.correctKeystrokes,
                   completed: result.completed,
                 })
+                if (updated == null) {
+                  return countCompletedSessions(verse) + (result.completed ? 1 : 0)
+                }
+                return countCompletedSessions(updated)
               }}
               {...(!isBibleBooksMemorizationItem(memorizationPractice.verse)
                 ? { onOpenSpurgeonStudy }

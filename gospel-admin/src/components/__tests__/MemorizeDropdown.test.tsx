@@ -11,9 +11,18 @@ import {
   addMemorizedVerse,
   loadMemorizedVerses,
   tryAddMemorizedBibleBooks,
+  updatePracticeStats,
 } from '@/lib/verseMemorizationStorage'
 
 const mockShowConfirm = jest.fn()
+
+let lastPracticeSessionProps: {
+  onComplete?: (result: {
+    wrongAttempts: number
+    correctKeystrokes: number
+    completed: boolean
+  }) => number
+} | null = null
 
 jest.mock('@/contexts/TranslationContext', () => ({
   useTranslation: () => ({ translation: 'esv' }),
@@ -42,13 +51,23 @@ jest.mock('@/contexts/AlertModalContext', () => ({
 
 jest.mock('@/components/MemorizationPracticeSession', () => ({
   __esModule: true,
-  default: () => <div data-testid="mock-practice-session">practice</div>,
+  default: (props: {
+    onComplete?: (result: {
+      wrongAttempts: number
+      correctKeystrokes: number
+      completed: boolean
+    }) => number
+  }) => {
+    lastPracticeSessionProps = props
+    return <div data-testid="mock-practice-session">practice</div>
+  },
 }))
 
 describe('MemorizeDropdown', () => {
   beforeEach(() => {
     resetGospelClientStorageForTests()
     installTestLocalStorage()
+    lastPracticeSessionProps = null
     mockShowConfirm.mockReset()
     mockShowConfirm.mockResolvedValue(true)
   })
@@ -110,7 +129,55 @@ describe('MemorizeDropdown', () => {
     render(<MemorizeDropdown />)
     await user.click(screen.getByRole('button', { name: /memorize/i }))
     expect(screen.getByText('John 3:16')).toBeInTheDocument()
+    expect(screen.getByText('ESV')).toBeInTheDocument()
     expect(screen.getByText(/Learning/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Sessions:/)).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '0 of 10 sessions, Learning' })).toBeInTheDocument()
+  })
+
+  it('keeps the book count beside a zero-session star row', async () => {
+    addMemorizedVerse('John 3:16', 'For God so loved the world.', 'esv')
+    await tryAddMemorizedBibleBooks('ot', 'esv')
+    const user = userEvent.setup()
+    render(<MemorizeDropdown />)
+    await user.click(screen.getByRole('button', { name: /memorize/i }))
+    expect(screen.queryByText(/Sessions:/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: '0 of 10 sessions, Learning' })).toHaveLength(2)
+    expect(screen.getByText('ESV')).toBeInTheDocument()
+    expect(screen.getByText('39 books')).toBeInTheDocument()
+  })
+
+  it('shows the Mastered star row under the Mastered heading', async () => {
+    addMemorizedVerse('John 3:16', 'For God so loved the world.', 'esv')
+    const id = loadMemorizedVerses()[0].id
+    for (let session = 0; session < 10; session += 1) {
+      updatePracticeStats(id, { wrongAttempts: 0, correctKeystrokes: 1, completed: true })
+    }
+    const user = userEvent.setup()
+    render(<MemorizeDropdown />)
+    await user.click(screen.getByRole('button', { name: /memorize/i }))
+    const progress = screen.getByRole('img', { name: 'Mastered' })
+    expect(progress).toHaveTextContent('Mastered')
+    expect(screen.getByText('Mastered', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.queryByText(/Sessions:/)).not.toBeInTheDocument()
+  })
+
+  it('returns the stored completed count from practice onComplete', async () => {
+    addMemorizedVerse('John 3:16', 'For God so loved the world.', 'esv')
+    const user = userEvent.setup()
+    render(<MemorizeDropdown />)
+    await user.click(screen.getByRole('button', { name: /memorize/i }))
+    const practiceBtn = document.querySelector('[data-memorize-verse-practice]')
+    expect(practiceBtn).toBeTruthy()
+    await user.click(practiceBtn as HTMLElement)
+    expect(lastPracticeSessionProps?.onComplete).toEqual(expect.any(Function))
+    expect(
+      lastPracticeSessionProps?.onComplete?.({
+        wrongAttempts: 1,
+        correctKeystrokes: 2,
+        completed: true,
+      })
+    ).toBe(1)
   })
 
   it('remove calls confirm and removes verse when confirmed', async () => {
