@@ -35,19 +35,20 @@ export function MemorizeProgressStars({
   const fadeMastered = celebrate && completedCount === MEMORIZE_PROGRESS_STAR_CAP
   const starSizeClass = size === 'finish' ? 'size-6' : 'size-[0.875rem]'
   const gapClass = size === 'finish' ? 'gap-[3px]' : 'gap-px'
-  const pillTextClass = size === 'finish' ? 'text-xs' : 'text-[10px]'
+  const pillTextClass = size === 'finish' ? 'px-1.5 py-0.5 text-xs' : 'px-1 py-px text-[10px]'
 
   return (
     <div
       role="img"
       aria-label={progress.label}
       title={progress.label}
-      className={`relative inline-flex ${gapClass}`}
+      className={`relative inline-flex max-w-full align-middle ${gapClass}`}
     >
       {Array.from({ length: MEMORIZE_PROGRESS_STAR_CAP }, (_, index) => {
         const popping = index === popIndex
         const filled = !popping && index < progress.filledCount
         const className = [
+          'overflow-visible',
           starSizeClass,
           filled ? FILLED_STAR_CLASS : OUTLINE_STAR_CLASS,
           popping ? styles.pop : '',
@@ -56,7 +57,13 @@ export function MemorizeProgressStars({
           .join(' ')
         return (
           <svg key={index} viewBox="0 0 24 24" aria-hidden className={className}>
-            <path d={STAR_PATH} strokeWidth={1.6} strokeLinejoin="round" />
+            <path
+              d={STAR_PATH}
+              fill="inherit"
+              stroke="inherit"
+              strokeWidth={1.6}
+              strokeLinejoin="round"
+            />
           </svg>
         )
       })}
@@ -65,7 +72,7 @@ export function MemorizeProgressStars({
           <span
             aria-hidden
             className={[
-              'rounded-sm px-1 font-bold tracking-wide bg-white text-[#111827] shadow-[0_1px_2px_rgb(0_0_0_/_0.12)] dark:bg-[#111827] dark:text-[#fffbeb]',
+              'rounded-sm font-bold leading-none tracking-[0.02em] bg-white text-[#111827] shadow-[0_1px_2px_rgb(0_0_0_/_0.12)] dark:bg-[#111827] dark:text-[#fffbeb]',
               pillTextClass,
               fadeMastered ? styles.fade : '',
             ]

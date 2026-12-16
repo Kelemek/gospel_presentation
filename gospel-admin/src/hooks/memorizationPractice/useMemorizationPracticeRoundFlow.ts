@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   isPracticePhaseActiveRound,
   isPracticePhaseIntro,
@@ -39,9 +39,7 @@ export function useMemorizationPracticeRoundFlow({
   const { isBibleBooks, reorderChunks, typableIndices, memorizeAndroidHost, reciteModeAvailable } =
     verseModel
   const [completionProgressCount, setCompletionProgressCount] = useState(0)
-  const completionCountFallbackRef = useRef(0)
-  // eslint-disable-next-line react-hooks/refs -- Finish reads this count. Verse stays out of effect deps.
-  completionCountFallbackRef.current = countCompletedSessions(verse) + 1
+  const completedCountFallback = countCompletedSessions(verse) + 1
 
   const {
     phase,
@@ -135,7 +133,7 @@ export function useMemorizationPracticeRoundFlow({
     finishPracticePhase,
     onComplete,
     setCompletionProgressCount,
-    completionCountFallbackRef,
+    completedCountFallback,
     wrongAttemptsRef: core.wrongAttemptsRef,
     correctKeystrokesRef: core.correctKeystrokesRef,
     resetRoundUiState: core.resetRoundUiState,
