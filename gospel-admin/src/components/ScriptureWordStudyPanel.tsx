@@ -291,10 +291,21 @@ function ScriptureWordStudyPanelContent({
     setConcordance({ status: 'idle' })
   }
 
+  const sameSelectedWord = (word: StepBibleWord, passageKey: string) =>
+    selectedWord != null &&
+    selectedPassageKey === passageKey &&
+    selectedWord.position === word.position &&
+    selectedWord.text === word.text &&
+    selectedWord.transliteration === word.transliteration
+
   const onWordClick = (raw: StepBibleWord, passageKey: string) => {
     const word = normalizeStepBibleWordFields(raw)
     const key = lookupStrongs(word.strongs)
     if (key && expandedStrongs === key) {
+      closeLexiconSheet()
+      return
+    }
+    if (!key && sameSelectedWord(word, passageKey)) {
       closeLexiconSheet()
       return
     }
@@ -303,7 +314,15 @@ function ScriptureWordStudyPanelContent({
     setConcordance({ status: 'idle' })
     if (!key) {
       setExpandedStrongs(null)
-      setDetail(readWordStudyLexiconDetailForLanguage(study?.language))
+      const nextDetail =
+        study?.language === 'heb'
+          ? detailAfterSelectingWord(detail, study.language)
+          : readWordStudyLexiconDetailForLanguage(study?.language)
+      setDetail(nextDetail)
+      if (nextDetail === 'learn') {
+        setLexicon({ status: 'idle' })
+        return
+      }
       setLexicon({
         status: 'error',
         strongs: '',
@@ -373,54 +392,59 @@ function ScriptureWordStudyPanelContent({
             {selectedWord?.gloss ?? selectedWord?.text ?? 'Word'}
           </span>
         )}
-        {study?.language === 'heb' && detail === 'brief' && (
+        {study?.language === 'heb' && detail === 'brief' && expandedStrongs && (
           <span className="text-xs text-slate-500 dark:text-slate-400">TBESH (brief)</span>
         )}
-        {expandedStrongs && (
+        {(expandedStrongs || (study?.language === 'heb' && selectedWord)) && (
           <div className="flex gap-1 flex-wrap">
-            <button
-              type="button"
-              onClick={() => {
-                if (study?.language === 'grc') {
-                  writeWordStudyLexiconDetailToStorage('brief')
-                }
-                setDetail('brief')
-                void loadLexicon(expandedStrongs, 'brief')
-              }}
-              className={tabButtonClass(detail === 'brief')}
-            >
-              Brief
-            </button>
-            {study?.language === 'grc' && (
-              <button
-                type="button"
-                onClick={() => {
-                  writeWordStudyLexiconDetailToStorage('full')
-                  setDetail('full')
-                  void loadLexicon(expandedStrongs, 'full')
-                }}
-                className={tabButtonClass(detail === 'full')}
-              >
-                Full
-              </button>
+            {expandedStrongs && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (study?.language === 'grc') {
+                      writeWordStudyLexiconDetailToStorage('brief')
+                    }
+                    setDetail('brief')
+                    void loadLexicon(expandedStrongs, 'brief')
+                  }}
+                  className={tabButtonClass(detail === 'brief')}
+                >
+                  Brief
+                </button>
+                {study?.language === 'grc' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      writeWordStudyLexiconDetailToStorage('full')
+                      setDetail('full')
+                      void loadLexicon(expandedStrongs, 'full')
+                    }}
+                    className={tabButtonClass(detail === 'full')}
+                  >
+                    Full
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-tour="scripture-modal-word-study-concordance"
+                  onClick={() => {
+                    setDetail('concordance')
+                    if (
+                      concordance.status !== 'ready' ||
+                      concordance.strongs !== expandedStrongs
+                    ) {
+                      void loadConcordance(expandedStrongs, 0, false)
+                    }
+                  }}
+                  className={tabButtonClass(detail === 'concordance')}
+                >
+                  Concordance{concordanceCountLabel}
+                </button>
+              </>
             )}
-            <button
-              type="button"
-              data-tour="scripture-modal-word-study-concordance"
-              onClick={() => {
-                setDetail('concordance')
-                if (
-                  concordance.status !== 'ready' ||
-                  concordance.strongs !== expandedStrongs
-                ) {
-                  void loadConcordance(expandedStrongs, 0, false)
-                }
-              }}
-              className={tabButtonClass(detail === 'concordance')}
-            >
-              Concordance{concordanceCountLabel}
-            </button>
-            {(study?.language === 'grc' || study?.language === 'heb') && (
+            {((study?.language === 'grc' && expandedStrongs) ||
+              (study?.language === 'heb' && (expandedStrongs || selectedWord))) && (
               <button
                 type="button"
                 onClick={() => {
@@ -612,7 +636,10 @@ function ScriptureWordStudyPanelContent({
               >
                 {section.words.map((raw) => {
                   const word = normalizeStepBibleWordFields(raw)
-                  const active = expandedStrongs === lookupStrongs(word.strongs)
+                  const lookup = lookupStrongs(word.strongs)
+                  const active = lookup
+                    ? expandedStrongs === lookup
+                    : expandedStrongs == null && sameSelectedWord(word, section.passageKey)
                   const isHeb = study.language === 'heb'
                   const strongsChip = formatStrongsChipLabel(word.strongs)
                   return (

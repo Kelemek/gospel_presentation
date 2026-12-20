@@ -62,6 +62,13 @@ describe('HebrewLearnTab', () => {
     expect(screen.queryByText(/Adonai/)).not.toBeInTheDocument()
   })
 
+  it('says an unread ketiv chip is not read and offers no Play', () => {
+    render(<HebrewLearnTab text="" transliteration="[ ]" passageKey="JDG.16.25" />)
+    expect(screen.getByText('This written word is not read.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument()
+    expect(screen.queryByText('//')).not.toBeInTheDocument()
+  })
+
   it('does not name textbooks or fetch audio', () => {
     const { container } = render(
       <HebrewLearnTab text="שָׁלוֹם" transliteration="sha.Lom" morph="HNcmsa" />,

@@ -19,13 +19,15 @@ export default function HebrewLearnTab({
 
   return (
     <div className="space-y-3 text-slate-800 dark:text-slate-200">
-      <p
-        className="text-3xl leading-tight text-slate-900 dark:text-slate-100"
-        lang="he"
-        dir="rtl"
-      >
-        {analysis.displayWord}
-      </p>
+      {analysis.displayWord ? (
+        <p
+          className="text-3xl leading-tight text-slate-900 dark:text-slate-100"
+          lang="he"
+          dir="rtl"
+        >
+          {analysis.displayWord}
+        </p>
+      ) : null}
       <p className="text-xs text-slate-600 dark:text-slate-300">Reads right to left ←</p>
       <p className="text-xs text-slate-600 dark:text-slate-300">
         Language: {analysis.languageLabel}
@@ -45,20 +47,26 @@ export default function HebrewLearnTab({
           ))}
         </ul>
       ) : null}
-      <p className="text-lg font-medium tracking-wide text-slate-900 dark:text-slate-100">
-        {analysis.respelling}
-      </p>
-      <p className="font-mono text-sm text-slate-600 dark:text-slate-300">/{analysis.ipa}/</p>
+      {analysis.respelling ? (
+        <p className="text-lg font-medium tracking-wide text-slate-900 dark:text-slate-100">
+          {analysis.respelling}
+        </p>
+      ) : null}
+      {analysis.ipa ? (
+        <p className="font-mono text-sm text-slate-600 dark:text-slate-300">/{analysis.ipa}/</p>
+      ) : null}
       {analysis.note ? (
         <p className="text-xs text-slate-600 dark:text-slate-300">{analysis.note}</p>
       ) : null}
-      <button
-        type="button"
-        onClick={play}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-500 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600"
-      >
-        Play
-      </button>
+      {analysis.respellingPlain ? (
+        <button
+          type="button"
+          onClick={play}
+          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-500 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600"
+        >
+          Play
+        </button>
+      ) : null}
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0" dir="rtl">
         {analysis.tiles.map((tile, index) => (
           <li

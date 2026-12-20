@@ -664,6 +664,71 @@ describe('ScriptureWordStudyPanel', () => {
     expect(screen.queryByText('Source: TBESH (brief)')).not.toBeInTheDocument()
   })
 
+  it('opens Learn for an unread Hebrew chip that has no Strong’s number', async () => {
+    const unread = {
+      position: 2,
+      text: '',
+      transliteration: '[ ]',
+      strongs: '',
+      gloss: '[ ]',
+    }
+    const spoken = {
+      position: 1,
+      text: 'וַיְהִי',
+      transliteration: 'va.y.Hi',
+      strongs: 'H1961',
+      gloss: 'and it was',
+    }
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      const u = String(url)
+      if (u.includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Judges 16:25',
+            passageKey: 'JDG.16.25',
+            stepRef: 'Jdg.16.25',
+            language: 'heb',
+            words: [spoken, unread],
+            verses: [
+              {
+                verse: 25,
+                passageKey: 'JDG.16.25',
+                stepRef: 'Jdg.16.25',
+                words: [spoken, unread],
+              },
+            ],
+          }),
+        } as Response
+      }
+      if (u.includes('/api/scripture/lexicon')) {
+        return {
+          ok: true,
+          json: async () => ({
+            strongs: 'H1961',
+            language: 'heb',
+            gloss: 'to be',
+            definition: 'to be',
+            source: 'TBESH',
+            detail: 'brief',
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    const user = userEvent.setup()
+    render(<ScriptureWordStudyPanel reference="Judges 16:25" enabled />)
+    await waitFor(() => expect(screen.getByText('H1961')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /H1961/i }))
+    await user.click(await screen.findByRole('button', { name: /^Learn$/i }))
+    expect(await screen.findByText('Pronunciation: Seminary / Modern')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /\[ \], \[ \]/ }))
+    expect(await screen.findByText('This written word is not read.')).toBeInTheDocument()
+    expect(screen.queryByText('Pronunciation: Seminary / Modern')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/No Strong’s number/)).not.toBeInTheDocument()
+  })
+
   it('lays out Hebrew chips right to left with the first verse word first in the list', async () => {
     ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
       if (String(url).includes('/api/scripture/word-study')) {
