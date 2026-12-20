@@ -1658,5 +1658,10 @@
     "releasedAt": "2026-12-16",
     "committedAt": "2026-12-16T20:48:42.549Z",
     "message": "Memorize now shows a row of stars for completed sessions. Each finished session fills one star, up to ten. At ten sessions the row says Mastered."
+  },
+  {
+    "releasedAt": "2026-12-20",
+    "committedAt": "2026-12-20T21:38:33.315Z",
+    "message": "Old Testament word study now has a Learn tab. Open a Hebrew or Aramaic word, tap Learn, and hear a seminary pronunciation while you see how each letter and vowel is read."
   }
 ]

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import GreekLearnTab from '@/components/GreekLearnTab'
+import HebrewLearnTab from '@/components/HebrewLearnTab'
 import ScriptureHoverModal from '@/components/ScriptureHoverModal'
 import {
   formatStrongsChipLabel,
@@ -71,7 +72,7 @@ function detailAfterSelectingWord(
   currentDetail: LexiconDetail,
   language: string | undefined
 ): 'brief' | 'full' | 'learn' {
-  if (currentDetail === 'learn' && language === 'grc') return 'learn'
+  if (currentDetail === 'learn' && (language === 'grc' || language === 'heb')) return 'learn'
   return readWordStudyLexiconDetailForLanguage(language)
 }
 
@@ -116,6 +117,7 @@ function ScriptureWordStudyPanelContent({
   const [error, setError] = useState('')
   const [expandedStrongs, setExpandedStrongs] = useState<string | null>(null)
   const [selectedWord, setSelectedWord] = useState<StepBibleWord | null>(null)
+  const [selectedPassageKey, setSelectedPassageKey] = useState<string | null>(null)
   const [lexicon, setLexicon] = useState<LexiconState>({ status: 'idle' })
   const [concordance, setConcordance] = useState<ConcordanceState>({ status: 'idle' })
   const [detail, setDetail] = useState<LexiconDetail>('brief')
@@ -284,11 +286,12 @@ function ScriptureWordStudyPanelContent({
   const closeLexiconSheet = () => {
     setExpandedStrongs(null)
     setSelectedWord(null)
+    setSelectedPassageKey(null)
     setLexicon({ status: 'idle' })
     setConcordance({ status: 'idle' })
   }
 
-  const onWordClick = (raw: StepBibleWord) => {
+  const onWordClick = (raw: StepBibleWord, passageKey: string) => {
     const word = normalizeStepBibleWordFields(raw)
     const key = lookupStrongs(word.strongs)
     if (key && expandedStrongs === key) {
@@ -296,6 +299,7 @@ function ScriptureWordStudyPanelContent({
       return
     }
     setSelectedWord(word)
+    setSelectedPassageKey(passageKey)
     setConcordance({ status: 'idle' })
     if (!key) {
       setExpandedStrongs(null)
@@ -416,11 +420,13 @@ function ScriptureWordStudyPanelContent({
             >
               Concordance{concordanceCountLabel}
             </button>
-            {study?.language === 'grc' && (
+            {(study?.language === 'grc' || study?.language === 'heb') && (
               <button
                 type="button"
                 onClick={() => {
-                  if (detail !== 'learn') capturePostHogEvent('greek_learn_opened')
+                  if (detail !== 'learn' && study?.language === 'grc') {
+                    capturePostHogEvent('greek_learn_opened')
+                  }
                   setDetail('learn')
                 }}
                 className={tabButtonClass(detail === 'learn')}
@@ -555,7 +561,17 @@ function ScriptureWordStudyPanelContent({
           </div>
         )}
       {detail === 'learn' && selectedWord ? (
-        <GreekLearnTab text={selectedWord.text} />
+        study?.language === 'heb' ? (
+          <HebrewLearnTab
+            text={selectedWord.text}
+            transliteration={selectedWord.transliteration}
+            morph={selectedWord.morph}
+            gloss={selectedWord.gloss}
+            passageKey={selectedPassageKey ?? study.passageKey}
+          />
+        ) : (
+          <GreekLearnTab text={selectedWord.text} />
+        )
       ) : null}
       </div>
     </div>
@@ -603,7 +619,7 @@ function ScriptureWordStudyPanelContent({
                     >
                       <button
                         type="button"
-                        onClick={() => onWordClick(raw)}
+                        onClick={() => onWordClick(raw, section.passageKey)}
                         className={`cursor-pointer text-left rounded-lg border px-2 py-1.5 min-w-18 max-w-44 w-full flex-1 min-h-22 flex flex-col transition-colors ${
                           active
                             ? 'border-blue-500 dark:border-blue-400 bg-blue-50 dark:bg-blue-900/40'

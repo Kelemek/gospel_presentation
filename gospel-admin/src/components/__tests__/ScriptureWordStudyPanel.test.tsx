@@ -589,7 +589,79 @@ describe('ScriptureWordStudyPanel', () => {
     })
     expect(lexiconFetchUrls().at(-1)).toContain('detail=brief')
     expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
-    expect(screen.queryByRole('button', { name: /^Learn$/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Learn$/i })).toBeInTheDocument()
+  })
+
+  it('shows Learn for Hebrew, stays on Learn for another word, and labels Aramaic per word', async () => {
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      const u = String(url)
+      if (u.includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Daniel 2:4',
+            passageKey: 'DAN.2.4',
+            stepRef: 'Dan.2.4',
+            language: 'heb',
+            words: [],
+            verses: [
+              {
+                verse: 4,
+                passageKey: 'DAN.2.4',
+                stepRef: 'Dan.2.4',
+                words: [
+                  {
+                    position: 1,
+                    text: 'וַֽ/יְדַבְּר֧וּ',
+                    transliteration: 'va/y.da.be.Ru',
+                    strongs: 'H1696',
+                    morph: 'Hc/Vpw3mp',
+                    gloss: 'and/ they spoke',
+                  },
+                  {
+                    position: 5,
+                    text: 'מַלְכָּ/א֙',
+                    transliteration: "mal.Ka/'",
+                    strongs: 'H4430',
+                    morph: 'ANcbsd/Ta',
+                    gloss: 'king/ the',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      if (u.includes('/api/scripture/lexicon')) {
+        return {
+          ok: true,
+          json: async () => ({
+            strongs: u.includes('H4430') ? 'H4430' : 'H1696',
+            language: 'heb',
+            gloss: 'gloss',
+            definition: 'definition',
+            source: 'TBESH',
+            detail: 'brief',
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    const user = userEvent.setup()
+    render(<ScriptureWordStudyPanel reference="Daniel 2:4" enabled />)
+    await waitFor(() => expect(screen.getByText('H1696')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /H1696/i }))
+    await user.click(await screen.findByRole('button', { name: /^Learn$/i }))
+    expect(await screen.findByText('Pronunciation: Seminary / Modern')).toBeInTheDocument()
+    expect(screen.getByText('Language: Hebrew')).toBeInTheDocument()
+    expect(screen.getByText('Reads right to left ←')).toBeInTheDocument()
+    expect(screen.getByText('vah-yeh-dah-beh-ROO')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /H4430/i }))
+    expect(await screen.findByText('Pronunciation: Seminary / Modern')).toBeInTheDocument()
+    expect(screen.getByText('Language: Aramaic')).toBeInTheDocument()
+    expect(screen.getByText('mahl-KAH')).toBeInTheDocument()
+    expect(screen.queryByText('vah-yeh-dah-beh-ROO')).not.toBeInTheDocument()
+    expect(screen.queryByText('Source: TBESH (brief)')).not.toBeInTheDocument()
   })
 
   it('shows no-Strong’s error after Concordance when a chip has no lookup key', async () => {
