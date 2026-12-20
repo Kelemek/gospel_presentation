@@ -664,6 +664,159 @@ describe('ScriptureWordStudyPanel', () => {
     expect(screen.queryByText('Source: TBESH (brief)')).not.toBeInTheDocument()
   })
 
+  it('lays out Hebrew chips right to left with the first verse word first in the list', async () => {
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      if (String(url).includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Genesis 1:1',
+            passageKey: 'GEN.1.1',
+            stepRef: 'Gen.1.1',
+            language: 'heb',
+            words: [],
+            verses: [
+              {
+                verse: 1,
+                passageKey: 'GEN.1.1',
+                stepRef: 'Gen.1.1',
+                words: [
+                  {
+                    position: 1,
+                    text: 'בְּרֵאשִׁית',
+                    transliteration: 'be.re.Shit',
+                    strongs: 'H7225',
+                    gloss: 'beginning',
+                  },
+                  {
+                    position: 2,
+                    text: 'בָּרָא',
+                    transliteration: 'ba.Ra',
+                    strongs: 'H1254',
+                    gloss: 'created',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    render(<ScriptureWordStudyPanel reference="Genesis 1:1" enabled />)
+    await waitFor(() => expect(screen.getByText('H7225')).toBeInTheDocument())
+    const chipList = screen.getByRole('list')
+    expect(chipList).toHaveAttribute('dir', 'rtl')
+    const chips = chipList.querySelectorAll(':scope > li')
+    expect(chips[0]).toHaveTextContent('בְּרֵאשִׁית')
+    expect(chips[0]).toHaveTextContent('H7225')
+    expect(chips[1]).toHaveTextContent('בָּרָא')
+    expect(screen.getByText('be.re.Shit')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('beginning')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('H7225')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('בְּרֵאשִׁית')).toHaveAttribute('dir', 'rtl')
+  })
+
+  it('lays out Aramaic chips right to left with the first verse word first in the list', async () => {
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      if (String(url).includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Daniel 2:4',
+            passageKey: 'DAN.2.4',
+            stepRef: 'Dan.2.4',
+            language: 'heb',
+            words: [],
+            verses: [
+              {
+                verse: 4,
+                passageKey: 'DAN.2.4',
+                stepRef: 'Dan.2.4',
+                words: [
+                  {
+                    position: 1,
+                    text: 'וַֽ/יְדַבְּר֧וּ',
+                    transliteration: 'va/y.da.be.Ru',
+                    strongs: 'H1696',
+                    morph: 'Hc/Vpw3mp',
+                    gloss: 'and/ they spoke',
+                  },
+                  {
+                    position: 5,
+                    text: 'מַלְכָּ/א֙',
+                    transliteration: "mal.Ka/'",
+                    strongs: 'H4430',
+                    morph: 'ANcbsd/Ta',
+                    gloss: 'king/ the',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    render(<ScriptureWordStudyPanel reference="Daniel 2:4" enabled />)
+    await waitFor(() => expect(screen.getByText('H1696')).toBeInTheDocument())
+    const chipList = screen.getByRole('list')
+    expect(chipList).toHaveAttribute('dir', 'rtl')
+    const chips = chipList.querySelectorAll(':scope > li')
+    expect(chips[0]).toHaveTextContent('וַֽ/יְדַבְּר֧וּ')
+    expect(chips[0]).toHaveTextContent('H1696')
+    expect(chips[1]).toHaveTextContent('מַלְכָּ/א֙')
+  })
+
+  it('keeps Greek chips left to right with the first Greek word first in the list', async () => {
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      if (String(url).includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Romans 11:33',
+            passageKey: 'ROM.11.33',
+            stepRef: 'Rom.11.33',
+            language: 'grc',
+            words: [],
+            verses: [
+              {
+                verse: 33,
+                passageKey: 'ROM.11.33',
+                stepRef: 'Rom.11.33',
+                words: [
+                  {
+                    position: 1,
+                    text: 'βάθος',
+                    transliteration: 'bathos',
+                    strongs: 'G899',
+                    gloss: 'depth',
+                  },
+                  {
+                    position: 2,
+                    text: 'γνώσεως',
+                    transliteration: 'gnoseos',
+                    strongs: 'G1108',
+                    gloss: 'knowledge',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    render(<ScriptureWordStudyPanel reference="Romans 11:33" enabled />)
+    await waitFor(() => expect(screen.getByText('G899')).toBeInTheDocument())
+    const chipList = screen.getByRole('list')
+    expect(chipList).not.toHaveAttribute('dir', 'rtl')
+    const chips = chipList.querySelectorAll(':scope > li')
+    expect(chips[0]).toHaveTextContent('βάθος')
+    expect(chips[0]).toHaveTextContent('G899')
+    expect(chips[1]).toHaveTextContent('γνώσεως')
+  })
+
   it('shows no-Strong’s error after Concordance when a chip has no lookup key', async () => {
     const noStrongsWord = {
       position: 1,

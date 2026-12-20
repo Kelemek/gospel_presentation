@@ -606,7 +606,10 @@ function ScriptureWordStudyPanelContent({
                   </span>
                 </p>
               )}
-              <ul className="flex flex-wrap gap-2 list-none p-0 m-0 items-stretch">
+              <ul
+                className="flex flex-wrap gap-2 list-none p-0 m-0 items-stretch"
+                dir={study.language === 'heb' ? 'rtl' : undefined}
+              >
                 {section.words.map((raw) => {
                   const word = normalizeStepBibleWordFields(raw)
                   const active = expandedStrongs === lookupStrongs(word.strongs)
@@ -646,11 +649,18 @@ function ScriptureWordStudyPanelContent({
                           {word.text}
                         </span>
                         {word.transliteration ? (
-                          <span className="block shrink-0 text-xs leading-4 text-slate-600 dark:text-slate-300 italic wrap-break-word">
+                          <span
+                            className="block shrink-0 text-xs leading-4 text-slate-600 dark:text-slate-300 italic wrap-break-word"
+                            dir="ltr"
+                          >
                             {word.transliteration}
                           </span>
                         ) : (
-                          <span className="block shrink-0 min-h-4 text-xs leading-4 invisible" aria-hidden>
+                          <span
+                            className="block shrink-0 min-h-4 text-xs leading-4 invisible"
+                            aria-hidden
+                            dir="ltr"
+                          >
                             {'\u00a0'}
                           </span>
                         )}
@@ -659,12 +669,14 @@ function ScriptureWordStudyPanelContent({
                             word.gloss ? '' : 'invisible'
                           }`}
                           aria-hidden={!word.gloss}
+                          dir="ltr"
                         >
                           {word.gloss || '\u00a0'}
                         </span>
                         <span
                           className="block shrink-0 text-xs font-mono text-blue-700 dark:text-blue-300 break-all leading-snug"
                           title={strongsChip.title}
+                          dir="ltr"
                         >
                           {strongsChip.primary}
                         </span>
