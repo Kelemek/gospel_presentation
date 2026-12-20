@@ -494,11 +494,15 @@ function buildMorphemes(input: HebrewLearnInput): HebrewLearnMorpheme[] {
   if (parts.length <= 1) return []
   const roles = morphRoles(input.morph, parts.length)
   const glosses = glossParts(input.gloss, parts.length)
-  return parts.map((text, i) => ({
-    text,
-    gloss: glosses[i] ?? fallbackMorphemeGloss(text, roles[i] ?? 'stem'),
-    role: roles[i] ?? 'stem',
-  }))
+  return parts.map((text, i) => {
+    const role = roles[i] ?? 'stem'
+    const tableGloss = fallbackMorphemeGloss(text, role)
+    return {
+      text,
+      gloss: role === 'stem' ? (glosses[i] ?? tableGloss) : (tableGloss ?? glosses[i]),
+      role,
+    }
+  })
 }
 
 function formatRespelling(syllables: string[], stress: number, caps: boolean): string {

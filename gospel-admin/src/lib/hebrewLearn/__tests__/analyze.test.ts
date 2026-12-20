@@ -581,6 +581,13 @@ describe('analyzeHebrewLearn', () => {
     })
     expect(king.morphemes.map((row) => row.role)).toEqual(['stem', 'suffix'])
     expect(king.morphemes[1]?.gloss).toBe('the')
+    const kingFromStepO = analyzeHebrewLearn({
+      text: 'מַלְכָּ/א֙',
+      transliteration: "mal.Ka/'",
+      morph: 'ANcbsd/Ta',
+      gloss: 'king/ O',
+    })
+    expect(kingFromStepO.morphemes[1]?.gloss).toBe('the')
   })
 
   it('labels ruach tiles with furtive patach and silent letters', () => {
