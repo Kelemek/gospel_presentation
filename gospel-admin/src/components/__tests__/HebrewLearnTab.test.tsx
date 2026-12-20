@@ -43,7 +43,7 @@ describe('HebrewLearnTab', () => {
     expect(tiles).toHaveAttribute('dir', 'rtl')
   })
 
-  it('labels Aramaic and shows the Adonai note for the divine name', () => {
+  it('labels Aramaic and shows the Yahweh note for the divine name', () => {
     const { rerender } = render(
       <HebrewLearnTab
         text="מַלְכָּ/א֙"
@@ -57,9 +57,9 @@ describe('HebrewLearnTab', () => {
     rerender(
       <HebrewLearnTab text="יְהוָה֙" transliteration="Yah.weh" morph="HNpt" passageKey="GEN.4.9" />,
     )
-    expect(screen.getByText('ah-doh-NYE')).toBeInTheDocument()
-    expect(screen.getByText(/Read as Adonai/)).toBeInTheDocument()
-    expect(screen.queryByText(/Yahweh/i)).not.toBeInTheDocument()
+    expect(screen.getByText('yah-WEH')).toBeInTheDocument()
+    expect(screen.getByText('Read as Yahweh.')).toBeInTheDocument()
+    expect(screen.queryByText(/Adonai/)).not.toBeInTheDocument()
   })
 
   it('does not name textbooks or fetch audio', () => {

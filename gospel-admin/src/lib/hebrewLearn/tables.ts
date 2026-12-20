@@ -117,9 +117,11 @@ export const SUFFIX_GLOSS: Record<string, string> = {
   א: 'the',
 }
 
-export const YHWH_NOTE =
-  'Read as Adonai, the traditional spoken form of this divine name.'
+export const YHWH_NOTE = 'Read as Yahweh.'
 
-export const YHWH_RESPELLING = ['ah', 'doh', 'NYE']
-export const YHWH_PLAIN = ['ah', 'doh', 'nye']
-export const YHWH_IPA = 'ʔadoˈnai'
+export const YHWH_PLAIN = ['yah', 'weh']
+export const YHWH_IPA = 'jaˈweh'
+
+export const JERUSALEM_NOTE = 'Read as Yerushalayim.'
+export const HI_NOTE = 'Read as hi.'
+export const UNREAD_NOTE = 'This written word is not read.'

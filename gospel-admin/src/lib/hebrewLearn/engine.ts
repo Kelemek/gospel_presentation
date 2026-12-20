@@ -5,12 +5,14 @@ import {
   CONSONANT_NAMES,
   PREFIX_GLOSS,
   SUFFIX_GLOSS,
+  HI_NOTE,
+  JERUSALEM_NOTE,
+  UNREAD_NOTE,
   VOWEL_INFO,
   VOWEL_MARK,
   YHWH_IPA,
   YHWH_NOTE,
   YHWH_PLAIN,
-  YHWH_RESPELLING,
   type HebrewVowelId,
 } from './tables'
 import type {
@@ -424,13 +426,69 @@ function mapStressToPointed(
   return pointed.length - 1
 }
 
-function isDivineName(displayWord: string): boolean {
+function divineNameMatch(displayWord: string): { hosts: boolean } | null {
   const consonants = hebrewConsonants(displayWord)
-  return consonants === 'יהוה' || (consonants.endsWith('יהוה') && consonants.length <= 6)
+  const hosts = consonants.endsWith('יהוהצבאות')
+  const core = hosts ? consonants.slice(0, -5) : consonants
+  if (core === 'יהוה' || (core.endsWith('יהוה') && core.length <= 6)) {
+    return { hosts }
+  }
+  return null
+}
+
+function jerusalemWithoutYod(displayWord: string): boolean {
+  const consonants = hebrewConsonants(displayWord)
+  return consonants.endsWith('ירושלם')
+}
+
+function rewriteJerusalemWithYod(displayWord: string): string {
+  return displayWord.replace(/ם(?![\s\S]*ם)/u, 'יִם')
+}
+
+function readsAsHi(displayWord: string, transliteration: string | undefined): boolean {
+  const consonants = hebrewConsonants(displayWord)
+  if (!(consonants === 'הוא' || (consonants.endsWith('הוא') && consonants.length <= 4))) {
+    return false
+  }
+  if (displayWord.includes('הִוא')) return true
+  return /(?:^|[./])hi'?/i.test(transliteration ?? '')
+}
+
+function rewriteHuAsHi(displayWord: string): string {
+  return displayWord.replace(/ה[\u05B0-\u05C7]*ו[\u05B0-\u05C7]*א[\u05B0-\u05C7]*$/u, 'הִיא')
+}
+
+function hostsSurface(displayWord: string): string {
+  const chars = [...displayWord.normalize('NFD')]
+  let letters = 0
+  for (let i = chars.length - 1; i >= 0; i--) {
+    if (HEBREW_LETTER.test(chars[i] ?? '')) {
+      letters += 1
+      if (letters === 5) {
+        return chars.slice(i).join('').normalize('NFC')
+      }
+    }
+  }
+  return 'צְבָאוֹת'
+}
+
+function divineCoreSurface(displayWord: string): string {
+  if (!divineNameMatch(displayWord)?.hosts) return displayWord
+  const chars = [...displayWord.normalize('NFD')]
+  let letters = 0
+  for (let i = chars.length - 1; i >= 0; i--) {
+    if (HEBREW_LETTER.test(chars[i] ?? '')) {
+      letters += 1
+      if (letters === 5) {
+        return chars.slice(0, i).join('').normalize('NFC')
+      }
+    }
+  }
+  return displayWord
 }
 
 function divinePrefixSurface(displayWord: string): string {
-  const cleaned = cleanHebrewSurface(displayWord)
+  const cleaned = divineCoreSurface(cleanHebrewSurface(displayWord))
   const chars = [...cleaned.normalize('NFD')]
   let letters = 0
   let cut = chars.length
@@ -447,7 +505,7 @@ function divinePrefixSurface(displayWord: string): string {
 }
 
 function divinePrefixRespelling(displayWord: string): PronouncedSyllable[] {
-  const consonants = hebrewConsonants(displayWord)
+  const consonants = hebrewConsonants(divineCoreSurface(displayWord))
   if (consonants === 'יהוה') return []
   const prefix = divinePrefixSurface(displayWord)
   if (!prefix) return []
@@ -517,12 +575,67 @@ function formatIpa(syllables: PronouncedSyllable[], stress: number): string {
 
 export function analyzeHebrewLearn(input: HebrewLearnInput): HebrewLearnAnalysis {
   const displayWord = cleanHebrewSurface(input.text)
+  const language = languageLabel(input.morph, input.passageKey)
+  const morphemes = buildMorphemes(input)
+  if (hebrewConsonants(displayWord).length === 0) {
+    return {
+      displayWord,
+      languageLabel: language,
+      morphemes,
+      tiles: [],
+      syllables: [],
+      stressSyllable: -1,
+      respelling: '',
+      respellingPlain: '',
+      ipa: '',
+      note: UNREAD_NOTE,
+      clipKey: hebrewClipKey(displayWord),
+    }
+  }
+
+  let spokenWord = displayWord
+  let spokenNote: string | null = null
+  if (jerusalemWithoutYod(displayWord)) {
+    spokenWord = rewriteJerusalemWithYod(displayWord)
+    spokenNote = JERUSALEM_NOTE
+  } else if (readsAsHi(displayWord, input.transliteration)) {
+    spokenWord = rewriteHuAsHi(displayWord)
+    spokenNote = HI_NOTE
+  }
+  if (spokenWord !== displayWord) {
+    const spoken = analyzeHebrewLearn({
+      ...input,
+      text: spokenWord,
+      transliteration: undefined,
+    })
+    const tilesParsed = parseTiles(displayWord)
+    applyShevaAndHatuf(tilesParsed, 0)
+    return {
+      ...spoken,
+      displayWord,
+      languageLabel: language,
+      morphemes,
+      tiles: tilesParsed.map((tile) => {
+        const hint = tileHint(tile)
+        return {
+          glyph: tile.glyph,
+          name: tileName(tile),
+          hint: hint.hint,
+          silent: hint.silent,
+        }
+      }),
+      note: spokenNote,
+      clipKey: hebrewClipKey(displayWord),
+    }
+  }
+
   const tilesParsed = parseTiles(displayWord)
   const stepSyllables = parseStepSyllables(input.transliteration)
   applyShevaAndHatuf(tilesParsed, stepSyllables.length)
   const pointedSyllables = syllabify(tilesParsed)
   const previewPronounced = pointedSyllables.map(pronounceSyllable)
-  const previewStress = isDivineName(displayWord)
+  const divine = divineNameMatch(displayWord)
+  const previewStress = divine
     ? previewPronounced.length
     : mapStressToPointed(previewPronounced, stepSyllables, stepStressIndex(stepSyllables))
   markQamatsHatuf(tilesParsed, pointedSyllables, previewStress, stepSyllables)
@@ -535,40 +648,34 @@ export function analyzeHebrewLearn(input: HebrewLearnInput): HebrewLearnAnalysis
       silent: hint.silent,
     }
   })
-  const language = languageLabel(input.morph, input.passageKey)
-  const morphemes = buildMorphemes(input)
   const stepStress = stepStressIndex(stepSyllables)
 
   let pronounced = syllabify(tilesParsed).map(pronounceSyllable)
   let note: string | null = null
-  if (isDivineName(displayWord)) {
+  if (divine) {
     const prefix = divinePrefixRespelling(displayWord)
-    pronounced = [
-      ...prefix,
-      { resp: YHWH_PLAIN[0], ipa: 'ʔa' },
-      { resp: YHWH_PLAIN[1], ipa: 'do' },
-      { resp: YHWH_PLAIN[2], ipa: 'nai' },
+    const hosts = divine.hosts
+      ? analyzeHebrewLearn({ text: hostsSurface(displayWord), transliteration: 'tze.Va.ot' })
+      : null
+    const plain = [
+      ...prefix.map((syl) => syl.resp),
+      YHWH_PLAIN[0],
+      YHWH_PLAIN[1],
+      ...(hosts?.syllables ?? []),
     ]
-    note = YHWH_NOTE
-    const stress = pronounced.length - 1
+    note = hosts ? 'Read as Yahweh of hosts.' : YHWH_NOTE
+    const stress = hosts ? prefix.length + 2 + hosts.stressSyllable : plain.length - 1
+    const prefixIpa = prefix.length === 0 ? '' : formatIpa(prefix, -1)
     return {
       displayWord,
       languageLabel: language,
       morphemes,
       tiles,
-      syllables: pronounced.map((syl) => syl.resp),
+      syllables: plain,
       stressSyllable: stress,
-      respelling: formatRespelling(
-        [...prefix.map((syl) => syl.resp), ...YHWH_RESPELLING.map((syl, i) => (i === 2 ? 'nye' : syl))],
-        stress,
-        true,
-      ),
-      respellingPlain: formatRespelling(
-        pronounced.map((syl) => syl.resp),
-        stress,
-        false,
-      ),
-      ipa: prefix.length === 0 ? YHWH_IPA : `${formatIpa(prefix, -1)}${YHWH_IPA}`,
+      respelling: formatRespelling(plain, stress, true),
+      respellingPlain: formatRespelling(plain, stress, false),
+      ipa: `${prefixIpa}${hosts ? YHWH_IPA.replace('ˈ', '') : YHWH_IPA}${hosts?.ipa ?? ''}`,
       note,
       clipKey: hebrewClipKey(displayWord),
     }

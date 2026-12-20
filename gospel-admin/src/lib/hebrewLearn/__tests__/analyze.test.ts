@@ -66,16 +66,16 @@ const GOLDEN: Golden[] = [
     stressSyllable: 1,
   },
   {
-    name: 'YHWH read as Adonai',
+    name: 'YHWH read as Yahweh',
     text: 'יְהוָה֙',
     transliteration: 'Yah.weh',
     morph: 'HNpt',
     passageKey: 'GEN.4.9',
     language: 'Hebrew',
     displayWord: 'יְהוָה',
-    respelling: 'ah-doh-NYE',
-    respellingPlain: 'ah-doh-nye',
-    stressSyllable: 2,
+    respelling: 'yah-WEH',
+    respellingPlain: 'yah-weh',
+    stressSyllable: 1,
   },
   {
     name: 'vayyomer',
@@ -475,9 +475,9 @@ const GOLDEN: Golden[] = [
     morph: 'HR/Npt',
     language: 'Hebrew',
     displayWord: 'לַיהוָה',
-    respelling: 'lah-ah-doh-NYE',
-    respellingPlain: 'lah-ah-doh-nye',
-    stressSyllable: 3,
+    respelling: 'lah-yah-WEH',
+    respellingPlain: 'lah-yah-weh',
+    stressSyllable: 2,
   },
   {
     name: 'vavohu',
@@ -545,7 +545,9 @@ describe('analyzeHebrewLearn', () => {
     expect(result.respellingPlain).toBe(row.respellingPlain)
     expect(result.stressSyllable).toBe(row.stressSyllable)
     expect(result.clipKey).toBe(hebrewClipKey(row.displayWord))
-    expect(result.respelling).not.toMatch(/yah-weh/i)
+    if (!row.respellingPlain.includes('yah-weh')) {
+      expect(result.respelling).not.toMatch(/yah-weh/i)
+    }
     expect(result.ipa.length).toBeGreaterThan(0)
   })
 
@@ -560,6 +562,8 @@ describe('analyzeHebrewLearn', () => {
     expect(cleanHebrewSurface('סוּס׃')).toBe('סוּס'.normalize('NFC'))
     expect(cleanHebrewSurface('כסף׃')).toBe('כסף'.normalize('NFC'))
     expect(cleanHebrewSurface('אֶחָֽד\\׃\\ \\פ')).toBe('אֶחָד'.normalize('NFC'))
+    expect(cleanHebrewSurface('יְהוָ֑ה\\ \\ס')).toBe('יְהוָה'.normalize('NFC'))
+    expect(cleanHebrewSurface('כסף׃')).toBe('כסף'.normalize('NFC'))
   })
 
   it('shows prefix and suffix rows when STEP marks a split', () => {
@@ -613,14 +617,83 @@ describe('analyzeHebrewLearn', () => {
     expect(shalom.tiles.some((tile) => tile.name === 'shin')).toBe(true)
   })
 
-  it('notes the Adonai reading and does not emit the STEP divine-name spelling', () => {
+  it('reads the divine name as Yahweh, matching the LSB', () => {
     const result = analyzeHebrewLearn({
       text: 'יְהוָה֙',
       transliteration: 'Yah.weh',
     })
-    expect(result.note).toMatch(/Adonai/)
-    expect(result.respellingPlain).toBe('ah-doh-nye')
-    expect(result.ipa).toBe('ʔadoˈnai')
+    expect(result.note).toBe('Read as Yahweh.')
+    expect(result.respelling).toBe('yah-WEH')
+    expect(result.respellingPlain).toBe('yah-weh')
+    expect(result.ipa).toBe('jaˈweh')
+  })
+
+  it('reads leftover divine-name tokens and Yahweh of hosts as Yahweh', () => {
+    const leftover = analyzeHebrewLearn({
+      text: 'יְהוָ֑ה\\ \\ס',
+      transliteration: 'Yah.weh',
+    })
+    expect(leftover.displayWord).toBe('יְהוָה'.normalize('NFC'))
+    expect(leftover.respellingPlain).toBe('yah-weh')
+    expect(leftover.note).toBe('Read as Yahweh.')
+    const hosts = analyzeHebrewLearn({
+      text: 'יְהוָ֥ה/ /צְבָא֖וֹת',
+      transliteration: "Yah.weh/ /tze.Va.'ot",
+    })
+    expect(hosts.respellingPlain).toBe('yah-weh-tseh-vah-oht')
+    expect(hosts.note).toBe('Read as Yahweh of hosts.')
+  })
+
+  it('reads Jerusalem written without yod as Yerushalayim', () => {
+    const result = analyzeHebrewLearn({
+      text: 'יְרוּשָׁלִָֽם\\׃',
+      transliteration: 'ye.ru.sha.Lim',
+    })
+    expect(result.respelling).toBe('yeh-roo-shah-lah-YEEM')
+    expect(result.respellingPlain).toBe('yeh-roo-shah-lah-yeem')
+    expect(result.note).toBe('Read as Yerushalayim.')
+  })
+
+  it('reads הוא as hi when the pointing or transliteration is hi', () => {
+    const pointed = analyzeHebrewLearn({
+      text: 'הִ֛וא',
+      transliteration: "hi'",
+    })
+    expect(pointed.respellingPlain).toBe('hee')
+    expect(pointed.note).toBe('Read as hi.')
+    const qere = analyzeHebrewLearn({
+      text: 'ה֖וּא',
+      transliteration: "hi'",
+    })
+    expect(qere.respellingPlain).toBe('hee')
+    const ordinary = analyzeHebrewLearn({
+      text: 'ה֣וּא',
+      transliteration: "hu'",
+    })
+    expect(ordinary.respellingPlain).toBe('hoo')
+    expect(ordinary.note).toBeNull()
+  })
+
+  it('keeps the qere Hebrew reading when the chip transliteration still shows the ketiv', () => {
+    const hands = analyzeHebrewLearn({
+      text: 'יָדָ֗י/ו',
+      transliteration: 'ya.do/v',
+    })
+    expect(hands.respellingPlain).toBe('yah-dahyv')
+    const girl = analyzeHebrewLearn({
+      text: 'הַֽ/נַּעֲרָ֖ה',
+      transliteration: "ha./na.'ar",
+    })
+    expect(girl.respellingPlain).toBe('hah-nah-ah-rah')
+  })
+
+  it('does not invent a reading for an unread ketiv chip', () => {
+    const result = analyzeHebrewLearn({
+      text: '',
+      transliteration: '[ ]',
+    })
+    expect(result.respellingPlain).toBe('')
+    expect(result.note).toBe('This written word is not read.')
   })
 
   it('keeps the wayyiqtol yod sheva vocal when STEP counts that syllable', () => {
