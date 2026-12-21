@@ -1663,5 +1663,10 @@
     "releasedAt": "2026-12-20",
     "committedAt": "2026-12-20T21:38:33.315Z",
     "message": "Old Testament word study now has a Learn tab. Open a Hebrew or Aramaic word, tap Learn, and hear how it's pronounced while you see how each letter and vowel is read."
+  },
+  {
+    "releasedAt": "2026-12-20",
+    "committedAt": "2026-12-21T03:18:02.535Z",
+    "message": "Learn letter tiles now speak when you tap them. On Hebrew and Aramaic, tap the vowel under a letter to hear that vowel."
   }
 ]

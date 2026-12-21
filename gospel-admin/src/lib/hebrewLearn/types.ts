@@ -16,11 +16,23 @@ export type HebrewLearnMorpheme = {
   role: HebrewLearnMorphemeRole
 }
 
+export type HebrewLearnVowel = {
+  mark: string
+  name: string
+  hint: string
+  silent: boolean
+  clipId: string
+  spoken: string
+}
+
 export type HebrewLearnTile = {
   glyph: string
   name: string
   hint: string
   silent: boolean
+  clipId: string
+  spoken: string
+  vowel: HebrewLearnVowel | null
 }
 
 export type HebrewLearnAnalysis = {

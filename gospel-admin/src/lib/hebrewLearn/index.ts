@@ -9,4 +9,5 @@ export type {
   HebrewLearnMorpheme,
   HebrewLearnMorphemeRole,
   HebrewLearnTile,
+  HebrewLearnVowel,
 } from './types'

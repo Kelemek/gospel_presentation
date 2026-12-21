@@ -6,6 +6,10 @@ import {
   loadHebrewClipCatalog,
 } from '@/lib/hebrewLearn/audio'
 import { hebrewClipKey } from '@/lib/hebrewLearn'
+import {
+  registerLearnWordStop,
+  stopLearnLetterAudio,
+} from '@/lib/learnLetterAudio/bus'
 
 const FALLBACK_SPEECH_LANG = 'en-US'
 const FALLBACK_SPEECH_RATE = 0.8
@@ -89,12 +93,17 @@ export function useHebrewLearnAudio(form: string, respellingPlain: string): { pl
       abort: abortRef,
       audio: audioRef,
     }
+    registerLearnWordStop(() => {
+      stopLearnAudioSession(session)
+    })
     return () => {
+      registerLearnWordStop(null)
       stopLearnAudioSession(session)
     }
   }, [form])
 
   const play = () => {
+    stopLearnLetterAudio()
     const generation = ++generationRef.current
     const plain = respellingPlain
     const clipKey = hebrewClipKey(form)

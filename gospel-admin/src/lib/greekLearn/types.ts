@@ -26,6 +26,8 @@ export type GreekChunkBase = {
   ipaTts: string
   vowel: boolean
   tokIndex: number
+  clipId: string
+  spoken: string
 }
 
 export type GreekBreathingChunk = GreekChunkBase & { kind: 'breathing' }

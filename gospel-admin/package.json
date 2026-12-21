@@ -59,6 +59,7 @@
     "append-release-changelog": "tsx scripts/append-release-changelog.ts",
     "generate-greek-learn-clips": "tsx scripts/greek-learn/generate-clips.ts",
     "generate-hebrew-learn-clips": "tsx scripts/hebrew-learn/generate-clips.ts",
+    "generate-learn-letter-clips": "tsx scripts/learn-letters/generate-clips.ts",
     "report-greek-learn-clips": "tsx scripts/greek-learn/report-top.ts",
     "report-greek-learn-omicron-fold": "tsx scripts/greek-learn/report-omicron-fold.ts",
     "reimport-stepbible": "FORCE_STEPBIBLE_REIMPORT=1 node scripts/ensure-stepbible-data.js",

@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react'
 import { useGreekLearnAudio } from '@/hooks/useGreekLearnAudio'
+import { useLearnLetterAudio } from '@/hooks/useLearnLetterAudio'
 import { analyze, type GreekChunk } from '@/lib/greekLearn'
 
 function chunkKey(chunk: GreekChunk): string {
@@ -15,6 +16,7 @@ function chunkIsSilent(chunk: GreekChunk): boolean {
 export default function GreekLearnTab({ text }: { text: string }) {
   const analysis = useMemo(() => analyze(text), [text])
   const { play } = useGreekLearnAudio(text, analysis.respellingPlain)
+  const { play: playLetter, playingId } = useLearnLetterAudio('grc')
 
   return (
     <div className="space-y-3 text-slate-800 dark:text-slate-200">
@@ -35,26 +37,35 @@ export default function GreekLearnTab({ text }: { text: string }) {
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {analysis.chunks.map((chunk) => {
           const silent = chunkIsSilent(chunk)
+          const playing = playingId === chunk.clipId
           return (
-            <li
-              key={chunkKey(chunk)}
-              className="w-24 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 dark:border-slate-600 dark:bg-slate-700/70"
-            >
-              <span className="block text-xl leading-none text-slate-900 dark:text-slate-100">
-                {chunk.glyph}
-              </span>
-              <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                {chunk.name}
-              </span>
-              <span
-                className={`mt-0.5 block text-xs leading-snug ${
-                  silent
-                    ? 'text-amber-800 dark:text-amber-200'
-                    : 'text-slate-700 dark:text-slate-200'
+            <li key={chunkKey(chunk)}>
+              <button
+                type="button"
+                aria-label={chunk.spoken}
+                onClick={() => playLetter({ id: chunk.clipId, spoken: chunk.spoken })}
+                className={`min-h-11 min-w-11 w-24 rounded-md border px-2 py-1.5 text-left ${
+                  playing
+                    ? 'border-blue-500 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/60'
+                    : 'border-slate-200 bg-slate-50 dark:border-slate-600 dark:bg-slate-700/70'
                 }`}
               >
-                {chunk.hint}
-              </span>
+                <span className="block text-xl leading-none text-slate-900 dark:text-slate-100">
+                  {chunk.glyph}
+                </span>
+                <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  {chunk.name}
+                </span>
+                <span
+                  className={`mt-0.5 block text-xs leading-snug ${
+                    silent
+                      ? 'text-amber-800 dark:text-amber-200'
+                      : 'text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {chunk.hint}
+                </span>
+              </button>
             </li>
           )
         })}

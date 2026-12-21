@@ -55,5 +55,8 @@ scripts/greek-learn/review/
 
 # Hebrew Learn generation output
 scripts/hebrew-learn/work/
+
+# Learn letter and vowel generation output
+scripts/learn-letters/work/
 __pycache__/
 *.pyc

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import GreekLearnTab from '@/components/GreekLearnTab'
 import { analyze } from '@/lib/greekLearn'
 
@@ -19,7 +20,31 @@ const analyzeMock = jest.mocked(analyze)
 describe('GreekLearnTab', () => {
   beforeEach(() => {
     analyzeMock.mockClear()
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://learn-test.supabase.co'
     global.fetch = jest.fn()
+    global.Audio = jest.fn(() => ({
+      src: '',
+      preload: '',
+      error: null,
+      pause: jest.fn(),
+      load: jest.fn(),
+      play: jest.fn(() => Promise.resolve()),
+      removeAttribute: jest.fn(),
+      addEventListener: jest.fn(),
+    })) as unknown as typeof Audio
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: { speak: jest.fn(), cancel: jest.fn() },
+    })
+    global.SpeechSynthesisUtterance = class {
+      text: string
+      lang = ''
+      rate = 1
+      volume = 1
+      constructor(text: string) {
+        this.text = text
+      }
+    } as unknown as typeof SpeechSynthesisUtterance
   })
 
   it('shows the verse form, Erasmian respelling, IPA, and letter tiles for βάθος', () => {
@@ -28,6 +53,7 @@ describe('GreekLearnTab', () => {
     expect(screen.getByText('BAH-thos')).toBeInTheDocument()
     expect(screen.getByText('/ˈbɑθɔs/')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Alpha ah' })).toBeInTheDocument()
     expect(screen.getByText('beta')).toBeInTheDocument()
     expect(screen.getByText('theta')).toBeInTheDocument()
     expect(screen.getByText('Pronunciation: Erasmian (seminary)')).toBeInTheDocument()
@@ -83,6 +109,16 @@ describe('GreekLearnTab', () => {
     expect(global.fetch).not.toHaveBeenCalled()
     rerender(<GreekLearnTab text="βάθος" />)
     expect(analyzeMock.mock.calls.length).toBe(callsAfterFirstRender)
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('plays a letter clip from a tap and highlights that tile', async () => {
+    const user = userEvent.setup()
+    render(<GreekLearnTab text="βάθος" />)
+    const alpha = screen.getByRole('button', { name: 'Alpha ah' })
+    expect(alpha.className).toContain('min-h-11')
+    await user.click(alpha)
+    expect(alpha.className).toContain('border-blue-500')
     expect(global.fetch).not.toHaveBeenCalled()
   })
 })
