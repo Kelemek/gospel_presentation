@@ -43,6 +43,7 @@ const RECORDING_PROMPTS: Record<string, { text: string; language: string }> = {
   ü: { text: 'ü', language: 'de' },
   ks: { text: '/ks/', language: 'en' },
   khuh: { text: '/χ/', language: 'en' },
+  tsuh: { text: 'tsss', language: 'en' },
 }
 
 export function titleSpokenName(name: string): string {
