@@ -1668,10 +1668,5 @@
     "releasedAt": "2026-12-20",
     "committedAt": "2026-12-21T03:18:02.535Z",
     "message": "Tapping a letter or vowel on Learn plays its sound. Silent letters and marks say silent."
-  },
-  {
-    "releasedAt": "2026-12-21",
-    "committedAt": "2026-12-21T12:49:49.840Z",
-    "message": "Bug fix: The Hebrew tsade and final tsade letter sounds now say ts, as in cats."
   }
 ]
