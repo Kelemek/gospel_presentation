@@ -30,6 +30,10 @@ describe('learn letter clip mapping', () => {
     const rho = analyze('ῥῆμα').chunks.find((chunk) => chunk.glyph === 'ρ')
     expect(rho?.clipId).toBe('rho-rough')
     expect(rho?.spoken).toBe('ruh')
+
+    const chi = analyze('χάρις').chunks.find((chunk) => chunk.glyph === 'χ')
+    expect(chi?.clipId).toBe('chi')
+    expect(chi?.spoken).toBe('khuh')
   })
 
   it('maps Hebrew letter and vowel examples', () => {
@@ -75,7 +79,7 @@ describe('learn letter clip mapping', () => {
     expect(learnLetterObjectPath('grc', 'alpha')).toBe('grc/letters/v2/alpha.mp3')
     expect(learnLetterObjectPath('heb', 'patah')).toBe('heb/letters/v2/patah.mp3')
     expect(learnLetterClipUrl('grc', 'alpha', 'https://learn-test.supabase.co')).toBe(
-      'https://learn-test.supabase.co/storage/v1/object/public/greek-learn-audio/grc/letters/v2/alpha.mp3?r=2',
+      'https://learn-test.supabase.co/storage/v1/object/public/greek-learn-audio/grc/letters/v2/alpha.mp3?r=3',
     )
     expect(learnLetterObjectPath('grc', 'alpha')).not.toContain('grc/v1/')
     expect(learnLetterObjectPath('heb', 'bet')).not.toContain('heb/v1/')
@@ -90,9 +94,11 @@ describe('learn letter clip mapping', () => {
     expect(greek.get('beta')).toBe('buh')
     expect(greek.get('sigma')).toBe('suh')
     expect(greek.get('xi')).toBe('ks')
+    expect(greek.get('chi')).toBe('khuh')
     expect(greek.get('upsilon')).toBe('ü')
     expect(letterRecordingRequest('ü')).toEqual({ text: 'ü', language: 'de' })
     expect(letterRecordingRequest('ks')).toEqual({ text: '/ks/', language: 'en' })
+    expect(letterRecordingRequest('khuh')).toEqual({ text: '/χ/', language: 'en' })
 
     const hebrew = new Map(allHebrewLetterClips().map((clip) => [clip.id, clip.spoken]))
     expect(hebrew.get('bet-dagesh')).toBe('buh')
@@ -102,6 +108,9 @@ describe('learn letter clip mapping', () => {
     expect(hebrew.get('samekh')).toBe('suh')
     expect(hebrew.get('zayin')).toBe('zuh')
     expect(hebrew.get('tsade')).toBe('tsuh')
+    expect(hebrew.get('het')).toBe('khuh')
+    expect(hebrew.get('kaf')).toBe('khuh')
+    expect(hebrew.get('final-kaf')).toBe('khuh')
     expect(hebrew.get('patah')).toBe('ah')
     expect(hebrew.get('qamats')).toBe('ah')
     expect(hebrew.get('silent-sheva')).toBe('silent')
