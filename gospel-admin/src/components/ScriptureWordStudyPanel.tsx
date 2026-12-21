@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import GreekLearnTab from '@/components/GreekLearnTab'
+import HebrewLearnTab from '@/components/HebrewLearnTab'
 import ScriptureHoverModal from '@/components/ScriptureHoverModal'
 import {
   formatStrongsChipLabel,
@@ -71,7 +72,7 @@ function detailAfterSelectingWord(
   currentDetail: LexiconDetail,
   language: string | undefined
 ): 'brief' | 'full' | 'learn' {
-  if (currentDetail === 'learn' && language === 'grc') return 'learn'
+  if (currentDetail === 'learn' && (language === 'grc' || language === 'heb')) return 'learn'
   return readWordStudyLexiconDetailForLanguage(language)
 }
 
@@ -116,6 +117,7 @@ function ScriptureWordStudyPanelContent({
   const [error, setError] = useState('')
   const [expandedStrongs, setExpandedStrongs] = useState<string | null>(null)
   const [selectedWord, setSelectedWord] = useState<StepBibleWord | null>(null)
+  const [selectedPassageKey, setSelectedPassageKey] = useState<string | null>(null)
   const [lexicon, setLexicon] = useState<LexiconState>({ status: 'idle' })
   const [concordance, setConcordance] = useState<ConcordanceState>({ status: 'idle' })
   const [detail, setDetail] = useState<LexiconDetail>('brief')
@@ -284,22 +286,43 @@ function ScriptureWordStudyPanelContent({
   const closeLexiconSheet = () => {
     setExpandedStrongs(null)
     setSelectedWord(null)
+    setSelectedPassageKey(null)
     setLexicon({ status: 'idle' })
     setConcordance({ status: 'idle' })
   }
 
-  const onWordClick = (raw: StepBibleWord) => {
+  const sameSelectedWord = (word: StepBibleWord, passageKey: string) =>
+    selectedWord != null &&
+    selectedPassageKey === passageKey &&
+    selectedWord.position === word.position &&
+    selectedWord.text === word.text &&
+    selectedWord.transliteration === word.transliteration
+
+  const onWordClick = (raw: StepBibleWord, passageKey: string) => {
     const word = normalizeStepBibleWordFields(raw)
     const key = lookupStrongs(word.strongs)
     if (key && expandedStrongs === key) {
       closeLexiconSheet()
       return
     }
+    if (!key && sameSelectedWord(word, passageKey)) {
+      closeLexiconSheet()
+      return
+    }
     setSelectedWord(word)
+    setSelectedPassageKey(passageKey)
     setConcordance({ status: 'idle' })
     if (!key) {
       setExpandedStrongs(null)
-      setDetail(readWordStudyLexiconDetailForLanguage(study?.language))
+      const nextDetail =
+        study?.language === 'heb'
+          ? detailAfterSelectingWord(detail, study.language)
+          : readWordStudyLexiconDetailForLanguage(study?.language)
+      setDetail(nextDetail)
+      if (nextDetail === 'learn') {
+        setLexicon({ status: 'idle' })
+        return
+      }
       setLexicon({
         status: 'error',
         strongs: '',
@@ -369,58 +392,65 @@ function ScriptureWordStudyPanelContent({
             {selectedWord?.gloss ?? selectedWord?.text ?? 'Word'}
           </span>
         )}
-        {study?.language === 'heb' && detail === 'brief' && (
+        {study?.language === 'heb' && detail === 'brief' && expandedStrongs && (
           <span className="text-xs text-slate-500 dark:text-slate-400">TBESH (brief)</span>
         )}
-        {expandedStrongs && (
+        {(expandedStrongs || (study?.language === 'heb' && selectedWord)) && (
           <div className="flex gap-1 flex-wrap">
-            <button
-              type="button"
-              onClick={() => {
-                if (study?.language === 'grc') {
-                  writeWordStudyLexiconDetailToStorage('brief')
-                }
-                setDetail('brief')
-                void loadLexicon(expandedStrongs, 'brief')
-              }}
-              className={tabButtonClass(detail === 'brief')}
-            >
-              Brief
-            </button>
-            {study?.language === 'grc' && (
-              <button
-                type="button"
-                onClick={() => {
-                  writeWordStudyLexiconDetailToStorage('full')
-                  setDetail('full')
-                  void loadLexicon(expandedStrongs, 'full')
-                }}
-                className={tabButtonClass(detail === 'full')}
-              >
-                Full
-              </button>
+            {expandedStrongs && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (study?.language === 'grc') {
+                      writeWordStudyLexiconDetailToStorage('brief')
+                    }
+                    setDetail('brief')
+                    void loadLexicon(expandedStrongs, 'brief')
+                  }}
+                  className={tabButtonClass(detail === 'brief')}
+                >
+                  Brief
+                </button>
+                {study?.language === 'grc' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      writeWordStudyLexiconDetailToStorage('full')
+                      setDetail('full')
+                      void loadLexicon(expandedStrongs, 'full')
+                    }}
+                    className={tabButtonClass(detail === 'full')}
+                  >
+                    Full
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-tour="scripture-modal-word-study-concordance"
+                  onClick={() => {
+                    setDetail('concordance')
+                    if (
+                      concordance.status !== 'ready' ||
+                      concordance.strongs !== expandedStrongs
+                    ) {
+                      void loadConcordance(expandedStrongs, 0, false)
+                    }
+                  }}
+                  className={tabButtonClass(detail === 'concordance')}
+                >
+                  Concordance{concordanceCountLabel}
+                </button>
+              </>
             )}
-            <button
-              type="button"
-              data-tour="scripture-modal-word-study-concordance"
-              onClick={() => {
-                setDetail('concordance')
-                if (
-                  concordance.status !== 'ready' ||
-                  concordance.strongs !== expandedStrongs
-                ) {
-                  void loadConcordance(expandedStrongs, 0, false)
-                }
-              }}
-              className={tabButtonClass(detail === 'concordance')}
-            >
-              Concordance{concordanceCountLabel}
-            </button>
-            {study?.language === 'grc' && (
+            {((study?.language === 'grc' && expandedStrongs) ||
+              (study?.language === 'heb' && (expandedStrongs || selectedWord))) && (
               <button
                 type="button"
                 onClick={() => {
-                  if (detail !== 'learn') capturePostHogEvent('greek_learn_opened')
+                  if (detail !== 'learn' && study?.language === 'grc') {
+                    capturePostHogEvent('greek_learn_opened')
+                  }
                   setDetail('learn')
                 }}
                 className={tabButtonClass(detail === 'learn')}
@@ -555,7 +585,17 @@ function ScriptureWordStudyPanelContent({
           </div>
         )}
       {detail === 'learn' && selectedWord ? (
-        <GreekLearnTab text={selectedWord.text} />
+        study?.language === 'heb' ? (
+          <HebrewLearnTab
+            text={selectedWord.text}
+            transliteration={selectedWord.transliteration}
+            morph={selectedWord.morph}
+            gloss={selectedWord.gloss}
+            passageKey={selectedPassageKey ?? study.passageKey}
+          />
+        ) : (
+          <GreekLearnTab text={selectedWord.text} />
+        )
       ) : null}
       </div>
     </div>
@@ -590,10 +630,16 @@ function ScriptureWordStudyPanelContent({
                   </span>
                 </p>
               )}
-              <ul className="flex flex-wrap gap-2 list-none p-0 m-0 items-stretch">
+              <ul
+                className="flex flex-wrap gap-2 list-none p-0 m-0 items-stretch"
+                dir={study.language === 'heb' ? 'rtl' : undefined}
+              >
                 {section.words.map((raw) => {
                   const word = normalizeStepBibleWordFields(raw)
-                  const active = expandedStrongs === lookupStrongs(word.strongs)
+                  const lookup = lookupStrongs(word.strongs)
+                  const active = lookup
+                    ? expandedStrongs === lookup
+                    : expandedStrongs == null && sameSelectedWord(word, section.passageKey)
                   const isHeb = study.language === 'heb'
                   const strongsChip = formatStrongsChipLabel(word.strongs)
                   return (
@@ -603,7 +649,7 @@ function ScriptureWordStudyPanelContent({
                     >
                       <button
                         type="button"
-                        onClick={() => onWordClick(raw)}
+                        onClick={() => onWordClick(raw, section.passageKey)}
                         className={`cursor-pointer text-left rounded-lg border px-2 py-1.5 min-w-18 max-w-44 w-full flex-1 min-h-22 flex flex-col transition-colors ${
                           active
                             ? 'border-blue-500 dark:border-blue-400 bg-blue-50 dark:bg-blue-900/40'
@@ -630,11 +676,18 @@ function ScriptureWordStudyPanelContent({
                           {word.text}
                         </span>
                         {word.transliteration ? (
-                          <span className="block shrink-0 text-xs leading-4 text-slate-600 dark:text-slate-300 italic wrap-break-word">
+                          <span
+                            className="block shrink-0 text-xs leading-4 text-slate-600 dark:text-slate-300 italic wrap-break-word"
+                            dir="ltr"
+                          >
                             {word.transliteration}
                           </span>
                         ) : (
-                          <span className="block shrink-0 min-h-4 text-xs leading-4 invisible" aria-hidden>
+                          <span
+                            className="block shrink-0 min-h-4 text-xs leading-4 invisible"
+                            aria-hidden
+                            dir="ltr"
+                          >
                             {'\u00a0'}
                           </span>
                         )}
@@ -643,12 +696,14 @@ function ScriptureWordStudyPanelContent({
                             word.gloss ? '' : 'invisible'
                           }`}
                           aria-hidden={!word.gloss}
+                          dir="ltr"
                         >
                           {word.gloss || '\u00a0'}
                         </span>
                         <span
                           className="block shrink-0 text-xs font-mono text-blue-700 dark:text-blue-300 break-all leading-snug"
                           title={strongsChip.title}
+                          dir="ltr"
                         >
                           {strongsChip.primary}
                         </span>

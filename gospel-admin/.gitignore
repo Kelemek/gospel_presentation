@@ -52,5 +52,8 @@ next-env.d.ts
 scripts/greek-learn/state/
 scripts/greek-learn/work/
 scripts/greek-learn/review/
+
+# Hebrew Learn generation output
+scripts/hebrew-learn/work/
 __pycache__/
 *.pyc

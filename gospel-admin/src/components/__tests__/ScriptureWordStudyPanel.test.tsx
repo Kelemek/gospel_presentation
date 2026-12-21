@@ -589,7 +589,297 @@ describe('ScriptureWordStudyPanel', () => {
     })
     expect(lexiconFetchUrls().at(-1)).toContain('detail=brief')
     expect(readWordStudyLexiconDetailFromStorage()).toBe('full')
-    expect(screen.queryByRole('button', { name: /^Learn$/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Learn$/i })).toBeInTheDocument()
+  })
+
+  it('shows Learn for Hebrew, stays on Learn for another word, and labels Aramaic per word', async () => {
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      const u = String(url)
+      if (u.includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Daniel 2:4',
+            passageKey: 'DAN.2.4',
+            stepRef: 'Dan.2.4',
+            language: 'heb',
+            words: [],
+            verses: [
+              {
+                verse: 4,
+                passageKey: 'DAN.2.4',
+                stepRef: 'Dan.2.4',
+                words: [
+                  {
+                    position: 1,
+                    text: 'וַֽ/יְדַבְּר֧וּ',
+                    transliteration: 'va/y.da.be.Ru',
+                    strongs: 'H1696',
+                    morph: 'Hc/Vpw3mp',
+                    gloss: 'and/ they spoke',
+                  },
+                  {
+                    position: 5,
+                    text: 'מַלְכָּ/א֙',
+                    transliteration: "mal.Ka/'",
+                    strongs: 'H4430',
+                    morph: 'ANcbsd/Ta',
+                    gloss: 'king/ the',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      if (u.includes('/api/scripture/lexicon')) {
+        return {
+          ok: true,
+          json: async () => ({
+            strongs: u.includes('H4430') ? 'H4430' : 'H1696',
+            language: 'heb',
+            gloss: 'gloss',
+            definition: 'definition',
+            source: 'TBESH',
+            detail: 'brief',
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    const user = userEvent.setup()
+    render(<ScriptureWordStudyPanel reference="Daniel 2:4" enabled />)
+    await waitFor(() => expect(screen.getByText('H1696')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /H1696/i }))
+    await user.click(await screen.findByRole('button', { name: /^Learn$/i }))
+    expect(await screen.findByText('Pronunciation: Seminary / Modern')).toBeInTheDocument()
+    expect(screen.getByText('Language: Hebrew')).toBeInTheDocument()
+    expect(screen.getByText('Reads right to left ←')).toBeInTheDocument()
+    expect(screen.getByText('vah-yeh-dah-beh-ROO')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /H4430/i }))
+    expect(await screen.findByText('Pronunciation: Seminary / Modern')).toBeInTheDocument()
+    expect(screen.getByText('Language: Aramaic')).toBeInTheDocument()
+    expect(screen.getByText('mahl-KAH')).toBeInTheDocument()
+    expect(screen.queryByText('vah-yeh-dah-beh-ROO')).not.toBeInTheDocument()
+    expect(screen.queryByText('Source: TBESH (brief)')).not.toBeInTheDocument()
+  })
+
+  it('opens Learn for an unread Hebrew chip that has no Strong’s number', async () => {
+    const unread = {
+      position: 2,
+      text: '',
+      transliteration: '[ ]',
+      strongs: '',
+      gloss: '[ ]',
+    }
+    const spoken = {
+      position: 1,
+      text: 'וַיְהִי',
+      transliteration: 'va.y.Hi',
+      strongs: 'H1961',
+      gloss: 'and it was',
+    }
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      const u = String(url)
+      if (u.includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Judges 16:25',
+            passageKey: 'JDG.16.25',
+            stepRef: 'Jdg.16.25',
+            language: 'heb',
+            words: [spoken, unread],
+            verses: [
+              {
+                verse: 25,
+                passageKey: 'JDG.16.25',
+                stepRef: 'Jdg.16.25',
+                words: [spoken, unread],
+              },
+            ],
+          }),
+        } as Response
+      }
+      if (u.includes('/api/scripture/lexicon')) {
+        return {
+          ok: true,
+          json: async () => ({
+            strongs: 'H1961',
+            language: 'heb',
+            gloss: 'to be',
+            definition: 'to be',
+            source: 'TBESH',
+            detail: 'brief',
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    const user = userEvent.setup()
+    render(<ScriptureWordStudyPanel reference="Judges 16:25" enabled />)
+    await waitFor(() => expect(screen.getByText('H1961')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /H1961/i }))
+    await user.click(await screen.findByRole('button', { name: /^Learn$/i }))
+    expect(await screen.findByText('Pronunciation: Seminary / Modern')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /\[ \], \[ \]/ }))
+    expect(await screen.findByText('This written word is not read.')).toBeInTheDocument()
+    expect(screen.queryByText('Pronunciation: Seminary / Modern')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/No Strong’s number/)).not.toBeInTheDocument()
+  })
+
+  it('lays out Hebrew chips right to left with the first verse word first in the list', async () => {
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      if (String(url).includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Genesis 1:1',
+            passageKey: 'GEN.1.1',
+            stepRef: 'Gen.1.1',
+            language: 'heb',
+            words: [],
+            verses: [
+              {
+                verse: 1,
+                passageKey: 'GEN.1.1',
+                stepRef: 'Gen.1.1',
+                words: [
+                  {
+                    position: 1,
+                    text: 'בְּרֵאשִׁית',
+                    transliteration: 'be.re.Shit',
+                    strongs: 'H7225',
+                    gloss: 'beginning',
+                  },
+                  {
+                    position: 2,
+                    text: 'בָּרָא',
+                    transliteration: 'ba.Ra',
+                    strongs: 'H1254',
+                    gloss: 'created',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    render(<ScriptureWordStudyPanel reference="Genesis 1:1" enabled />)
+    await waitFor(() => expect(screen.getByText('H7225')).toBeInTheDocument())
+    const chipList = screen.getByRole('list')
+    expect(chipList).toHaveAttribute('dir', 'rtl')
+    const chips = chipList.querySelectorAll(':scope > li')
+    expect(chips[0]).toHaveTextContent('בְּרֵאשִׁית')
+    expect(chips[0]).toHaveTextContent('H7225')
+    expect(chips[1]).toHaveTextContent('בָּרָא')
+    expect(screen.getByText('be.re.Shit')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('beginning')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('H7225')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('בְּרֵאשִׁית')).toHaveAttribute('dir', 'rtl')
+  })
+
+  it('lays out Aramaic chips right to left with the first verse word first in the list', async () => {
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      if (String(url).includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Daniel 2:4',
+            passageKey: 'DAN.2.4',
+            stepRef: 'Dan.2.4',
+            language: 'heb',
+            words: [],
+            verses: [
+              {
+                verse: 4,
+                passageKey: 'DAN.2.4',
+                stepRef: 'Dan.2.4',
+                words: [
+                  {
+                    position: 1,
+                    text: 'וַֽ/יְדַבְּר֧וּ',
+                    transliteration: 'va/y.da.be.Ru',
+                    strongs: 'H1696',
+                    morph: 'Hc/Vpw3mp',
+                    gloss: 'and/ they spoke',
+                  },
+                  {
+                    position: 5,
+                    text: 'מַלְכָּ/א֙',
+                    transliteration: "mal.Ka/'",
+                    strongs: 'H4430',
+                    morph: 'ANcbsd/Ta',
+                    gloss: 'king/ the',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    render(<ScriptureWordStudyPanel reference="Daniel 2:4" enabled />)
+    await waitFor(() => expect(screen.getByText('H1696')).toBeInTheDocument())
+    const chipList = screen.getByRole('list')
+    expect(chipList).toHaveAttribute('dir', 'rtl')
+    const chips = chipList.querySelectorAll(':scope > li')
+    expect(chips[0]).toHaveTextContent('וַֽ/יְדַבְּר֧וּ')
+    expect(chips[0]).toHaveTextContent('H1696')
+    expect(chips[1]).toHaveTextContent('מַלְכָּ/א֙')
+  })
+
+  it('keeps Greek chips left to right with the first Greek word first in the list', async () => {
+    ;(global.fetch as jest.Mock).mockImplementation(async (url: string | URL) => {
+      if (String(url).includes('/api/scripture/word-study')) {
+        return {
+          ok: true,
+          json: async () => ({
+            reference: 'Romans 11:33',
+            passageKey: 'ROM.11.33',
+            stepRef: 'Rom.11.33',
+            language: 'grc',
+            words: [],
+            verses: [
+              {
+                verse: 33,
+                passageKey: 'ROM.11.33',
+                stepRef: 'Rom.11.33',
+                words: [
+                  {
+                    position: 1,
+                    text: 'βάθος',
+                    transliteration: 'bathos',
+                    strongs: 'G899',
+                    gloss: 'depth',
+                  },
+                  {
+                    position: 2,
+                    text: 'γνώσεως',
+                    transliteration: 'gnoseos',
+                    strongs: 'G1108',
+                    gloss: 'knowledge',
+                  },
+                ],
+              },
+            ],
+          }),
+        } as Response
+      }
+      return { ok: false, json: async () => ({}) } as Response
+    })
+    render(<ScriptureWordStudyPanel reference="Romans 11:33" enabled />)
+    await waitFor(() => expect(screen.getByText('G899')).toBeInTheDocument())
+    const chipList = screen.getByRole('list')
+    expect(chipList).not.toHaveAttribute('dir', 'rtl')
+    const chips = chipList.querySelectorAll(':scope > li')
+    expect(chips[0]).toHaveTextContent('βάθος')
+    expect(chips[0]).toHaveTextContent('G899')
+    expect(chips[1]).toHaveTextContent('γνώσεως')
   })
 
   it('shows no-Strong’s error after Concordance when a chip has no lookup key', async () => {
