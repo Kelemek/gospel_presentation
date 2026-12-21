@@ -3,11 +3,10 @@ import {
   VOWEL_INFO,
   type HebrewVowelId,
 } from '@/lib/hebrewLearn/tables'
-import { spokenLetterPhrase } from './spoken'
+import { letterButtonLabel, spokenLetterSound } from './spoken'
 import type { LearnLetterClip } from './types'
 
 const BEGADKEFAT = new Set(['ב', 'ג', 'ד', 'כ', 'ך', 'פ', 'ף', 'ת'])
-const UNDOTTED_LABEL = new Set(['ב', 'כ', 'ך', 'פ', 'ף'])
 const FINAL_FORM: Record<string, string> = { ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ' }
 
 export type HebrewLetterAudioInput = {
@@ -31,12 +30,20 @@ export function hebrewLetterClipId(input: HebrewLetterAudioInput): string {
 }
 
 export function hebrewLetterSpoken(input: HebrewLetterAudioInput): string {
-  if (input.silent) return spokenLetterPhrase(input.name, '')
-  return spokenLetterPhrase(input.name, input.resp)
+  if (input.silent) return spokenLetterSound('')
+  return spokenLetterSound(input.resp)
 }
 
-export function hebrewLetterAudio(input: HebrewLetterAudioInput): { clipId: string; spoken: string } {
-  return { clipId: hebrewLetterClipId(input), spoken: hebrewLetterSpoken(input) }
+export function hebrewLetterAudio(input: HebrewLetterAudioInput): {
+  clipId: string
+  spoken: string
+  label: string
+} {
+  return {
+    clipId: hebrewLetterClipId(input),
+    spoken: hebrewLetterSpoken(input),
+    label: letterButtonLabel(input.name, input.silent ? '' : input.resp),
+  }
 }
 
 export function hebrewVowelClipId(vowel: HebrewVowelId, silentSheva: boolean): string {
@@ -51,8 +58,8 @@ export function hebrewVowelName(vowel: HebrewVowelId, silentSheva: boolean): str
 }
 
 export function hebrewVowelSpoken(vowel: HebrewVowelId, silentSheva: boolean): string {
-  if (vowel === 'sheva' && silentSheva) return spokenLetterPhrase('silent sheva', '')
-  return spokenLetterPhrase(VOWEL_INFO[vowel].name, VOWEL_INFO[vowel].resp)
+  if (vowel === 'sheva' && silentSheva) return spokenLetterSound('')
+  return spokenLetterSound(VOWEL_INFO[vowel].resp)
 }
 
 export function hebrewVowelAudio(
@@ -62,23 +69,26 @@ export function hebrewVowelAudio(
   mark: string
   clipId: string
   spoken: string
+  label: string
   name: string
   hint: string
   silent: boolean
 } {
   const silent = vowel === 'sheva' && silentSheva
+  const name = hebrewVowelName(vowel, silentSheva)
   return {
     mark: silent ? 'silent-sheva' : vowel,
     clipId: hebrewVowelClipId(vowel, silentSheva),
     spoken: hebrewVowelSpoken(vowel, silentSheva),
-    name: hebrewVowelName(vowel, silentSheva),
+    label: letterButtonLabel(name, silent ? '' : VOWEL_INFO[vowel].resp),
+    name,
     hint: silent ? 'silent sheva: no vowel' : VOWEL_INFO[vowel].hint,
     silent,
   }
 }
 
-function clip(id: string, name: string, sound: string): LearnLetterClip {
-  return { id, spoken: spokenLetterPhrase(name, sound), language: 'heb' }
+function clip(id: string, sound: string): LearnLetterClip {
+  return { id, spoken: spokenLetterSound(sound), language: 'heb' }
 }
 
 function defaultHebrewSound(letter: string, dagesh: boolean, sinDot: boolean): string {
@@ -113,21 +123,20 @@ export function allHebrewLetterClips(): LearnLetterClip[] {
   const clips: LearnLetterClip[] = []
   for (const [letter, name] of Object.entries(CONSONANT_NAMES)) {
     if (letter === 'ש') {
-      clips.push(clip('shin', 'shin', 'sh'))
-      clips.push(clip('sin', 'sin', 's'))
+      clips.push(clip('shin', 'sh'))
+      clips.push(clip('sin', 's'))
       continue
     }
     if (BEGADKEFAT.has(letter)) {
-      clips.push(clip(`${name.replaceAll(' ', '-')}-dagesh`, `${name} (dagesh)`, defaultHebrewSound(letter, true, false)))
-      const undottedName = UNDOTTED_LABEL.has(letter) ? `undotted ${name}` : name
-      clips.push(clip(name.replaceAll(' ', '-'), undottedName, defaultHebrewSound(letter, false, false)))
+      clips.push(clip(`${name.replaceAll(' ', '-')}-dagesh`, defaultHebrewSound(letter, true, false)))
+      clips.push(clip(name.replaceAll(' ', '-'), defaultHebrewSound(letter, false, false)))
     } else {
-      clips.push(clip(name.replaceAll(' ', '-'), name, defaultHebrewSound(letter, false, false)))
+      clips.push(clip(name.replaceAll(' ', '-'), defaultHebrewSound(letter, false, false)))
     }
   }
-  clips.push(clip('vav-silent', 'vav', ''))
-  clips.push(clip('yod-silent', 'yod', ''))
-  clips.push(clip('he-silent', 'he', ''))
+  clips.push(clip('vav-silent', ''))
+  clips.push(clip('yod-silent', ''))
+  clips.push(clip('he-silent', ''))
   const vowelIds = Object.keys(VOWEL_INFO) as HebrewVowelId[]
   for (const vowel of vowelIds) {
     if (vowel === 'holamMale') continue

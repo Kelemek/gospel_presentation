@@ -1,7 +1,7 @@
 import { supabasePublicOrigin } from '@/lib/supabasePublicOrigin'
 import type { LearnLetterLanguage } from './types'
 
-export const LEARN_LETTER_CLIP_REV = 1
+export const LEARN_LETTER_CLIP_REV = 2
 
 const LETTER_BUCKET: Record<LearnLetterLanguage, string> = {
   grc: 'greek-learn-audio',
@@ -9,8 +9,8 @@ const LETTER_BUCKET: Record<LearnLetterLanguage, string> = {
 }
 
 const LETTER_PREFIX: Record<LearnLetterLanguage, string> = {
-  grc: 'grc/letters/v1',
-  heb: 'heb/letters/v1',
+  grc: 'grc/letters/v2',
+  heb: 'heb/letters/v2',
 }
 
 export function learnLetterObjectPath(language: LearnLetterLanguage, id: string): string {

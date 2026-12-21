@@ -81,7 +81,7 @@ export default function HebrewLearnTab({
             >
               <button
                 type="button"
-                aria-label={tile.spoken}
+                aria-label={tile.label}
                 onClick={() => playLetter({ id: tile.clipId, spoken: tile.spoken })}
                 className={`min-h-11 min-w-11 rounded-md px-1 py-1.5 text-center ${
                   letterPlaying
@@ -112,7 +112,7 @@ export default function HebrewLearnTab({
               {vowel ? (
                 <button
                   type="button"
-                  aria-label={vowel.spoken}
+                  aria-label={vowel.label}
                   onClick={() => playLetter({ id: vowel.clipId, spoken: vowel.spoken })}
                   className={`min-h-11 min-w-11 rounded-md border px-1 py-1 text-center text-xs ${
                     vowelPlaying

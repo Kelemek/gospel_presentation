@@ -35,7 +35,7 @@ function createFakeAudio(): FakeAudio {
 function LetterHarness() {
   const { play } = useLearnLetterAudio('grc')
   return (
-    <button type="button" onClick={() => play({ id: 'alpha', spoken: 'Alpha ah' })}>
+    <button type="button" onClick={() => play({ id: 'alpha', spoken: 'ah' })}>
       Play alpha
     </button>
   )
@@ -49,7 +49,7 @@ function WordAndLetterHarness() {
       <button type="button" onClick={word.play}>
         Play word
       </button>
-      <button type="button" onClick={() => letter.play({ id: 'alpha', spoken: 'Alpha ah' })}>
+      <button type="button" onClick={() => letter.play({ id: 'alpha', spoken: 'ah' })}>
         Play alpha
       </button>
     </>
@@ -88,7 +88,7 @@ describe('useLearnLetterAudio', () => {
   it('preloads letter clips when Learn opens and does not fetch a catalog', () => {
     render(<LetterHarness />)
     expect(audios.length).toBeGreaterThan(10)
-    expect(audios.some((audio) => audio.src.includes('/grc/letters/v1/alpha.mp3'))).toBe(true)
+    expect(audios.some((audio) => audio.src.includes('/grc/letters/v2/alpha.mp3'))).toBe(true)
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
@@ -97,7 +97,7 @@ describe('useLearnLetterAudio', () => {
     render(<LetterHarness />)
     await user.click(screen.getByRole('button', { name: 'Play alpha' }))
     const played = audios.find((audio) => audio.play.mock.calls.length > 0)
-    expect(played?.src).toContain('/greek-learn-audio/grc/letters/v1/alpha.mp3')
+    expect(played?.src).toContain('/greek-learn-audio/grc/letters/v2/alpha.mp3')
     expect(global.fetch).not.toHaveBeenCalled()
     expect(speak).not.toHaveBeenCalled()
   })
@@ -115,7 +115,7 @@ describe('useLearnLetterAudio', () => {
     const user = userEvent.setup()
     render(<WordAndLetterHarness />)
     await user.click(screen.getByRole('button', { name: 'Play alpha' }))
-    const letterAudio = audios.find((audio) => audio.src.includes('/grc/letters/v1/alpha.mp3') && audio.play.mock.calls.length > 0)
+    const letterAudio = audios.find((audio) => audio.src.includes('/grc/letters/v2/alpha.mp3') && audio.play.mock.calls.length > 0)
     await user.click(screen.getByRole('button', { name: 'Play word' }))
     expect(letterAudio?.pause).toHaveBeenCalled()
   })
@@ -137,8 +137,8 @@ describe('useLearnLetterAudio', () => {
     await waitFor(() => {
       expect(speak).toHaveBeenCalled()
     })
-    expect(speak.mock.calls[0]?.[0].text).toBe('Alpha ah')
-    expect(String(jest.mocked(global.fetch).mock.calls[0]?.[0])).toContain('/grc/letters/v1/alpha.mp3')
+    expect(speak.mock.calls[0]?.[0].text).toBe('ah')
+    expect(String(jest.mocked(global.fetch).mock.calls[0]?.[0])).toContain('/grc/letters/v2/alpha.mp3')
     expect(String(jest.mocked(global.fetch).mock.calls[0]?.[0])).not.toContain('index.json')
   })
 })

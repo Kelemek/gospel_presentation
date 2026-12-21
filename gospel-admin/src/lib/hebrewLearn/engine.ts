@@ -356,6 +356,7 @@ function buildLearnTile(tile: ParsedTile): HebrewLearnTile {
     silent: hint.silent,
     clipId: letter.clipId,
     spoken: letter.spoken,
+    label: letter.label,
     vowel: tile.vowel ? hebrewVowelAudio(tile.vowel, tile.silentSheva) : null,
   }
 }

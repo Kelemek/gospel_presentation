@@ -5,10 +5,11 @@ import { fileURLToPath } from 'url'
 
 import { allGreekLetterClips } from '@/lib/learnLetterAudio/greek'
 import { allHebrewLetterClips } from '@/lib/learnLetterAudio/hebrew'
+import { letterRecordingRequest } from '@/lib/learnLetterAudio/spoken'
 import { learnLetterObjectPath } from '@/lib/learnLetterAudio/urls'
 import type { LearnLetterClip, LearnLetterLanguage } from '@/lib/learnLetterAudio/types'
 
-import { encodeClip, EncodeClipError } from '../greek-learn/encodeClip'
+import { encodeClip, EncodeClipError, probeMediaDurationSec } from '../greek-learn/encodeClip'
 import {
   DEFAULT_VOICE,
   SPEND_CAP_MICRO_USD,
@@ -23,8 +24,9 @@ import { runtimeBlockReason, shouldRetryStatus, ttsRequestBody, TTS_URL } from '
 dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.env.local') })
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
-const WORK_DIR = path.join(SCRIPT_DIR, 'work')
+const WORK_DIR = path.join(SCRIPT_DIR, 'work', 'v2')
 const CACHE_CONTROL = 'public, max-age=3600'
+const LETTER_CLIP_MAX_DURATION_SEC = 1.15
 
 const BUCKET: Record<LearnLetterLanguage, string> = {
   grc: 'greek-learn-audio',
@@ -41,7 +43,7 @@ function helpText(): string {
   return [
     'Usage: npm run generate-learn-letter-clips -- [--dry-run] [--voice NAME]',
     'Records Greek, Hebrew, and Aramaic Learn letter and vowel clips.',
-    'Uploads only to grc/letters/v1/<id>.mp3 and heb/letters/v1/<id>.mp3.',
+    'Uploads only to grc/letters/v2/<id>.mp3 and heb/letters/v2/<id>.mp3.',
     '--dry-run prints the clip count and cost and spends nothing.',
   ].join('\n')
 }
@@ -115,8 +117,13 @@ async function readAudio(response: Response): Promise<Buffer> {
   return Buffer.from(await response.arrayBuffer())
 }
 
-async function fetchTts(text: string, voice: string, apiKey: string): Promise<Buffer> {
-  const body = JSON.stringify(ttsRequestBody(text, voice))
+async function fetchTts(
+  text: string,
+  voice: string,
+  apiKey: string,
+  language: string,
+): Promise<Buffer> {
+  const body = JSON.stringify(ttsRequestBody(text, voice, language))
   const response = await fetchAttempt(
     () =>
       fetch(TTS_URL, {
@@ -135,8 +142,8 @@ async function fetchTts(text: string, voice: string, apiKey: string): Promise<Bu
 
 function assertLetterPath(objectPath: string): void {
   if (
-    objectPath.startsWith('grc/letters/v1/') ||
-    objectPath.startsWith('heb/letters/v1/')
+    objectPath.startsWith('grc/letters/v2/') ||
+    objectPath.startsWith('heb/letters/v2/')
   ) {
     if (objectPath.includes('..') || objectPath.endsWith('index.json')) {
       throw new Error(`Refusing unsafe letter path ${objectPath}`)
@@ -151,7 +158,7 @@ async function listPublishedIds(
   serviceKey: string,
   language: LearnLetterLanguage,
 ): Promise<Set<string>> {
-  const prefix = language === 'grc' ? 'grc/letters/v1/' : 'heb/letters/v1/'
+  const prefix = language === 'grc' ? 'grc/letters/v2/' : 'heb/letters/v2/'
   const ids = new Set<string>()
   let offset = 0
   for (;;) {
@@ -223,7 +230,10 @@ async function main(): Promise<void> {
   if (blocked) throw new Error(`Refusing to run because ${blocked} is set`)
 
   const clips = allClips()
-  const characters = clips.reduce((sum, clip) => sum + clip.spoken.length, 0)
+  const characters = clips.reduce(
+    (sum, clip) => sum + letterRecordingRequest(clip.spoken).text.length,
+    0,
+  )
   const estimate = estimateCost(characters, 1, true)
   process.stdout.write(
     `clips ${clips.length}\ncharacters ${characters}\ncost $${microUsdToDollars(estimate.ceiling).toFixed(4)}\n`,
@@ -255,7 +265,8 @@ async function main(): Promise<void> {
       skipped += 1
       continue
     }
-    const next = costMicroUsd(clip.spoken.length, 1)
+    const recording = letterRecordingRequest(clip.spoken)
+    const next = costMicroUsd(recording.text.length, 1)
     if (spent + next > SPEND_CAP_MICRO_USD) {
       throw new Error(`Spend cap of $${SPEND_CAP_USD} would be exceeded`)
     }
@@ -264,11 +275,21 @@ async function main(): Promise<void> {
     const dest = path.join(WORK_DIR, 'encoded', `${clip.language}-${clip.id}.mp3`)
     try {
       if (!fs.existsSync(source)) {
-        const audio = await fetchTts(clip.spoken, args.voice, apiKey)
+        const audio = await fetchTts(recording.text, args.voice, apiKey, recording.language)
         fs.mkdirSync(WORK_DIR, { recursive: true })
         fs.writeFileSync(source, audio)
       }
       encodeClip(source, dest)
+      const duration = probeMediaDurationSec(dest)
+      if (duration === null || duration > LETTER_CLIP_MAX_DURATION_SEC) {
+        try {
+          fs.unlinkSync(source)
+          fs.unlinkSync(dest)
+        } catch {
+          /* ignore */
+        }
+        throw new Error('clip_too_long')
+      }
       await uploadClip(origin, serviceKey, clip.language, clip, dest)
       uploaded += 1
     } catch (error) {

@@ -23,6 +23,7 @@ export type HebrewLearnVowel = {
   silent: boolean
   clipId: string
   spoken: string
+  label: string
 }
 
 export type HebrewLearnTile = {
@@ -32,6 +33,7 @@ export type HebrewLearnTile = {
   silent: boolean
   clipId: string
   spoken: string
+  label: string
   vowel: HebrewLearnVowel | null
 }
 

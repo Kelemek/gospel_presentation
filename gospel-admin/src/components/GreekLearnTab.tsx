@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { useGreekLearnAudio } from '@/hooks/useGreekLearnAudio'
 import { useLearnLetterAudio } from '@/hooks/useLearnLetterAudio'
 import { analyze, type GreekChunk } from '@/lib/greekLearn'
+import { letterButtonLabel } from '@/lib/learnLetterAudio'
 
 function chunkKey(chunk: GreekChunk): string {
   return `${chunk.kind}-${chunk.tokIndex}-${chunk.glyph}`
@@ -42,7 +43,10 @@ export default function GreekLearnTab({ text }: { text: string }) {
             <li key={chunkKey(chunk)}>
               <button
                 type="button"
-                aria-label={chunk.spoken}
+                aria-label={letterButtonLabel(
+                  chunk.name,
+                  chunk.kind !== 'breathing' && chunk.silent ? '' : chunk.resp,
+                )}
                 onClick={() => playLetter({ id: chunk.clipId, spoken: chunk.spoken })}
                 className={`min-h-11 min-w-11 w-24 rounded-md border px-2 py-1.5 text-left ${
                   playing

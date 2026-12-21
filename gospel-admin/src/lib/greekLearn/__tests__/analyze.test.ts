@@ -105,7 +105,7 @@ describe('greekLearn analyze', () => {
       vowel: false,
       tokIndex: -1,
       clipId: 'smooth-breathing',
-      spoken: 'Smooth breathing silent',
+      spoken: 'silent',
     })
 
     const hour = expectPronunciation('ὥρα', 'HOH-rah', 'hoh-rah', 'ˈhoːrɑ', 0)
@@ -123,7 +123,7 @@ describe('greekLearn analyze', () => {
       vowel: false,
       tokIndex: -1,
       clipId: 'rough-breathing',
-      spoken: 'Rough breathing h',
+      spoken: 'huh',
     })
   })
 
