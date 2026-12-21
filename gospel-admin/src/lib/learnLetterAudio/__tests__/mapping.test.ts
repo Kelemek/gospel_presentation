@@ -79,7 +79,7 @@ describe('learn letter clip mapping', () => {
     expect(learnLetterObjectPath('grc', 'alpha')).toBe('grc/letters/v2/alpha.mp3')
     expect(learnLetterObjectPath('heb', 'patah')).toBe('heb/letters/v2/patah.mp3')
     expect(learnLetterClipUrl('grc', 'alpha', 'https://learn-test.supabase.co')).toBe(
-      'https://learn-test.supabase.co/storage/v1/object/public/greek-learn-audio/grc/letters/v2/alpha.mp3?r=3',
+      'https://learn-test.supabase.co/storage/v1/object/public/greek-learn-audio/grc/letters/v2/alpha.mp3?r=4',
     )
     expect(learnLetterObjectPath('grc', 'alpha')).not.toContain('grc/v1/')
     expect(learnLetterObjectPath('heb', 'bet')).not.toContain('heb/v1/')
@@ -108,13 +108,14 @@ describe('learn letter clip mapping', () => {
     expect(hebrew.get('samekh')).toBe('suh')
     expect(hebrew.get('zayin')).toBe('zuh')
     expect(hebrew.get('tsade')).toBe('tsuh')
+    expect(hebrew.get('final-tsade')).toBe('tsuh')
     expect(hebrew.get('het')).toBe('khuh')
     expect(hebrew.get('kaf')).toBe('khuh')
     expect(hebrew.get('final-kaf')).toBe('khuh')
     expect(hebrew.get('patah')).toBe('ah')
     expect(hebrew.get('qamats')).toBe('ah')
     expect(hebrew.get('silent-sheva')).toBe('silent')
-    expect(letterRecordingRequest('tsuh')).toEqual({ text: 'tsuh', language: 'en' })
+    expect(letterRecordingRequest('tsuh')).toEqual({ text: 'tsss', language: 'en' })
     expect(letterRecordingRequest('silent')).toEqual({ text: 'silent', language: 'en' })
     for (const spoken of [...greek.values(), ...hebrew.values()]) {
       expect(spoken).not.toMatch(/alpha|beta|bet|aleph|ayin|patach|qamets|sheva|breathing/i)

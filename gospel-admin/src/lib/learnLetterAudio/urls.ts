@@ -1,7 +1,7 @@
 import { supabasePublicOrigin } from '@/lib/supabasePublicOrigin'
 import type { LearnLetterLanguage } from './types'
 
-export const LEARN_LETTER_CLIP_REV = 3
+export const LEARN_LETTER_CLIP_REV = 4
 
 const LETTER_BUCKET: Record<LearnLetterLanguage, string> = {
   grc: 'greek-learn-audio',
