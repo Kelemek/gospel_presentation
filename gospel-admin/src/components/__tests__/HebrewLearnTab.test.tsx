@@ -69,7 +69,7 @@ describe('HebrewLearnTab', () => {
     expect(screen.queryByText('//')).not.toBeInTheDocument()
   })
 
-  it('does not name textbooks or fetch audio', () => {
+  it('does not name textbooks or fetch audio before Play', () => {
     const { container } = render(
       <HebrewLearnTab text="שָׁלוֹם" transliteration="sha.Lom" morph="HNcmsa" />,
     )
