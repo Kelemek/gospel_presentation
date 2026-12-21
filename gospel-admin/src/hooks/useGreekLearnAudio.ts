@@ -2,6 +2,10 @@
 
 import { useEffect, useRef } from 'react'
 import { ENGINE_REV, greekClipKey } from '@/lib/greekLearn'
+import {
+  registerLearnWordStop,
+  stopLearnLetterAudio,
+} from '@/lib/learnLetterAudio/bus'
 import { capturePostHogEvent } from '@/lib/posthog-analytics'
 import { supabasePublicOrigin } from '@/lib/supabasePublicOrigin'
 
@@ -115,12 +119,17 @@ export function useGreekLearnAudio(form: string, respellingPlain: string): { pla
       abort: abortRef,
       audio: audioRef,
     }
+    registerLearnWordStop(() => {
+      stopLearnAudioSession(session)
+    })
     return () => {
+      registerLearnWordStop(null)
       stopLearnAudioSession(session)
     }
   }, [form])
 
   const play = () => {
+    stopLearnLetterAudio()
     const generation = ++generationRef.current
     const plain = respellingPlain
     const url = greekLearnAudioClipUrl(form)

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import HebrewLearnTab from '@/components/HebrewLearnTab'
 import { analyzeHebrewLearn } from '@/lib/hebrewLearn'
 
@@ -15,7 +16,31 @@ const analyzeMock = jest.mocked(analyzeHebrewLearn)
 describe('HebrewLearnTab', () => {
   beforeEach(() => {
     analyzeMock.mockClear()
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://learn-test.supabase.co'
     global.fetch = jest.fn()
+    global.Audio = jest.fn(() => ({
+      src: '',
+      preload: '',
+      error: null,
+      pause: jest.fn(),
+      load: jest.fn(),
+      play: jest.fn(() => Promise.resolve()),
+      removeAttribute: jest.fn(),
+      addEventListener: jest.fn(),
+    })) as unknown as typeof Audio
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: { speak: jest.fn(), cancel: jest.fn() },
+    })
+    global.SpeechSynthesisUtterance = class {
+      text: string
+      lang = ''
+      rate = 1
+      volume = 1
+      constructor(text: string) {
+        this.text = text
+      }
+    } as unknown as typeof SpeechSynthesisUtterance
   })
 
   it('shows the cleaned word, RTL cue, seminary respelling, IPA, and tiles', () => {
@@ -89,5 +114,28 @@ describe('HebrewLearnTab', () => {
     expect(calls).toBeGreaterThan(0)
     rerender(<HebrewLearnTab {...props} />)
     expect(analyzeMock.mock.calls.length).toBe(calls)
+  })
+
+  it('plays a letter tap and a vowel tap separately', async () => {
+    const user = userEvent.setup()
+    render(
+      <HebrewLearnTab
+        text="בְּרֵאשִׁ֖ית"
+        transliteration="be./re.Shit"
+        morph="HR/Ncfsa"
+        passageKey="GEN.1.1"
+      />,
+    )
+    const letter = screen.getByRole('button', { name: 'Bet b' })
+    const vowel = screen.getByRole('button', { name: 'Sheva eh' })
+    expect(letter.className).toContain('min-h-11')
+    expect(vowel.className).toContain('min-h-11')
+    await user.click(letter)
+    expect(letter.className).toContain('ring-blue-500')
+    expect(vowel.className).not.toContain('border-blue-500')
+    await user.click(vowel)
+    expect(vowel.className).toContain('border-blue-500')
+    expect(letter.className).not.toContain('ring-blue-500')
+    expect(screen.getByText('בְּרֵאשִׁית'.normalize('NFC')).closest('[dir="rtl"]')).not.toBeNull()
   })
 })

@@ -15,6 +15,7 @@ import {
   YHWH_PLAIN,
   type HebrewVowelId,
 } from './tables'
+import { hebrewLetterAudio, hebrewVowelAudio } from '@/lib/learnLetterAudio/hebrew'
 import type {
   HebrewLearnAnalysis,
   HebrewLearnInput,
@@ -326,11 +327,38 @@ function consonantSound(tile: ParsedTile): { resp: string; ipa: string; hint: st
   return { ...sound, silent: false }
 }
 
+const UNDOTTED_LABEL = new Set(['ב', 'כ', 'ך', 'פ', 'ף'])
+
 function tileName(tile: ParsedTile): string {
   const base = CONSONANT_NAMES[tile.letter] ?? tile.letter
   if (tile.letter === 'ש') return tile.sinDot ? 'sin' : 'shin'
   if (tile.dagesh && BEGADKEFAT.has(tile.letter)) return `${base} (dagesh)`
+  if (!tile.dagesh && UNDOTTED_LABEL.has(tile.letter)) return `undotted ${base}`
   return base
+}
+
+function buildLearnTile(tile: ParsedTile): HebrewLearnTile {
+  const hint = tileHint(tile)
+  const name = tileName(tile)
+  const consonant = consonantSound(tile)
+  const letter = hebrewLetterAudio({
+    letter: tile.letter,
+    name,
+    dagesh: tile.dagesh,
+    sinDot: tile.sinDot,
+    silent: hint.silent,
+    resp: consonant.resp,
+  })
+  return {
+    glyph: tile.glyph,
+    name,
+    hint: hint.hint,
+    silent: hint.silent,
+    clipId: letter.clipId,
+    spoken: letter.spoken,
+    label: letter.label,
+    vowel: tile.vowel ? hebrewVowelAudio(tile.vowel, tile.silentSheva) : null,
+  }
 }
 
 function tileHint(tile: ParsedTile): { hint: string; silent: boolean } {
@@ -615,15 +643,7 @@ export function analyzeHebrewLearn(input: HebrewLearnInput): HebrewLearnAnalysis
       displayWord,
       languageLabel: language,
       morphemes,
-      tiles: tilesParsed.map((tile) => {
-        const hint = tileHint(tile)
-        return {
-          glyph: tile.glyph,
-          name: tileName(tile),
-          hint: hint.hint,
-          silent: hint.silent,
-        }
-      }),
+      tiles: tilesParsed.map(buildLearnTile),
       note: spokenNote,
       clipKey: hebrewClipKey(displayWord),
     }
@@ -639,15 +659,7 @@ export function analyzeHebrewLearn(input: HebrewLearnInput): HebrewLearnAnalysis
     ? previewPronounced.length
     : mapStressToPointed(previewPronounced, stepSyllables, stepStressIndex(stepSyllables))
   markQamatsHatuf(tilesParsed, pointedSyllables, previewStress, stepSyllables)
-  const tiles: HebrewLearnTile[] = tilesParsed.map((tile) => {
-    const hint = tileHint(tile)
-    return {
-      glyph: tile.glyph,
-      name: tileName(tile),
-      hint: hint.hint,
-      silent: hint.silent,
-    }
-  })
+  const tiles: HebrewLearnTile[] = tilesParsed.map(buildLearnTile)
   const stepStress = stepStressIndex(stepSyllables)
 
   let pronounced = syllabify(tilesParsed).map(pronounceSyllable)

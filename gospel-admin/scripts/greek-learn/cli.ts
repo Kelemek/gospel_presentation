@@ -267,16 +267,16 @@ export function helpText(): string {
 
 export const TTS_URL = 'https://api.x.ai/v1/tts'
 
-export function ttsRequestBody(text: string, voice: string): {
+export function ttsRequestBody(text: string, voice: string, language = 'en'): {
   text: string
   voice_id: string
-  language: 'en'
+  language: string
   output_format: { codec: 'mp3'; sample_rate: 24000; bit_rate: 128000 }
 } {
   return {
     text,
     voice_id: voice,
-    language: 'en',
+    language,
     output_format: { codec: 'mp3', sample_rate: 24000, bit_rate: 128000 },
   }
 }

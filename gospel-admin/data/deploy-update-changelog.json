@@ -79,5 +79,6 @@
   "Memorize strict mode now lives in Settings > Memorize as a single Strict Mode switch, which is off by default.",
   "Bug fix: The Four Rules of Communication link at the conference table now opens on iPhone.",
   "Memorize now shows a row of stars for completed sessions. Each finished session fills one star, up to ten. At ten sessions the row says Mastered.",
-  "Old Testament word study now has a Learn tab. Open a Hebrew or Aramaic word, tap Learn, and hear how it's pronounced while you see how each letter and vowel is read."
+  "Old Testament word study now has a Learn tab. Open a Hebrew or Aramaic word, tap Learn, and hear how it's pronounced while you see how each letter and vowel is read.",
+  "Tapping a letter or vowel on Learn plays its sound. Silent letters and marks say silent."
 ]

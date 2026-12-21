@@ -10,6 +10,7 @@ import {
   TTS_DEFAULT,
   VOWELS,
 } from './tables'
+import { greekLetterAudio } from '@/lib/learnLetterAudio/greek'
 import type {
   GreekChunk,
   GreekLearnAnalysis,
@@ -226,9 +227,9 @@ export function analyze(
   const first = toks[0]
   const chunks: GreekChunk[] = []
   if (first && first.marks.has('rough') && first.vowel) {
-    chunks.push({
+    const rough = {
       glyph: '῾',
-      kind: 'breathing',
+      kind: 'breathing' as const,
       key: '῾',
       name: 'rough breathing',
       hint: "adds an 'h' sound before the vowel",
@@ -238,11 +239,12 @@ export function analyze(
       ipaTts: 'h',
       vowel: false,
       tokIndex: -1,
-    })
+    }
+    chunks.push({ ...rough, ...greekLetterAudio(rough) })
   } else if (first && first.vowel && first.marks.has('smooth')) {
-    chunks.push({
+    const smooth = {
       glyph: '᾿',
-      kind: 'breathing',
+      kind: 'breathing' as const,
       key: '᾿',
       name: 'smooth breathing',
       hint: "silent: no sound (no 'h')",
@@ -252,7 +254,8 @@ export function analyze(
       ipaTts: '',
       vowel: false,
       tokIndex: -1,
-    })
+    }
+    chunks.push({ ...smooth, ...greekLetterAudio(smooth) })
   }
   toks.forEach((t, i) => {
     const s = soundOf(t)
@@ -283,7 +286,7 @@ export function analyze(
           : t.key
     const ttsAlt = TTS[altKey]
     const alt = silent ? '' : ttsAlt != null ? ttsAlt : resp
-    chunks.push({
+    const letter = {
       glyph: t.glyph,
       kind: t.kind,
       name,
@@ -297,7 +300,8 @@ export function analyze(
       silent,
       marks: [...t.marks],
       tokIndex: i,
-    })
+    }
+    chunks.push({ ...letter, ...greekLetterAudio(letter) })
   })
   const syl = syllabify(toks)
   const sylOfTok = (index: number) =>
