@@ -1663,10 +1663,5 @@
     "releasedAt": "2026-12-20",
     "committedAt": "2026-12-20T21:38:33.315Z",
     "message": "Old Testament word study now has a Learn tab. Open a Hebrew or Aramaic word, tap Learn, and hear a seminary pronunciation while you see how each letter and vowel is read."
-  },
-  {
-    "releasedAt": "2026-12-21",
-    "committedAt": "2026-12-21T01:16:48.477Z",
-    "message": "Hebrew and Aramaic Learn now play a stored pronunciation for harder words when one is available. Other words still use the device voice."
   }
 ]
