@@ -153,7 +153,10 @@ function pickRepresentative(reps: Map<string, { occ: HebrewOccurrence; count: nu
   return best?.occ ?? null
 }
 
-export function collectTightHardForms(occurrences: readonly HebrewOccurrence[]): HebrewForm[] {
+function collectForms(
+  occurrences: readonly HebrewOccurrence[],
+  include: (bucket: KeyBucket) => boolean,
+): HebrewForm[] {
   const byKey = new Map<string, KeyBucket>()
   const analysisCache = new Map<string, HebrewLearnAnalysis>()
 
@@ -180,7 +183,7 @@ export function collectTightHardForms(occurrences: readonly HebrewOccurrence[]):
 
   const forms: HebrewForm[] = []
   for (const [clipKey, bucket] of byKey) {
-    if (!bucket.hard) continue
+    if (!include(bucket)) continue
     const representative = pickRepresentative(bucket.reps)
     if (!representative) continue
     const analysis = analyzeHebrewLearn(analysisInput(representative))
@@ -195,6 +198,33 @@ export function collectTightHardForms(occurrences: readonly HebrewOccurrence[]):
   }
   forms.sort((left, right) => right.frequency - left.frequency || left.clipKey.localeCompare(right.clipKey))
   return forms
+}
+
+export function collectTightHardForms(occurrences: readonly HebrewOccurrence[]): HebrewForm[] {
+  return collectForms(occurrences, (bucket) => bucket.hard)
+}
+
+export function collectLearnForms(occurrences: readonly HebrewOccurrence[]): HebrewForm[] {
+  return collectForms(occurrences, () => true)
+}
+
+export function selectCommonRemainingForms(
+  forms: readonly HebrewForm[],
+  listedKeys: ReadonlySet<string>,
+  targetCount: number,
+): HebrewForm[] {
+  if (!Number.isInteger(targetCount) || targetCount < 0) {
+    throw new Error('targetCount must be a non-negative integer')
+  }
+  const remainingSlots = Math.max(0, targetCount - listedKeys.size)
+  if (remainingSlots === 0) return []
+  const selected: HebrewForm[] = []
+  for (const form of forms) {
+    if (listedKeys.has(form.clipKey)) continue
+    selected.push(form)
+    if (selected.length === remainingSlots) break
+  }
+  return selected
 }
 
 export function missingOtBooks(wordsRoot: string): string[] {

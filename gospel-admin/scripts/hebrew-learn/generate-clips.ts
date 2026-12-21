@@ -2,7 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-import { HEBREW_ENGINE_REV, HEBREW_LEARN_AUDIO_BUCKET } from '@/lib/hebrewLearn/audio'
+import { HEBREW_ENGINE_REV, HEBREW_LEARN_AUDIO_BUCKET, parseHebrewClipCatalog } from '@/lib/hebrewLearn/audio'
 
 import { encodeClip, EncodeClipError } from '../greek-learn/encodeClip'
 import {
@@ -16,12 +16,14 @@ import {
 } from '../greek-learn/cost'
 import { runtimeBlockReason, shouldRetryStatus, ttsRequestBody, TTS_URL } from '../greek-learn/cli'
 import {
+  collectLearnForms,
   collectTightHardForms,
   loadOtOccurrences,
   loadTahotOccurrences,
   missingOtBooks,
+  selectCommonRemainingForms,
 } from './forms'
-import type { HebrewForm } from './forms'
+import type { HebrewForm, HebrewOccurrence } from './forms'
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const WORK_DIR = path.join(SCRIPT_DIR, 'work')
@@ -33,12 +35,14 @@ type GenerateArgs = {
   tahot: string[]
   voice: string
   limit: number | null
+  fillTo: number | null
 }
 
 function helpText(): string {
   return [
-    'Usage: npm run generate-hebrew-learn-clips -- [--dry-run] [--tahot FILE] [--limit N] [--voice NAME]',
-    'Records the tight hard set only: qamets hatuf, furtive patach, divine name, Jerusalem without yod, and Aramaic.',
+    'Usage: npm run generate-hebrew-learn-clips -- [--dry-run] [--tahot FILE] [--limit N] [--voice NAME] [--fill-to N]',
+    'Default records the tight hard set: qamets hatuf, furtive patach, divine name, Jerusalem without yod, and Aramaic.',
+    '--fill-to N keeps keys already in heb/v1/index.json and records the most common remaining imported STEP forms until the catalog has N keys.',
     '--dry-run prints the form count and cost and spends nothing.',
   ].join('\n')
 }
@@ -50,6 +54,7 @@ function parseArgs(argv: readonly string[]): GenerateArgs {
     tahot: [],
     voice: DEFAULT_VOICE,
     limit: null,
+    fillTo: null,
   }
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index]
@@ -79,6 +84,13 @@ function parseArgs(argv: readonly string[]): GenerateArgs {
       const value = Number(argv[index + 1])
       if (!Number.isInteger(value) || value < 1) throw new Error('--limit must be a positive integer')
       args.limit = value
+      index += 1
+      continue
+    }
+    if (flag === '--fill-to') {
+      const value = Number(argv[index + 1])
+      if (!Number.isInteger(value) || value < 1) throw new Error('--fill-to must be a positive integer')
+      args.fillTo = value
       index += 1
       continue
     }
@@ -180,6 +192,20 @@ function catalogObjectPath(): string {
   return `heb/v${HEBREW_ENGINE_REV}/index.json`
 }
 
+async function loadCatalogKeys(origin: string): Promise<Set<string>> {
+  const response = await fetchAttempt(
+    () =>
+      fetch(`${origin}/storage/v1/object/public/${HEBREW_LEARN_AUDIO_BUCKET}/${catalogObjectPath()}`, {
+        method: 'GET',
+        cache: 'no-store',
+      }),
+    (result) => result.ok || result.status === 404,
+  )
+  if (response.status === 404) return new Set()
+  if (!response.ok) throw new Error(`Catalog read failed (${response.status})`)
+  return new Set(parseHebrewClipCatalog(await response.json()))
+}
+
 async function listPublishedClipKeys(origin: string, serviceKey: string): Promise<Set<string>> {
   const prefix = `heb/v${HEBREW_ENGINE_REV}/`
   const keys = new Set<string>()
@@ -239,12 +265,12 @@ async function uploadObject(
   throw new Error(`Upload failed (${response.status})`)
 }
 
-async function loadForms(args: GenerateArgs): Promise<HebrewForm[]> {
+async function loadOccurrences(args: GenerateArgs): Promise<HebrewOccurrence[]> {
   if (args.tahot.length > 0) {
     for (const file of args.tahot) {
       if (!fs.existsSync(file)) throw new Error(`TAHOT file is missing: ${file}`)
     }
-    return collectTightHardForms(await loadTahotOccurrences(args.tahot))
+    return loadTahotOccurrences(args.tahot)
   }
   const root = wordsRoot()
   const missing = missingOtBooks(root)
@@ -253,16 +279,26 @@ async function loadForms(args: GenerateArgs): Promise<HebrewForm[]> {
       `Old Testament STEPBible books are missing (${missing.join(', ')}). From gospel-admin run npm run import-stepbible, or pass --tahot`,
     )
   }
-  return collectTightHardForms(loadOtOccurrences(root))
+  return loadOtOccurrences(root)
 }
 
-function formatDryRun(forms: readonly HebrewForm[], voice: string): string {
+async function loadForms(args: GenerateArgs): Promise<HebrewForm[]> {
+  const occurrences = await loadOccurrences(args)
+  return args.fillTo === null ? collectTightHardForms(occurrences) : collectLearnForms(occurrences)
+}
+
+function formatDryRun(
+  forms: readonly HebrewForm[],
+  voice: string,
+  extra: readonly string[] = [],
+): string {
   const characters = forms.reduce((sum, form) => sum + form.characters, 0)
   const estimate = estimateCost(characters, 1, true)
   const floor = microUsdToDollars(estimate.floor).toFixed(4)
   const ceiling = microUsdToDollars(estimate.ceiling).toFixed(4)
   const within = estimate.ceiling <= SPEND_CAP_MICRO_USD ? 'yes' : 'no'
   return [
+    ...extra,
     `forms ${forms.length}`,
     `characters ${characters}`,
     'takes 1',
@@ -285,9 +321,16 @@ async function main(): Promise<void> {
   if (blocked) throw new Error(`Refusing to run because ${blocked} is set`)
 
   const catalog = await loadForms(args)
-  const work = args.limit === null ? catalog : catalog.slice(0, args.limit)
+  const listed = args.fillTo === null ? new Set<string>() : await loadCatalogKeys(supabaseOrigin())
+  const selected =
+    args.fillTo === null ? catalog : selectCommonRemainingForms(catalog, listed, args.fillTo)
+  const work = args.limit === null ? selected : selected.slice(0, args.limit)
   if (args.dryRun) {
-    process.stdout.write(`${formatDryRun(work, args.voice)}\n`)
+    const extra =
+      args.fillTo === null
+        ? []
+        : [`listed ${listed.size}`, `target ${args.fillTo}`, `remaining ${selected.length}`]
+    process.stdout.write(`${formatDryRun(work, args.voice, extra)}\n`)
     return
   }
 
@@ -308,7 +351,7 @@ async function main(): Promise<void> {
   let skipped = 0
 
   for (const form of work) {
-    if (published.has(form.clipKey)) {
+    if (listed.has(form.clipKey) || published.has(form.clipKey)) {
       skipped += 1
       continue
     }
@@ -336,9 +379,24 @@ async function main(): Promise<void> {
     await uploadObject(origin, serviceKey, clipObjectPath(form.clipKey), fs.readFileSync(dest), 'audio/mpeg', false)
     published.add(form.clipKey)
     uploaded += 1
+    if (uploaded % 100 === 0) {
+      process.stderr.write(
+        `progress uploaded ${uploaded} skipped ${skipped} spentUsd ${microUsdToDollars(spent).toFixed(4)}\n`,
+      )
+    }
   }
 
-  const stored = catalog.map((form) => form.clipKey).filter((key) => published.has(key)).sort()
+  const storedKeys = new Set(listed)
+  if (args.fillTo === null) {
+    for (const form of catalog) {
+      if (published.has(form.clipKey)) storedKeys.add(form.clipKey)
+    }
+  } else {
+    for (const form of work) {
+      if (published.has(form.clipKey)) storedKeys.add(form.clipKey)
+    }
+  }
+  const stored = [...storedKeys].sort()
   await uploadObject(
     origin,
     serviceKey,
