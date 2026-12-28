@@ -32,7 +32,16 @@ export function MemorizationPracticeSessionView({ session }: MemorizationPractic
   const { phase, roundIndex, isRoundComplete, roundAffirmation, showNextRoundOption, showFinishPracticeOption } = round
   const { practiceMode, modePickerOpen, setModePickerOpen, modePickerTitleId, beginPracticeWithMode, reciteModeBlockedMessage } = mode
   const { reciteModeVisible } = verseModel
-  const { currentTargetToken, wordChoiceLabels, processWordGuess, assignPracticeInputRef, handlePracticeInputKeyDown, handlePracticeInput, practiceInputDomId } = typing
+  const {
+    currentTargetToken,
+    wordChoiceLabels,
+    processWordGuess,
+    assignPracticeInputRef,
+    handlePracticeInputKeyDown,
+    handlePracticeBeforeInput,
+    handlePracticeInput,
+    practiceInputDomId,
+  } = typing
   const {
     listenViaEsvPassageUrl,
     listenInteractionAllowed,
@@ -98,6 +107,7 @@ export function MemorizationPracticeSessionView({ session }: MemorizationPractic
                 currentTargetToken={currentTargetToken}
                 isRoundComplete={isRoundComplete}
                 onKeyDown={handlePracticeInputKeyDown}
+                onBeforeInput={handlePracticeBeforeInput}
                 onInput={handlePracticeInput}
               />
             )}

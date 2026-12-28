@@ -104,6 +104,7 @@ describe('buildMemorizationPracticeSessionState', () => {
         handleReorderSlotsBecameCorrect: jest.fn(),
         wordChoiceLabels: [],
         handlePracticeInputKeyDown: jest.fn(),
+        handlePracticeBeforeInput: jest.fn(),
         handlePracticeInput: jest.fn(),
         keyboardInsetPx: 0,
         assignPracticeInputRef: jest.fn(),

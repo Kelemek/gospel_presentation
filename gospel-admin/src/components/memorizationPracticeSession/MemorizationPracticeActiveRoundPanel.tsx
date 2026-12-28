@@ -92,6 +92,7 @@ export function MemorizationPracticeActiveRoundPanel({
     handleReorderWrongSwap,
     handleReorderSlotsBecameCorrect,
     handlePracticeInputKeyDown,
+    handlePracticeBeforeInput,
     handlePracticeInput,
   } = typing
 
@@ -121,6 +122,7 @@ export function MemorizationPracticeActiveRoundPanel({
           currentTargetToken={currentTargetToken}
           isRoundComplete={isRoundComplete}
           onKeyDown={handlePracticeInputKeyDown}
+          onBeforeInput={handlePracticeBeforeInput}
           onInput={handlePracticeInput}
         />
       )}

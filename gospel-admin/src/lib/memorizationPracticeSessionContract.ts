@@ -39,6 +39,7 @@ export type MemorizationPracticeTypingSlice = {
   handleReorderSlotsBecameCorrect: (slots: number[]) => void
   wordChoiceLabels: string[]
   handlePracticeInputKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
+  handlePracticeBeforeInput: (e: FormEvent<HTMLInputElement>) => void
   handlePracticeInput: (e: FormEvent<HTMLInputElement>) => void
   keyboardInsetPx: number
   assignPracticeInputRef: (node: HTMLInputElement | null) => void
