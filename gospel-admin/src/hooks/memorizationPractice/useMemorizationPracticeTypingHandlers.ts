@@ -5,6 +5,10 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
+import {
+  shouldPreventPracticeBeforeInput,
+  shouldPreventPracticeKeyDown,
+} from '@/lib/memorizationPracticeTypingInputGuards'
 import { applyMemorizationTypableGuess } from '@/lib/memorizationPracticeTypableGuess'
 import {
   isPracticePhaseInSession,
@@ -148,6 +152,10 @@ export function useMemorizationPracticeTypingHandlers(
       if (!isPracticePhaseInSession(phase) || currentTargetIndex === null) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const key = e.key
+      if (shouldPreventPracticeKeyDown(key)) {
+        e.preventDefault()
+        return
+      }
       const token = tokens[currentTargetIndex]
       if (!token || token.kind === 'punct') return
       if (!isValidPracticeKeystrokeForToken(key, token)) return
@@ -195,6 +203,17 @@ export function useMemorizationPracticeTypingHandlers(
     ]
   )
 
+  const handlePracticeBeforeInput = useCallback(
+    (e: FormEvent<HTMLInputElement>) => {
+      if (hintActive) return
+      if (!isPracticePhaseInSession(phase) || currentTargetIndex === null) return
+      const inputType = (e.nativeEvent as InputEvent).inputType
+      if (!inputType || !shouldPreventPracticeBeforeInput(inputType)) return
+      e.preventDefault()
+    },
+    [phase, currentTargetIndex, hintActive]
+  )
+
   const handleReorderInvalidDrop = useCallback(() => {
     recordWrongAttempt()
     flashErrorBriefly()
@@ -215,6 +234,7 @@ export function useMemorizationPracticeTypingHandlers(
     processWordGuess,
     handlePracticeInputKeyDown,
     handlePracticeInput,
+    handlePracticeBeforeInput,
     handleReorderInvalidDrop,
     handleReorderWrongSwap,
     handleReorderSlotsBecameCorrect,

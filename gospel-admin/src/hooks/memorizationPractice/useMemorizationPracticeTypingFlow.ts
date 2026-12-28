@@ -49,6 +49,7 @@ export function useMemorizationPracticeTypingFlow(
       handleReorderSlotsBecameCorrect: handlers.handleReorderSlotsBecameCorrect,
       wordChoiceLabels,
       handlePracticeInputKeyDown: handlers.handlePracticeInputKeyDown,
+      handlePracticeBeforeInput: handlers.handlePracticeBeforeInput,
       handlePracticeInput: handlers.handlePracticeInput,
       keyboardInsetPx,
       assignPracticeInputRef: bag.assignPracticeInputRef,
